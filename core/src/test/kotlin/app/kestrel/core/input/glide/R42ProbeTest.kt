@@ -72,4 +72,22 @@ class R42ProbeTest {
         fun band(lo: Float, hi: Float): String { val ws = ranks.filter { lex.logProb(it) in lo..hi }; if (ws.isEmpty()) return "none"; val sz = ws.map { lex.successors(it).size }.sorted(); return "n=${ws.size} median followers ${sz[sz.size/2]}, share with 1 follower %.0f%%".format(100.0 * sz.count { it == 1 } / sz.size) }
         println("R42 followers by the first word's weight: ln<-14: ${band(-30f,-14f)} | -14..-12: ${band(-14f,-12f)} | -12..-10: ${band(-12f,-10f)} | -10..-8: ${band(-10f,-8f)} | -8..-6: ${band(-8f,-6f)} | > -6: ${band(-6f,0f)}")
     }
+
+    @Test fun endBetweenNAndV() {
+        if (!on) return
+        val keys = GlideEval.keysFor(564f, 272f)       // the owner's tablet in portrait
+        val k = { c: Char -> c - 'a' }
+        val off = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp)); val on = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp, rescueBelow = -11f))
+        for (word in listOf("in" to 'n', "on" to 'n', "as" to 's')) for (f in 0..8) {
+            val a = word.first[0]; val b = word.second
+            val ax = keys.cx[k(a)]; val ay = keys.cy[k(a)]
+            // the finger goes from key a towards the key two keys further along the bottom row (v for n, d for s) and lifts [f]/8 of the way from the right key to that one
+            val bx0 = keys.cx[k(b)]; val by0 = keys.cy[k(b)]
+            val farX = if (b == 'n') keys.cx[k('v')] else keys.cx[k('d')]; val farY = if (b == 'n') keys.cy[k('v')] else keys.cy[k('d')]
+            val ex = bx0 + (farX - bx0) * f / 8f; val ey = by0 + (farY - by0) * f / 8f
+            val xs = FloatArray(24) { ax + (ex - ax) * it / 23f }; val ys = FloatArray(24) { ay + (ey - ay) * it / 23f }
+            val a0 = off.decode(xs, ys, 24, listOf(lex), null, 5); val a1 = on.decode(xs, ys, 24, listOf(lex), null, 5)
+            println("R42END ${word.first} lift ${f}/8 of the way to the far key: shipped -> ${a0.take(3).joinToString { "${it.text}(%.1f)".format(it.score) }} | rescue -> ${a1.take(3).joinToString { "${it.text}(%.1f)".format(it.score) }} rescued=${on.lastRescued}")
+        }
+    }
 }
