@@ -2233,3 +2233,7 @@
 ## 2026-12-01T18:13:21Z
 > The ship gates are running again (about 11 minutes). Once they pass, `ship.sh` pushes the commit and I dispatch the GitHub build.
 <!-- sha:aa70ccf7f5b7 -->
+
+## 2026-12-01T18:24:38Z
+> The GitHub build (run 46714286786) is queued; it tests, builds, signs and publishes. I'll record the release once it is green.
+<!-- sha:6ab7f472b95c -->
