@@ -115,4 +115,19 @@ class R42ProbeTest {
             println("R42SCAN $label: grid points where the rescue changed the first word: $cases, mended $mended, spoiled $spoiled")
         }
     }
+
+    /** R42-5: what a candidate list costs to hold: file size, read time and the heap it keeps (R42_KLX=<file>, R42_PROBE=1). The tablet has 2 GB of RAM and no largeHeap: the file may be big, the heap must stay small. */
+    @Test fun loadCostOfACandidateList() {
+        if (!on) return
+        val path = System.getenv("R42_KLX") ?: return
+        val bytes = java.io.File(path).readBytes()
+        fun used(): Long { repeat(3) { System.gc() }; val r = Runtime.getRuntime(); return r.totalMemory() - r.freeMemory() }
+        val before = used()
+        var best = Long.MAX_VALUE; var held: BinaryLexicon? = null
+        repeat(5) { val t0 = System.nanoTime(); held = LexiconFile.read(bytes); best = minOf(best, System.nanoTime() - t0) }
+        val l = held!!
+        // the file bytes themselves are not kept by the app once read (the asset stream is closed), so count only what the lexicon holds
+        val keep = used() - before - bytes.size
+        println("R42LOAD ${java.io.File(path).name}: file %.2f MB, words ${l.size}, pairs ${l.bigramCount}, read %.0f ms (best of 5, desktop JVM), heap held about %.1f MB".format(bytes.size / 1e6, best / 1e6, keep / 1e6))
+    }
 }
