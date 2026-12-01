@@ -108,4 +108,29 @@ class R42RealTest {
             println("R42DUMP meant=${r.word}(%.1f) prev=${r.prev}  ".format(ln(r.word)) + r.c.joinToString(" | ") { "${it.text} sc=%.2f pri=%.1f fit=%.2f".format(it.score, it.prior, it.perLetter) })
         }
     }
+
+    /** R42: the two real swipes whose first choice was "iv" (meant: in / on): where did the finger go down, where did it lift, what does each word cost on that path. */
+    @Test fun whyIv() {
+        assumeTrue("set REAL_SWIPES=1 R42_REAL=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R42_REAL") == "1")
+        val dec = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp))
+        fun nearest(x: Float, y: Float): String { var b = 0; var bd = Float.MAX_VALUE; for (k in 0 until 26) { val d = (x - keys.cx[k]) * (x - keys.cx[k]) + (y - keys.cy[k]) * (y - keys.cy[k]); if (d < bd) { bd = d; b = k } }; return "${'a' + b}(%.2f pitch)".format(Math.sqrt(bd.toDouble()) / keys.pitch) }
+        var found = 0
+        for (f in fetched()) {
+            val sw = RealSwipe.read(f); val fit = ev.calibrate(sw)
+            for (item in ev.items(sw, fit)) {
+                if (item.word != "in" && item.word != "on") continue
+                val cs = dec.decode(item.xs, item.ys, item.xs.size, listOf(lex), item.prev, 40)
+                if (cs.isEmpty() || cs[0].text != "iv") continue
+                found++
+                println("R42IV meant=${item.word} prev=${item.prev} points=${item.xs.size} start=${nearest(item.xs.first(), item.ys.first())} end=${nearest(item.xs.last(), item.ys.last())} relaxed=${dec.lastRelaxed} lm=%.2f".format(dec.lastLm))
+                println("R42IV   candidates: " + cs.take(6).joinToString(" | ") { "${it.text} sc=%.2f cost=%.2f pri=%.1f".format(it.score, it.cost, it.prior) })
+                val strict = dec.decode(item.xs, item.ys, item.xs.size, listOf(lex), item.prev, 40, relax = false)
+                println("R42IV   strict pass found ${strict.size}: " + strict.take(5).joinToString { it.text })
+                for (w in listOf("in", "on", "iv")) { val id = lex.idOf(w); println("R42IV   $w: " + dec.debugTrace(lex, id) + "  cost=%.2f".format(dec.debugCost(lex, id))) }
+                val xs = item.xs; val ys = item.ys
+                println("R42IV   path (pitch units from the first point): " + (0 until xs.size step maxOf(1, xs.size / 8)).joinToString { "(%.1f,%.1f)".format((xs[it] - xs[0]) / keys.pitch, (ys[it] - ys[0]) / keys.pitch) })
+            }
+        }
+        println("R42IV swipes with first choice iv: $found")
+    }
 }
