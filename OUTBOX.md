@@ -2331,3 +2331,7 @@
 >
 > [done 7850]
 <!-- sha:4b3caeb12cff -->
+
+## 2026-12-01T23:02:21Z
+> The candidates are building and being evaluated in the background (about 15–20 minutes). I'll report the numbers as soon as they're in.
+<!-- sha:57833488cc65 -->
