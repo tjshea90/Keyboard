@@ -126,6 +126,13 @@ class GlideParams(
      * 0 = no price (the earlier decoder).
      */
     val letterW: Float = 0f,
+    /**
+     * Owner R42 (2026-12-01: "i just typed the word in and it typed iv"). The strict pass drops every word whose path fit is worse than [maxPerLetter], and the relaxed pass above only ran when the strict one found NOTHING. A
+     * real glide that ended a little far from "n" (on "v") left the strict pass with only "iv", "inc", "pub": "in" was gone for good although the language would have preferred it by 9 nats, and the relaxed pass never ran.
+     * When the strict answer is itself a rare word (its prior is below [rescueBelow]) the relaxed pass now runs as well and its answer, which holds every word the strict pass found and the common words it dropped, is used:
+     * the language and [CommonGuard] then decide between them. [rescueBelow] below -50 = off (the earlier decoder).
+     */
+    val rescueBelow: Float = -100f,
 ) {
     companion object {
         /** R29: the price per extra letter that [forPitchDp] gives the decoder (see [letterW]); measured in FocusWordsLabTest / GlideLengthEvalTest. */
@@ -156,11 +163,14 @@ class GlideParams(
         /** The halving of the learned reach is complete this many dp above [SMALL_PITCH_DP] (the owner's tablet in portrait is at 55 dp, 10 above). */
         const val REACH_RAMP_DP = 10f
 
-        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W): GlideParams {
+        /** R42: a strict answer below this ln prior starts the relaxed pass as well (see [rescueBelow]); -100 = off. */
+        const val DEFAULT_RESCUE_BELOW = -100f
+
+        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W, rescueBelow: Float = DEFAULT_RESCUE_BELOW): GlideParams {
             val t = ((pitchDp - SMALL_PITCH_DP) / (LARGE_PITCH_DP - SMALL_PITCH_DP)).coerceIn(0f, 1f)
             val d = GlideParams()
             val g = learnedReach(pitchDp)
-            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = 0.45f, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g)      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
+            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = 0.45f, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g, rescueBelow = rescueBelow)      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
         }
     }
 }
@@ -233,8 +243,13 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
      */
     fun decode(xs: FloatArray, ys: FloatArray, count: Int, lexicons: List<GlideLexicon>, prev: String?, max: Int = 3, prev2: String? = null, relax: Boolean = true): List<GlideCandidate> {
         val strict = decodePass(xs, ys, count, lexicons, prev, max, prev2, relaxed = false)
-        if (strict.isNotEmpty() || !relax || !p.alwaysAnswer) return strict
-        return decodePass(xs, ys, count, lexicons, prev, max, prev2, relaxed = true)       // R19d: nothing fits by the strict rules: the closest word anyway
+        if (!relax || !p.alwaysAnswer) return strict
+        if (strict.isEmpty()) return decodePass(xs, ys, count, lexicons, prev, max, prev2, relaxed = true)       // R19d: nothing fits by the strict rules: the closest word anyway
+        if (strict[0].prior < p.rescueBelow) {                                                 // R42: the strict answer is a rare word: a commoner one the strict fit limit dropped may be what was meant
+            val wide = decodePass(xs, ys, count, lexicons, prev, max, prev2, relaxed = true)
+            if (wide.isNotEmpty()) return wide
+        }
+        return strict
     }
 
     /** True when the last [decode] had to relax its limits to find any word (Diagnostics / tests). */
