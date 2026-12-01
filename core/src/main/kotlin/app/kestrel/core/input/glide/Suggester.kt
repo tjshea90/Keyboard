@@ -145,7 +145,7 @@ object Suggester {
             main.context?.let { cm ->
                 val ids = IntArray(FOLLOW_POOL); val lns = FloatArray(FOLLOW_POOL)
                 val k = cm.topFollowers(-1, cm.start, FOLLOW_POOL, ids, lns)
-                for (j in 0 until k) { val t = main.text(ids[j]); val l = t.lowercase(); if (l !in VULGAR && l !in out) { out[l] = lns[j]; shown[l] = t } }
+                for (j in 0 until k) { val t = main.text(ids[j]); val l = t.lowercase(); if (l in VULGAR) continue; val old = out[l]; if (old == null || lns[j] > old) out[l] = lns[j]; if (l !in shown) shown[l] = t }
             }
         } else {
             val prevId = main.idOf(prev)

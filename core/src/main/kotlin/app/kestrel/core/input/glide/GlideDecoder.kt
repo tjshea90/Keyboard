@@ -300,12 +300,13 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
 
         // ---- careful pass
         val ids = prevIds(lexicons, prev)
+        val ids2 = prevIds(lexicons, prev2)                                                  // R42-5: the word two back, for the language model
         val costs = FloatArray(heapN); val priors = FloatArray(heapN); val rare = FloatArray(heapN)
         var bestPer = Float.MAX_VALUE
         for (h in 0 until heapN) {
             val lex = lexicons[heapLex[h]]; val id = heapId[h]
             costs[h] = careful(lex, id)
-            priors[h] = prior(lex, id, ids[heapLex[h]], prev, prev2)
+            priors[h] = prior(lex, id, ids[heapLex[h]], prev, prev2, ids2[heapLex[h]])
             rare[h] = if (p.rareW > 0f) p.rareW * Rarity.below(priors[h], p.rareFloor, p.rareCap) else 0f
             val per = costs[h] / distinctLetters(lex, id)
             if (per < bestPer) bestPer = per
@@ -631,7 +632,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     fun nextLnProb(lexicons: List<GlideLexicon>, cand: String, next: String, candPrev: String? = null): Float {
         for (lx in lexicons) {
             val nid = lx.idOf(next); if (nid < 0) continue
-            return prior(lx, nid, lx.idOf(cand), cand, candPrev)
+            return prior(lx, nid, lx.idOf(cand), cand, candPrev, if (candPrev.isNullOrEmpty()) -1 else lx.idOf(candPrev))
         }
         return Float.NaN
     }
@@ -640,18 +641,27 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
      * ln P(word | the word before): the word's own share (plus what the person's own use adds), mixed with the pair's share when the pair is known (the shipped list's, and the person's own pairs
      * weighted by how often the person wrote something after that word).
      */
-    private fun prior(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String? = null): Float {
+    private fun prior(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String? = null, prev2Id: Int = -1): Float {
         val pm = personal?.takeIf { !it.isEmpty }
         var pu = Math.exp(lex.logProb(id).toDouble())
         var text: String? = null
-        if (pm != null) { text = lex.text(id); pu += pm.unigramMass(text, lex.totalCount()) + pm.recentMass(text, lex.totalCount()) }
+        var puPersonal = 0.0
+        if (pm != null) { text = lex.text(id); puPersonal = pm.unigramMass(text, lex.totalCount()) + pm.recentMass(text, lex.totalCount()) }
         var pb = 0.0
         var known = false
-        if (prevId >= 0) {
+        val lm = lex.context
+        if (lm != null && !prevText.isNullOrEmpty() && lm.known(id)) {
+            // R42-5: the language model over the list's ids (two words of context, back-off) replaces what the shipped list says (the word's share and its pair); what the person wrote stays on top, so with nothing learned
+            // the prior is exactly the model's
+            val c1 = if (prevId >= 0 && lm.known(prevId)) prevId else -1
+            val c2 = if (prev2Text.isNullOrEmpty()) lm.start else if (prev2Id >= 0 && lm.known(prev2Id)) prev2Id else -1
+            pu = Math.exp(lm.lnProb(c2, c1, id).toDouble()); pb = pu; known = true
+        } else if (prevId >= 0) {
             val b = lex.bigramLogProb(prevId, id); known = true
             if (!b.isNaN()) pb = Math.exp(b.toDouble())
-            else { val cm = classModel; if (cm != null && cm.size == lex.size) pb = cm.prob(prevId, id, pu) }    // R27b: the exact pair is not in the list: the word CLASSES still say how well this word follows that one
+            else { val cm = classModel; if (cm != null && cm.size == lex.size) pb = cm.prob(prevId, id, pu + puPersonal) }    // R27b: the exact pair is not in the list: the word CLASSES still say how well this word follows that one
         }
+        pu += puPersonal
         if (pm != null && prevText != null) {
             val lam = pm.pairWeight(prevText)
             if (lam > 0f) { val w = text ?: lex.text(id); pb = (1.0 - lam) * pb + lam * pm.pairProb(prevText, w); known = true }
