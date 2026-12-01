@@ -101,9 +101,9 @@ ngram 3=1
 
     @Test fun theCompletionsPreferTheWordTheContextExpects() {
         val l = withModel()
-        // "wor" -> world only; "fo" has from / form: after "say hello" neither is listed, the model's unigram decides (from is far likelier)
+        // "wor" -> world only; "f" has from and form: after "say hello" neither is listed, the model's unigram decides (from is far likelier)
         assertEquals("world", Suggester.suggest(l, null, null, "wor", "hello", "say", 3).words.first())
-        assertEquals("from", Suggester.suggest(l, null, null, "fo", "hello", "say", 3).words.first())
+        assertEquals("from", Suggester.suggest(l, null, null, "f", "hello", "say", 3).words.first())
     }
 
     @Test fun theDecodersRevisionScoreUsesTheModel() {
