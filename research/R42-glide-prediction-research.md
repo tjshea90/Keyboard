@@ -180,3 +180,26 @@ The gain is in the **trigram** (two words of context): 0.92 nats per word, the r
 
 **A side effect found and being fixed:** wrong first choices that are RARE words (shipped ln < -12.5, the owner's "strange word" class) went from 56 to 109 (64 new, 11 gone): "kam", "mau", "leds", "bish", "rach", "ad", "wat", "se", "il". Cause: the model's unigram numbers are Kneser-Ney CONTINUATION probabilities (how many different words come before a word), not frequencies: inside the model's own interpolation that is right, but where no n-gram is listed a rare token that follows many different words looks nearly as likely as a common one ("the" -5.7, "and" -5.2 against "ad" -8.9, "ny" -9.6 in the model; -3.0, -3.7, -12.6, -13.7 in our list), so look-alike glide candidates are no longer told apart by frequency. 5 347 words are more than 3 nats higher in the model than in our list, 13 lower. "iv" is not in the model's vocabulary at all.
 **The fix tried:** at the unigram back-off level use OUR frequency, renormalised over the words the model knows (`--frequency-unigram`): the everyday sentences score -3.932 per word (against -3.928), so nothing is lost where the model's n-grams speak; results in 9.2.
+
+### 9.2 The model that ships (frequency unigram, rare price on plain frequency)
+Built with `--frequency-unigram`; everything below on the same data as 9.1 (12 703 real swipes with two words of context, 1 250 everyday words for the strip, 9 506 judged words for the revision).
+
+| | no model | model, its own unigram (9.1) | **model, frequency unigram, rare price on plain frequency (ships)** |
+| :- | :- | :- | :- |
+| everyday sentences, mean ln p per word | -4.845 | -3.928 | -3.932 |
+| real swipes: first / top 3 | 93.14 / 96.79 | 93.34 / 96.89 | **93.66 / 96.94** |
+| real swipes, everyday words: first / top 3 | 95.18 / 98.01 | 95.29 / 98.10 | **95.66 / 98.13** |
+| wrong first choices that are rare words (shipped ln < -12.5) | 56 | 109 | **60** |
+| strip: next word first / in 3 | 15.8 / 28.7 % | 25.8 / 40.8 % | **25.8 / 40.8 %** |
+| strip: after 1 letter first / in 3 | 43.0 / 55.9 % | - | **56.4 / 68.5 %** |
+| strip: after 2 letters first / in 3 | 56.5 / 77.0 % | 69.1 / 84.8 % | **69.1 / 84.8 %** |
+| strip: after 3 letters first / in 3 | 73.0 / 91.8 % | - | **83.6 / 95.6 %** |
+| keystrokes saved by tapping the strip | 51.7 % | 58.6 % | **58.5 %** |
+| web-search words, after 2 letters first / in 3 | 35.9 / 47.9 % | 42.3 / 52.1 % | **41.5 / 52.8 %** |
+| next-word revision, margin 2.0: changed / mended / spoiled | 50 / 39 / 3 | 103 / 81 / 4 | **94 / 79 / 1** |
+| next-word revision, margin 1.0: changed / mended / spoiled | 123 / 86 / 15 | 200 / 146 / 19 | 197 / 140 / 23 |
+
+Decoder weights re-swept with the model on the same swipes (each row relative to the model's baseline of 93.46 / 96.83): lmMin 0.3 / 0.65, lmMax 0.8 / 1.8, rareW 0.5 / 1.6, rareFloor -11.5 all move the first choice by -0.2 to +0.15 points, mostly inside the noise, so they stay at their earlier values; the one clear win is `rareByUnigram` (+0.20 points first, +0.11 top 3, 36 mended against 11 spoiled, wrong rare answers 66 -> 60). A second round around it (rareW 0.7 / 1.3, lmMin 0.65, rareFloor -11.5) changes first choice by at most 0.05 points: left alone. The revision margin stays 2.0: with the model the same bar mends twice as many words (79 against 39 of 9 506) and spoils one.
+
+Cost: decode time is unchanged (47 to 50 s for the 12 703 swipes, with or without the model). The model file is 37.6 MB (about 16 MB deflated in the APK); heap and load time are measured in 9.3.
+Where the model does not help: when no word stands before (nothing before the cursor in the field, or after a comma or full stop: the earlier score is used), for words it does not know (90 000 of our 140 000: names, rare words, the person's own words: the earlier score), and for the person's own learned words and pairs (they stay on top).
