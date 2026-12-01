@@ -2359,3 +2359,7 @@
 ## 2026-12-01T23:39:09Z
 > The weight sweep is running (about 10 minutes), and the licence notice for the model is written. When the sweep finishes I'll pick the settings, commit the model file once, and run the full test suites.
 <!-- sha:6d5a614f76b0 -->
+
+## 2026-12-01T23:50:34Z
+> The research file now has the final adopted numbers. The full verification with the model attached is running (about 12–15 minutes); I'll read any failures from it next and adapt only what legitimately moved.
+<!-- sha:1c44a3e1e322 -->
