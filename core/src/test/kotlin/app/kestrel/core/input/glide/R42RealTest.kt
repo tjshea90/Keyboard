@@ -17,7 +17,7 @@ class R42RealTest {
     private val ev = RealSwipeEval()
 
     private class Ctx(val dec: GlideDecoder, val resc: ShapeRescorer)
-    class Row(val word: String, val key: String, val c: List<GlideCandidate>, val prev: String?)
+    class Row(val word: String, val key: String, val c: List<GlideCandidate>, val prev: String?, val idx: Int = 0)
 
     private fun ln(text: String): Float { val id = lex.idOf(text); return if (id < 0) -20f else lex.logProb(id) }
 
@@ -31,13 +31,14 @@ class R42RealTest {
         for (f in files) {
             val sw = RealSwipe.read(f, System.getenv("REAL_SWIPES_N")?.toIntOrNull() ?: Int.MAX_VALUE)
             val fit = ev.calibrate(sw); val its = ev.items(sw, fit)
-            val jobs = its.map { item -> pool.submit(Callable<Row?> {
+            val base = rows.size + 1000000 * files.indexOf(f)
+            val jobs = its.mapIndexed { ii, item -> pool.submit(Callable<Row?> {
                 val c = local.get()
                 val cs = c.dec.decode(item.xs, item.ys, item.xs.size, listOf(lexicon), item.prev, 40)
                 if (cs.isEmpty()) return@Callable null
                 var out = if (withNet && item.ts.size >= item.xs.size) (c.resc.rescore(item.xs, item.ys, item.ts, item.xs.size, cs).candidates) else cs
                 if (guard) out = CommonGuard.apply(out)
-                Row(item.word, item.key, out.take(5), item.prev)
+                Row(item.word, item.key, out.take(5), item.prev, base + ii)
             }) }
             rows.addAll(jobs.mapNotNull { it.get() })
         }
@@ -132,5 +133,31 @@ class R42RealTest {
             }
         }
         println("R42IV swipes with first choice iv: $found")
+    }
+
+    /** R42: [name] variants of the decoder on the same real swipes: first / top-3 (all words and everyday words), glides changed against the shipped decoder (mended / spoiled), rare wrong firsts, time. */
+    @Test fun compareVariants() {
+        assumeTrue("set REAL_SWIPES=1 R42_REAL=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R42_REAL") == "1")
+        val files = fetched()
+        val top = (0 until lex.size).sortedByDescending { lex.logProb(it) }.take(5000).map { lex.text(it) }.toHashSet()
+        val wanted = (System.getenv("R42_VARIANTS") ?: "off,-12.5,-11,-9.5").split(',').map { it.trim().toFloat() }
+        val pitch = keys.pitchDp
+        var base: Map<Int, Row>? = null
+        for (r in wanted) {
+            val t0 = System.nanoTime()
+            val rows = run(files, params = GlideParams.forPitchDp(pitch, rescueBelow = if (r > 0f) -100f else r))
+            val secs = (System.nanoTime() - t0) / 1e9
+            val everyday = rows.filter { it.word in top }
+            fun pct(n: Int, d: Int) = if (d == 0) 0.0 else 100.0 * n / d
+            val wrongRare11 = rows.count { !ok(it.c[0], it) && ln(it.c[0].text) < -11f && ln(it.word) >= -11f }
+            val wrongRare125 = rows.count { !ok(it.c[0], it) && ln(it.c[0].text) < -12.5f && ln(it.word) >= -12.5f }
+            var mended = 0; var spoiled = 0; var changed = 0
+            val b = base
+            if (b != null) for (x in rows) { val y = b[x.idx] ?: continue; if (y.c[0].text != x.c[0].text) { changed++; if (ok(x.c[0], x) && !ok(y.c[0], y)) mended++ else if (!ok(x.c[0], x) && ok(y.c[0], y)) spoiled++ } }
+            println("R42VAR rescueBelow=${if (r > 0f) "off" else r.toString()}: n=${rows.size} first %.2f%% top3 %.2f%% | everyday n=${everyday.size} first %.2f%% top3 %.2f%% | wrong rare first (<-11) $wrongRare11 (<-12.5) $wrongRare125 | vs shipped: changed $changed mended $mended spoiled $spoiled | %.0f s".format(
+                pct(rows.count { ok(it.c[0], it) }, rows.size), pct(rows.count { x -> x.c.take(3).any { ok(it, x) } }, rows.size),
+                pct(everyday.count { ok(it.c[0], it) }, everyday.size), pct(everyday.count { x -> x.c.take(3).any { ok(it, x) } }, everyday.size), secs))
+            if (base == null) base = rows.associateBy { it.idx }
+        }
     }
 }
