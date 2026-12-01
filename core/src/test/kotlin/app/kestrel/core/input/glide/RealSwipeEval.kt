@@ -166,7 +166,7 @@ class RealSwipeEval {
      */
     private fun postCorrection(sw: List<RealSwipe.Swipe>, fit: Fit) {
         val dec = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp))
-        class Slot(val truthKey: String?, var onScreen: String, val cands: List<GlideCandidate>?, val lm: Float, val tapped: Boolean)
+        class Slot(val truthKey: String?, var onScreen: String, val cands: List<GlideCandidate>?, val lm: Float, val tapped: Boolean, val before: String? = null)
         val margins = (System.getenv("REAL_POST_MARGINS") ?: "0.5,1,2,3,4").split(',').map { it.trim().toFloat() }
         val weights = (System.getenv("REAL_POST_WEIGHTS") ?: "1").split(',').map { it.trim().toFloat() }
         val maxChains = System.getenv("REAL_POST_N")?.toIntOrNull() ?: Int.MAX_VALUE
@@ -188,6 +188,7 @@ class RealSwipeEval {
         val detail = ArrayList<String>()
         fun ln(text: String): Float { val id = lex.idOf(text); return if (id < 0) -20f else lex.logProb(id) }
         fun pair(a: String, nid: Int): Float { val id = lex.idOf(a); return if (id < 0) Float.NaN else lex.bigramLogProb(id, nid) }
+        fun leftPair(before: String?, w: String): Float { val b = before?.let { lex.idOf(it) } ?: -1; val id = lex.idOf(w); return if (b < 0 || id < 0) Float.NaN else lex.bigramLogProb(b, id) }
         fun allowed(g: Triple<String, Float, Float>, oldText: String, newText: String, nid: Int): Boolean =
             g.second < 0f || CorrectionGuard.allows(ln(oldText), ln(newText), pair(oldText, nid), pair(newText, nid), minDrop = g.second, pairGain = if (g.third > 0f) g.third else 1000f)
         var words = 0; var glided = 0
@@ -204,7 +205,7 @@ class RealSwipeEval {
                 glided++
                 val tk = String(GlideLetters.keyOf(lex.text(id)))
                 if (c.isEmpty()) { slots.add(Slot(tk, "", null, 0f, false)); continue }
-                slots.add(Slot(tk, c[0].text, c, dec.lastLm, false)); onScreenPrev = c[0].text
+                slots.add(Slot(tk, c[0].text, c, dec.lastLm, false, onScreenPrev)); onScreenPrev = c[0].text
             }
             for (k in 0 until slots.size - 1) {
                 val a = slots[k]; val nx = slots[k + 1]
@@ -226,7 +227,7 @@ class RealSwipeEval {
                         if (ok1) after[ix]++
                         if (pick != 0) {
                             changed[ix]++; if (!ok0 && ok1) mended[ix]++ else if (ok0 && !ok1) spoiled[ix]++
-                            if (gi == 0 && mi == margins.indexOf(1f).coerceAtLeast(0) && wi == 0) detail.add("%s -> %s  (next %s)  drop %.1f  ln old %.1f new %.1f  pair old %.1f new %.1f  %s".format(cands[0].text, cands[pick].text, nx.onScreen, oldLn - ln(cands[pick].text), oldLn, ln(cands[pick].text), pair(cands[0].text, nid), pair(cands[pick].text, nid), if (!ok0 && ok1) "MENDED" else if (ok0 && !ok1) "SPOILED" else "neutral"))
+                            if (gi == 0 && mi == margins.indexOf(1f).coerceAtLeast(0) && wi == 0) detail.add("%s -> %s  (next %s)  drop %.1f  ln old %.1f new %.1f  pair old %.1f new %.1f  | before %s: left pair old %.1f new %.1f  glide-fit gap %.2f  next-word gain %.2f  rank %d  %s".format(cands[0].text, cands[pick].text, nx.onScreen, oldLn - ln(cands[pick].text), oldLn, ln(cands[pick].text), pair(cands[0].text, nid), pair(cands[pick].text, nid), a.before ?: "-", leftPair(a.before, cands[0].text), leftPair(a.before, cands[pick].text), cands[0].score - cands[pick].score, a.lm * (lnP[pick] - lnP[0]), pick, if (!ok0 && ok1) "MENDED" else if (ok0 && !ok1) "SPOILED" else "neutral"))
                         }
                     }
                 }
