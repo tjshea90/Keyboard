@@ -34,7 +34,7 @@ class R42RealTest {
             val base = rows.size + 1000000 * files.indexOf(f)
             val jobs = its.mapIndexed { ii, item -> pool.submit(Callable<Row?> {
                 val c = local.get()
-                val cs = c.dec.decode(item.xs, item.ys, item.xs.size, listOf(lexicon), item.prev, 40)
+                val cs = c.dec.decode(item.xs, item.ys, item.xs.size, listOf(lexicon), item.prev, 40, item.prev2)
                 if (cs.isEmpty()) return@Callable null
                 var out = if (withNet && item.ts.size >= item.xs.size) (c.resc.rescore(item.xs, item.ys, item.ts, item.xs.size, cs).candidates) else cs
                 if (guard) out = CommonGuard.apply(out)

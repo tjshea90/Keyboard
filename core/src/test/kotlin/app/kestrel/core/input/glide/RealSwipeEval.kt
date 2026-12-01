@@ -34,7 +34,7 @@ class RealSwipeEval {
         return Fit(ax.toFloat(), bx.toFloat(), ay.toFloat(), by.toFloat(), (Math.sqrt(rss / wt.sum()) / keys.pitch).toFloat())
     }
 
-    class Item(val word: String, val key: String, val prev: String?, val xs: FloatArray, val ys: FloatArray, val lexId: Int, val ts: FloatArray = FloatArray(0))
+    class Item(val word: String, val key: String, val prev: String?, val xs: FloatArray, val ys: FloatArray, val lexId: Int, val ts: FloatArray = FloatArray(0), val prev2: String? = null)
 
     private fun clean(w: String) = w.lowercase().trim { !it.isLetter() }
 
@@ -48,8 +48,9 @@ class RealSwipeEval {
             if (distinct(letters) < 2) continue
             val toks = s.sentence.split(' ')
             val prev = if (s.wordIdx > 0 && s.wordIdx - 1 < toks.size) clean(toks[s.wordIdx - 1]).ifEmpty { null } else null
+            val prev2 = if (s.wordIdx > 1 && s.wordIdx - 2 < toks.size) clean(toks[s.wordIdx - 2]).ifEmpty { null } else null
             val xs = FloatArray(s.xs.size) { fit.ax * s.xs[it] + fit.bx }; val ys = FloatArray(s.xs.size) { fit.ay * s.ys[it] + fit.by }
-            out.add(Item(lex.text(id), String(GlideLetters.keyOf(lex.text(id))), prev?.takeIf { lex.idOf(it) >= 0 }, xs, ys, id, s.ts))
+            out.add(Item(lex.text(id), String(GlideLetters.keyOf(lex.text(id))), prev?.takeIf { lex.idOf(it) >= 0 }, xs, ys, id, s.ts, if (prev != null && lex.idOf(prev) >= 0) prev2?.takeIf { lex.idOf(it) >= 0 } else null))
         }
         return out
     }
@@ -63,7 +64,7 @@ class RealSwipeEval {
         val dec = GlideDecoder(keys, p); dec.classModel = cm
         var t1 = 0; var t3 = 0; var s2l = 0
         for (it in items) {
-            val c = dec.decode(it.xs, it.ys, it.xs.size, listOf(lex), if (context) it.prev else null, 3)
+            val c = dec.decode(it.xs, it.ys, it.xs.size, listOf(lex), if (context) it.prev else null, 3, if (context) it.prev2 else null)
             if (c.isNotEmpty() && String(GlideLetters.keyOf(c[0].text)) != it.key && it.word.length <= 4 && c[0].text.length - it.word.length >= 2) s2l++
             if (c.isNotEmpty() && String(GlideLetters.keyOf(c[0].text)) == it.key) t1++
             if (c.any { x -> String(GlideLetters.keyOf(x.text)) == it.key }) t3++
