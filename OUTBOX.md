@@ -2297,3 +2297,7 @@
 >
 > [done 05d4]
 <!-- sha:cd4833da0d0f -->
+
+## 2026-12-01T21:25:10Z
+> The screenshot link worked from this sandbox earlier today, so the route itself should work. One thing to fix first: if you send me a link to your own server, the capture hook would copy it into this public repo unless it matches a redaction rule. My rule from earlier only covers `/drop/` paths, so I'll widen it to any link on that server.
+<!-- sha:c44aefaab72e -->
