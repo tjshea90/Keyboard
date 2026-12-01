@@ -135,7 +135,8 @@ class GlideParams(
     val rescueBelow: Float = -100f,
     /**
      * R42-5: with the language model, the "rare word" price is judged on the word's plain frequency (its share and what the person wrote), not on the contextual prior, which the model makes sharp: a word that is
-     * rare but expected here is then still priced as rare (the language weight pays the context back). False = the earlier rule (the contextual prior).
+     * rare but expected here is then still priced as rare (the language weight pays the context back). False = the earlier rule (the contextual prior). Measured on 12 703 real swipes with the model
+     * (research/R42-glide-prediction-research.md 9.2): first choice 93.46 -> 93.66 %, top three 96.83 -> 96.94 %, wrong rare answers 66 -> 60; [forPitchDp] turns it on (it does nothing without the model).
      */
     val rareByUnigram: Boolean = false,
 ) {
@@ -174,7 +175,7 @@ class GlideParams(
          */
         const val DEFAULT_RESCUE_BELOW = -11f
 
-        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W, rescueBelow: Float = DEFAULT_RESCUE_BELOW, rareByUnigram: Boolean = false, lmMin: Float = 0.45f, lmMax: Float = 1.2f, rareW: Float = 1.0f, rareFloor: Float = Rarity.FLOOR): GlideParams {
+        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W, rescueBelow: Float = DEFAULT_RESCUE_BELOW, rareByUnigram: Boolean = true, lmMin: Float = 0.45f, lmMax: Float = 1.2f, rareW: Float = 1.0f, rareFloor: Float = Rarity.FLOOR): GlideParams {
             val t = ((pitchDp - SMALL_PITCH_DP) / (LARGE_PITCH_DP - SMALL_PITCH_DP)).coerceIn(0f, 1f)
             val d = GlideParams()
             val g = learnedReach(pitchDp)
