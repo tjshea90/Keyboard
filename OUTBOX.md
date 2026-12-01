@@ -2335,3 +2335,7 @@
 ## 2026-12-01T23:02:21Z
 > The candidates are building and being evaluated in the background (about 15–20 minutes). I'll report the numbers as soon as they're in.
 <!-- sha:57833488cc65 -->
+
+## 2026-12-01T23:02:53Z
+> Understood: file size isn't a constraint, only whether prediction improves. That means I should test the **full** set of 1.77 million pairs too (my first four candidates were size-limited), and consider the model's word triples as well. The one limit that stays is memory on the 2 GB tablet, so I'll measure that. I'll queue the larger candidates right after the current evaluation finishes.
+<!-- sha:5759b6d20b6e -->
