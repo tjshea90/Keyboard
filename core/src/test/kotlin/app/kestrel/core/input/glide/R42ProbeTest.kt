@@ -130,4 +130,22 @@ class R42ProbeTest {
         val keep = used() - before - bytes.size
         println("R42LOAD ${java.io.File(path).name}: file %.2f MB, words ${l.size}, pairs ${l.bigramCount}, read %.0f ms (best of 5, desktop JVM), heap held about %.1f MB".format(bytes.size / 1e6, best / 1e6, keep / 1e6))
     }
+
+    /**
+     * R42-5: how likely does THIS list make each word of the everyday sentences ([EvalCorpus], hand-written, no licence), given the one or two words before it: the strip's own score ([Suggester.contextLogP], no personal model).
+     * R42_PROBE=1 R42_DUMP=<file prefix>; the list is the shipped one or GLIDE_KLX. Writes <prefix>.sentences (one per line) and <prefix>.ours.tsv (sentence, position, word, ln p; -30 = not in the list).
+     */
+    @Test fun dumpEvalLogProbs() {
+        if (!on) return
+        val prefix = System.getenv("R42_DUMP") ?: return
+        val sentences = EvalCorpus.sentences
+        java.io.File("$prefix.sentences").writeText(sentences.joinToString("\n") { it.joinToString(" ") } + "\n")
+        val sb = StringBuilder()
+        for ((si, s) in sentences.withIndex()) for ((i, w) in s.withIndex()) {
+            val prev = if (i >= 1) s[i - 1] else null; val prev2 = if (i >= 2) s[i - 2] else null
+            sb.append("$si\t$i\t$w\t%.4f\n".format(Suggester.contextLogP(lex, null, w, prev, prev2)))
+        }
+        java.io.File("$prefix.ours.tsv").writeText(sb.toString())
+        println("R42DUMP wrote ${sentences.size} sentences, ${sentences.sumOf { it.size }} words to $prefix")
+    }
 }
