@@ -34,7 +34,7 @@ fun main(args: Array<String>) {
     val raw = FileInputStream(arpa).buffered(1 shl 16)
     val stream = if (arpa.endsWith(".gz")) GZIPInputStream(raw, 1 shl 16) else raw
     val t0 = System.nanoTime()
-    val model = BufferedReader(InputStreamReader(stream, Charsets.UTF_8), 1 shl 16).use { r -> ContextModelFile.fromArpa(r, lex.size, { index[it] ?: -1 }, if (shipped) { id -> lex.logProb(id) } else null) }
+    val model = BufferedReader(InputStreamReader(stream, Charsets.UTF_8), 1 shl 16).use { r -> ContextModelFile.fromArpa(r, lex.size, if (shipped) { id -> lex.logProb(id) } else null) { index[it] ?: -1 } }
     File(out).outputStream().use { ContextModelFile.write(model, it) }
     var known = 0; for (id in 0 until lex.size) if (model.known(id)) known++
     println("context model: ${lex.size} list words, ${known} known to the model, ${model.bigramCount} bigrams, ${model.trigramCount} trigrams -> $out (${File(out).length() / 1_000_000.0} MB, %.1f s)".format((System.nanoTime() - t0) / 1e9))
