@@ -1,21 +1,23 @@
-# CHECKPOINT 1430 — read me first, then TASKS.md
+# CHECKPOINT 1436 — read me first, then TASKS.md
 
-**Written:** 2026-12-01T23:03:39Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/high-effort-task-c2iadv` · **builds on:** `1c359cf` (this checkpoint is the commit after it)
+**Written:** 2026-12-01T23:12:28Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/high-effort-task-c2iadv` · **builds on:** `a7861c3` (this checkpoint is the commit after it)
 
 ## Just done
-owner: file size does not matter, make the APK big if prediction improves (TASKS R42-5 updated); tools/glide/arpa_pairs.py written (ARPA bigrams -> pair counts); two background batches evaluating candidate lists built by merging Vertanen pairs (batch 1: >=500/>=200 x weights .3/.5; batch 2: ALL pairs, >=20, >=50) against the shipped list on real swipes A+B with context and on the everyday-sentence strip test
+R42-5 DECISION from data: Vertanen model as TRIGRAM predicts everyday sentences 0.92 nats/word better than our pair score (-3.93 vs -4.85); merging its bigrams into our list does NOT help (8 lists, real swipes identical, strip within noise, likelihood worse); mixing our score into it only hurts => build a real back-off n-gram ContextModel (KLM1) aligned to our word ids and let it REPLACE the shipped context score where it knows the word; TASKS R42-5a..e written; research/R42 section 9 written; tools/glide/arpa_pairs.py + arpa_eval.py + R42ProbeTest.dumpEvalLogProbs/loadCostOfACandidateList committed
 
 ## Do this next
-next: read /tmp/vertanen/real_*.log (grep R42VAR) and pred_*.log (the PredictionEval report: next word in the 3 places, keystrokes saved) for base and each candidate; pick the best; if it beats base on both (real swipes no worse than noise, strip better), copy cand to ime/src/main/assets/glide/en.klx via the compiler (never hand-edit), add CC BY 4.0 credit (Vertanen and Kristensson 2019) to ime/src/main/assets/glide/LICENSE.txt and docs/DICTIONARY.md, measure heap + load time, run :core:test :ime:testDebugUnitTest, ship alpha20. Then consider trigrams (KGL2). If /tmp was lost: ask the owner to re-send the link to the model file
+next: R42-5a: core/src/main/kotlin/app/kestrel/core/input/glide/ContextModel.kt (class ContextModel + object ContextModelFile.build/read: KLM1 big-endian: magic, n, nBi, nTri, uniLp[n+1] shorts (index n = <s>, MISSING = Short.MIN_VALUE), uniBow[n+1], biOff[n+2] ints, biId ints, biLp shorts, biBow shorts, triOff[nBi+1] ints, triId ints, triLp shorts; lnProb(prev2,prev,id) with ARPA back-off: trigram, else bow(prev2,prev)+P(id|prev) [bigram, else bow(prev)+unigram]; streaming reader via DataInputStream so the heap never holds the file twice) + core/src/test ContextModelTest (tiny hand-made ARPA vs naive computation, round trip); then R42-5b tool in tools/src/main/kotlin (new main like GlideLexiconCompiler.kt) and gradle task glideContext in tools/build.gradle.kts. The model file is in /tmp/vertanen/lm_small.arpa.gz; if /tmp is lost ask the owner to re-send the link
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
 ## Uncommitted right now
      M TASKS.md
+     M research/R42-glide-prediction-research.md
 
 ## Last ten checkpoints
 ```
+  7f23d7a ckpt 1430: owner: file size does not matter, make the APK big if prediction improves (TA
   8a591ab ckpt 1425: Vertanen file RECEIVED and downloaded to /tmp/vertanen/lm_small.arpa.gz (outs
   a5f04bd ckpt 1422: owner said the Vertanen file is in the 'to claude' section of his VPS, but th
   a64b641 ckpt 1419: owner asked: can he upload the Vertanen file to his VPS and have me download 
@@ -25,8 +27,7 @@ next: read /tmp/vertanen/real_*.log (grep R42VAR) and pred_*.log (the Prediction
   cc8e21e ckpt 1406: gated swoop-v0.7.0-alpha19 (ime code 30) and pushed it: handoff self-test, un
   4b5779a ckpt 1397: R42 code + research DONE, verification running: (1) GlideParams.rescueBelow=-
   d2c3df4 ckpt 1376: R42 research file started (research/R42-glide-prediction-research.md sections
-  70489ae ckpt 1364: R42 written into TASKS.md (owner's words, 4 boxes); starting research + audit
 ```
 
-(4 automatic checkpoint(s) since the last deliberate one — the
+(5 automatic checkpoint(s) since the last deliberate one — the
 session was still mid-step. `git diff` against it shows what changed.)

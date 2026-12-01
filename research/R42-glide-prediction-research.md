@@ -146,3 +146,20 @@ All commands from the repository root; the data goes to `core/build/` (git-ignor
 * Vertanen and Kristensson, Mining, analyzing, and modeling text written on mobile devices: https://digitalcommons.mtu.edu/mobiletext/ , https://www.keithv.com/software/mobiletext/
 * Op-Ngram: https://arxiv.org/abs/2101.03967 ; Kneser-Ney: https://web.stanford.edu/~jurafsky/slp3/C.pdf
 * Real-word errors: Wilcox-O'Hearn https://arxiv.org/abs/1408.3153 ; Golding https://arxiv.org/abs/cmp-lg/9606001 ; Mays, Damerau, Mercer 1991
+
+## 9. R42-5: the Vertanen language model, measured (2026-12-01, file received from the owner)
+
+The owner put the model on his server ("lm_mobile_word_3gram_small.arpa.gz", 41.8 MB, CC BY 4.0): an ARPA text file, **64 000 words, 2 120 233 bigrams, 2 585 445 trigrams**, lowercase, trained on 504 M words of forum, Twitter and blog text. The file stays in /tmp (never committed); `tools/glide/arpa_pairs.py` and `tools/glide/arpa_eval.py` read it. Owner, 2026-12-01: "File size doesn't matter. Make the apk big if it improves prediction".
+
+**Test A, merging its bigrams into our pair list (`LexiconFile.mergePairs`), 8 lists** (pairs with a pseudo count of at least 500 / 200 / 50 / 20 / 6, blend weights 0.3 to 0.7): on 12 703 real swipes with the word before as context every list is identical to the shipped one within +-0.02 points; on the everyday sentences the next word in the strip's three places moves +0.7 to +0.9 points (28.7 -> 29.4-29.6, inside the noise of 1 250 words), "after two letters" gets 0.3 to 1.3 points WORSE; the average log-probability of the sentences' words gets worse (-4.85 -> -4.88 / -4.90 / -5.00). **Merging bigrams as normalised shares does not help.**
+
+**Test B, how well does each model predict the everyday sentences** (`R42ProbeTest.dumpEvalLogProbs` for the keyboard's own context score, `arpa_eval.py` for the model; 168 hand-written sentences of `EvalCorpus`, 1 082 words that both vocabularies know, words from position 2 on, mean ln probability per word, higher is better):
+
+| score | per word |
+| :- | :- |
+| the keyboard's context score today (word share + pair share) | -4.845 |
+| the model used as a BIGRAM model | -5.305 |
+| **the model used as a TRIGRAM model (ARPA back-off)** | **-3.928** |
+| keyboard (1-w) + model trigram (w), w = 0.6 / 0.7 / 0.8 / 0.9 / 1.0 | -4.032 / -3.988 / -3.954 / -3.931 / -3.928 |
+
+The gain is in the **trigram** (two words of context): 0.92 nats per word, the right word about 2.5 times more likely (perplexity about 127 -> 51), 10 standard errors. Mixing our score in only makes it worse: where the model knows the word it should REPLACE the shipped context score; our personal learning stays on top. The model is already entropy-pruned: 90 % of its bigrams and 87 % of its trigrams differ from their back-off estimate by more than 0.5 (log10), so it cannot be cut much without losing what it carries. Memory, not APK size, is the limit: about 1.9 M bigrams and 2.5 M trigrams are about 38 MB of arrays.
