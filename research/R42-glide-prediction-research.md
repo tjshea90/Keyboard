@@ -96,4 +96,51 @@ On a clean synthetic grid (straight glides through everyday short words whose la
 The table above suggested pricing a 2-3 letter word as rare from ln -10.5 instead of -12.5. With the rescue on, floors of -11.5 / -10.5 / -9.5 change 70 / 86 / 101 glides against the shipped decoder (mended 25 / 29 / 35, spoiled 4 / 8 / 9) against 58 (22 / 3) for the rescue alone: **+3 / +7 / +13 mended for +1 / +5 / +6 spoiled, first choice 93.15 / 93.15 / 93.19 against 93.14**: inside the noise (one standard error of a paired difference is about 0.4 point), so it is NOT built. Alone (floor -10.5 without the rescue): 31 changed, 9 mended, 5 spoiled.
 
 ### 4.5 The pair table is sparse in exactly the places where rare words live
-`R42ProbeTest.ivAsAFirstWord`: 18 509 words have listed followers; **6 152 (33 %) have exactly one**, 10 172 (55 %) at most three. By the first word's own weight: below ln -14, 86 % of the 1 850 words have ONE listed follower (so the stored share of that follower is 100 %); between -14 and -12, 50 % of 7 825; above -6 the median word lists 1 110 followers. Shares are normalised over the LISTED pairs of that first word only, there is no back-off weight, and a pair that is not listed counts as zero in `prior()` (`0.6 p(word) + 0.4 p(pair)`). That is the mechanism behind "to it -> yo it" (R40) and the reason the weight rule `CorrectionGuard` is needed: a rare word with one listed follower gets a very large boost when that follower comes next. It is also the right shape of data (the top pairs of a rare word ARE its collocates: "guild of", "ave maria"), so no change was made without a measurement that shows a gain (section 5).
+`R42ProbeTest.ivAsAFirstWord`: 18 509 words have listed followers; **6 152 (33 %) have exactly one**, 10 172 (55 %) at most three. By the first word's own weight: below ln -14, 86 % of the 1 850 words have ONE listed follower (so the stored share of that follower is 100 %); between -14 and -12, 50 % of 7 825; above -6 the median word lists 1 110 followers. Shares are normalised over the LISTED pairs of that first word only, there is no back-off weight, and a pair that is not listed counts as zero in `prior()` (`0.6 p(word) + 0.4 p(pair)`). That is the mechanism behind "to it -> yo it" (R40) and the reason the weight rule `CorrectionGuard` is needed: a rare word with one listed follower gets a very large boost when that follower comes next. It is also the right shape of data (the top pairs of a rare word ARE its collocates: "guild of", "ave maria"), so no change was made without a measurement that shows a gain (4.7).
+
+### 4.6 "It corrected the word before and it did not need correcting": how careful should the revision be (`GlideSession.revisePrevious`, R26a)
+Replay of whole real sentences, word by word, on both slices (`RealSwipeEval` with `REAL_POST=1`): each word is glided with the word on screen before it as context, the next word is glided, and then the five readings of the earlier word are re-scored with how well the NEW word follows each (the production rule). The margin is how much better the other reading must score. 9 506 judged words (4 628 + 4 878). "Mended" = the meant word replaced a wrong one, "spoiled" = a right word was replaced by a wrong one.
+
+| margin | glides changed | mended | spoiled | first-choice gain | mended per spoiled | one spoiled word per |
+| :- | :- | :- | :- | :- | :- | :- |
+| 0.5 | 167 | 109 | 29 | +0.84 points | 3.8 | 330 words |
+| **1.0 (alpha 18 and earlier)** | 123 | 86 | 15 | +0.75 | 5.7 | 630 words |
+| 1.5 | 80 | 60 | 9 | +0.54 | 6.7 | 1 060 words |
+| **2.0 (adopted)** | 50 | 39 | 3 | +0.38 | 13 | 3 170 words |
+| 3.0 | 20 | 18 | 1 | +0.18 | 18 | 9 500 words |
+
+The weight rule of R40 (`CorrectionGuard` A1.5 + B5) changes nothing at these margins (it guards a loop that needs learned pairs, which real swipes do not carry). Every one of the 15 spoiled changes at margin 1.0 on slice A+B that was listed was between rare or middling words (ln -8 to -17), none involved a common word; none of the simple features checked (how much rarer or commoner the new word is, whether the old or new pair with the next word is listed) separates spoiled from mended changes, so no selective rule was built. **Adopted: margin 2.0.** A wrong change of a word the person already saw is worth more than a missed fix (Golding 1996: users are "irritated by programs that badger them with bogus corrections"; Wilcox-O'Hearn 2014: the setting that finds most errors changes more than four innocent words for every real one), and the owner has now complained of it twice. The price is about half of the automatic fixes (86 -> 39 of 9 506 words): a glide that is wrong stays wrong more often and is fixed on the strip as before. The Settings switch "Fix the word before" still turns the whole thing off.
+
+### 4.7 Tried and dropped: believing the pair table less where a word lists few followers
+`bigramSparseK`: the listed pair's share multiplied by n / (n + k) with n the number of followers the first word lists (k = 1, 3, 8). On the full pipeline, 12 703 real swipes: **0, 2 and 3 glides change** (first choice 93.14 / 93.14 / 93.13 %). The pair share of a word with few followers matters only for the (rare) words that follow a rare word; the revision step (4.6) is where it showed, and `CorrectionGuard` already covers that. Removed again; not shipped.
+
+## 5. What was changed in the app (R42)
+
+* `GlideParams.rescueBelow` (default -11 through `forPitchDp`, off in the plain constructor and in live previews) and `GlideDecoder.decode`: a strict answer rarer than ln -11 also starts the relaxed pass and uses its answer (4.3). `GlideDecoder.lastRescued`.
+* `GlideSession.REVISE_MARGIN` 1.0 -> 2.0 (4.6).
+* Diagnostics, numbers only: "a rare word came first N times (your own use had lifted M of them)" and "a rare answer replaced by a commoner word the first look had dropped N times": the next report of a strange word says whether the decoder or what the keyboard learned put it there.
+* Tests: `RescueRareTest` (7, mutation-checked), the existing `PostCorrectionTest` / `GlideSessionTest` still green with the new margin (see the checkpoint), real-swipe harness `R42RealTest` (skipped unless `REAL_SWIPES=1 R42_REAL=1`), probes `R42ProbeTest` (`R42_PROBE=1`) and `R42FetchTest` (scratch: fetch one public file into `core/build`).
+
+## 6. Limits, honestly
+
+* **Nothing was run on the owner's tablet or phone.** The real swipes come from phone-sized keyboards in a web page; sentences are encyclopaedic, not texting; the tablet's wide keys, two-thumb habit and the owner's learned state are not in them. The 12 703 swipes are a sample (one standard error of a paired difference is about 0.4 point; gains of 0.15 point are small, the glides that change are few: they are exactly the failures the owner described).
+* Two of the 12 703 real swipes gave "iv"; the owner's own "iv" was on his device. It may be the same cause (a finger that lifts a key and a half beside "n"; fixed here for the cases reproduced) or a learned-state cause; the new Diagnostics counters will tell.
+* The Vertanen models could not be downloaded here (HTTP 403 from the host); nothing was measured with them.
+* The Browser repo is not attached to this session (the session's repository scope is `tjshea90/Keyboard` only), so `tools/sync-browser.sh` was not run; `tools/resume.sh` will say "Browser link: BEHIND" until a session with the Browser checkout runs it (one command).
+* The "in -> iv" fix cannot help when the finger really ends on "v" and the language gap is not large enough: a glide drawn exactly to "v" still gives "iv" (a clear glide of a rare word is kept on purpose; test `aGlideDrawnClearlyThroughARareWordStillGivesIt`).
+
+## 7. How to repeat
+
+All commands from the repository root; the data goes to `core/build/` (git-ignored); `--no-build-cache` and `cleanTest` because Gradle ignores environment variables as inputs.
+* Everything in section 4.2-4.4: `REAL_SWIPES=1 R42_REAL=1 R42_FILES=A,B ./gradlew --no-build-cache :core:cleanTest :core:test --tests '*R42RealTest*' -i` (A = first 40 MB of the FUTO `dev.jsonl`, B = 40 MB from offset 150 MB; fetched when missing). One test only: `--tests '*R42RealTest.compareVariants'` with `R42_VARIANTS="1,-12.5,-11,-9.5"` (1 = rescue off; each value a trigger).
+* Section 4.6: `REAL_SWIPES=1 REAL_SWIPES_FILE=build/real-swipes-A.jsonl REAL_POST=1 REAL_POST_ONLY=1 REAL_POST_MARGINS="0.5,1,1.5,2,3" REAL_POST_GUARDS="off,A1.5+B5" ./gradlew --no-build-cache :core:cleanTest :core:test --tests '*RealSwipeEval*' -i` (again with `-B`).
+* Section 4.2 numbers about the list: `R42_PROBE=1 ./gradlew --no-build-cache :core:cleanTest :core:test --tests '*R42ProbeTest*' -i`.
+
+## 8. Sources
+
+* FUTO Swipe: https://arxiv.org/abs/2606.25247 , https://huggingface.co/futo-org/futo-swipe , https://swipe.futo.tech/ , https://huggingface.co/datasets/futo-org/swipe.futo.org
+* Gboard: https://research.google/blog/the-machine-intelligence-behind-gboard/ ; Ouyang et al. https://arxiv.org/abs/1704.03987 ; Proofread https://arxiv.org/abs/2406.04523 ; Pixel 6 grammar https://research.google/blog/grammar-correction-as-you-type-on-pixel-6/
+* Gesture2Text https://arxiv.org/abs/2410.18099 ; RingGesture https://arxiv.org/abs/2410.18100 ; Grammarly https://grammarly.com/blog/engineering/deep-learning-swipe-typing ; LLM text-entry decoding (CHI 2025) https://researchconnect.stonybrook.edu/en/publications/llm-powered-text-entry-decoding-and-flexible-typing-on-smartphone/
+* Vertanen and Kristensson, Mining, analyzing, and modeling text written on mobile devices: https://digitalcommons.mtu.edu/mobiletext/ , https://www.keithv.com/software/mobiletext/
+* Op-Ngram: https://arxiv.org/abs/2101.03967 ; Kneser-Ney: https://web.stanford.edu/~jurafsky/slp3/C.pdf
+* Real-word errors: Wilcox-O'Hearn https://arxiv.org/abs/1408.3153 ; Golding https://arxiv.org/abs/cmp-lg/9606001 ; Mays, Damerau, Mercer 1991
