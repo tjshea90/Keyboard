@@ -747,8 +747,8 @@ Research online if there is anything else that can be done to improve prediction
 What should i send you from this site for the best keyboard improvements
 
 (Vigilant Lite message 05d4. 3 file(s) are attached to this message. Before answering, download each with its command below and read it. Never commit them to the repository or repeat their address.
-curl -fsS --create-dirs -o /tmp/attachments/1-Screenshot_20261201-155038.png https://209-205-239-41.sslip.io/drop/NLsBDL4r0sQyCeTO20eQLzKu3K_sz1qb/t1796158314605-00ca/1-Screenshot_20261201-155038.png
-curl -fsS --create-dirs -o /tmp/attachments/2-Screenshot_20261201-155033.png https://209-205-239-41.sslip.io/drop/NLsBDL4r0sQyCeTO20eQLzKu3K_sz1qb/t1796158314605-00ca/2-Screenshot_20261201-155033.png
-curl -fsS --create-dirs -o /tmp/attachments/3-Screenshot_20261201-155026.png https://209-205-239-41.sslip.io/drop/NLsBDL4r0sQyCeTO20eQLzKu3K_sz1qb/t1796158314605-00ca/3-Screenshot_20261201-155026.png
+curl -fsS --create-dirs -o /tmp/attachments/1-Screenshot_20261201-155038.png [attachment address removed: it was a private drop link]
+curl -fsS --create-dirs -o /tmp/attachments/2-Screenshot_20261201-155033.png [attachment address removed: it was a private drop link]
+curl -fsS --create-dirs -o /tmp/attachments/3-Screenshot_20261201-155026.png [attachment address removed: it was a private drop link]
 When you have completely finished and written your final answer, end it with the line [done 05d4].)
 ```
