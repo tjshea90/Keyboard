@@ -163,3 +163,20 @@ The owner put the model on his server ("lm_mobile_word_3gram_small.arpa.gz", 41.
 | keyboard (1-w) + model trigram (w), w = 0.6 / 0.7 / 0.8 / 0.9 / 1.0 | -4.032 / -3.988 / -3.954 / -3.931 / -3.928 |
 
 The gain is in the **trigram** (two words of context): 0.92 nats per word, the right word about 2.5 times more likely (perplexity about 127 -> 51), 10 standard errors. Mixing our score in only makes it worse: where the model knows the word it should REPLACE the shipped context score; our personal learning stays on top. The model is already entropy-pruned: 90 % of its bigrams and 87 % of its trigrams differ from their back-off estimate by more than 0.5 (log10), so it cannot be cut much without losing what it carries. Memory, not APK size, is the limit: about 1.9 M bigrams and 2.5 M trigrams are about 38 MB of arrays.
+
+### 9.1 The model in the engine (first measurement, model's own unigram, nothing tuned)
+`ContextModel` (core, "KLM1" file, 37.6 MB: 50 814 of our words, 1 901 757 bigrams, 2 271 353 trigrams) replaces the shipped context score (word share + pair share) where a word stands before and the model knows the word; personal learning stays on top; no word before = the earlier score (the weight rule `CorrectionGuard` is calibrated on it). 9 tests: random ARPA models against a naive implementation, round trip, the integration points, the engine loading a missing / damaged / foreign file safely. Decode time unchanged (48 s against 50 s for 12 703 swipes).
+
+| | no model | with the model |
+| :- | :- | :- |
+| strip: next word (nothing typed), first / in 3 (1 250 everyday words) | 15.8 / 28.7 % | **25.8 / 40.8 %** |
+| strip: after 2 letters, first / in 3 | 56.5 / 77.0 % | **69.1 / 84.8 %** |
+| strip: after 3 letters, in 3 | 91.8 % | see log |
+| keystrokes saved by tapping the strip | 51.7 % | **58.6 %** |
+| web search words: after 2 letters first / in 3 | 35.9 / 47.9 % | 42.3 / 52.1 % |
+| real swipes A+B (12 703, word before AND the one before it as context): first / top 3 | 93.14 / 96.79 % | 93.34 / 96.89 % |
+| the next-word revision at margin 2.0 (9 506 judged words): changed / mended / spoiled | 50 / 39 / 3 | **103 / 81 / 4** |
+| the next-word revision at margin 1.0: changed / mended / spoiled | 123 / 86 / 15 | 200 / 146 / 19 |
+
+**A side effect found and being fixed:** wrong first choices that are RARE words (shipped ln < -12.5, the owner's "strange word" class) went from 56 to 109 (64 new, 11 gone): "kam", "mau", "leds", "bish", "rach", "ad", "wat", "se", "il". Cause: the model's unigram numbers are Kneser-Ney CONTINUATION probabilities (how many different words come before a word), not frequencies: inside the model's own interpolation that is right, but where no n-gram is listed a rare token that follows many different words looks nearly as likely as a common one ("the" -5.7, "and" -5.2 against "ad" -8.9, "ny" -9.6 in the model; -3.0, -3.7, -12.6, -13.7 in our list), so look-alike glide candidates are no longer told apart by frequency. 5 347 words are more than 3 nats higher in the model than in our list, 13 lower. "iv" is not in the model's vocabulary at all.
+**The fix tried:** at the unigram back-off level use OUR frequency, renormalised over the words the model knows (`--frequency-unigram`): the everyday sentences score -3.932 per word (against -3.928), so nothing is lost where the model's n-grams speak; results in 9.2.
