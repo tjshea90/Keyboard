@@ -2351,3 +2351,7 @@
 ## 2026-12-01T23:20:49Z
 > The model is built into the engine and tested. A background run now measures it on and off against real swipes, the revision replay and the strip test; it takes roughly 20–30 minutes. I'll compare the numbers when it finishes.
 <!-- sha:c82c856ebeb6 -->
+
+## 2026-12-01T23:34:34Z
+> The frequency-unigram variant has finished the real-swipe and strip runs; the two revision replays are still going. I'll read the results as soon as they complete.
+<!-- sha:9c53bb9e7fc1 -->
