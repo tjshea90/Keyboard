@@ -105,6 +105,7 @@ class RealSwipeEval {
         // the variants
         if (System.getenv("REAL_DIAG") == "1") diagnose(sw, its)
         if (System.getenv("REAL_POST") == "1") postCorrection(sw, fit)
+        if (System.getenv("REAL_POST_ONLY") == "1") return                                // R42: only the post-correction replay (the other studies take minutes)
         if (System.getenv("REAL_DWELL") == "1") dwellStudy(its)
         if (System.getenv("REAL_CLASS") == "1") classStudy(its)
         if (System.getenv("REAL_RARE") == "1") rareStudy(its)
@@ -178,7 +179,9 @@ class RealSwipeEval {
         if (cur.isNotEmpty()) chains.add(cur)
         // R40: the weight rule ([CorrectionGuard]) swept on the same replay: "off" is the shipped R26a behaviour, the others refuse a reading that is more than the allowance rarer than the word on screen
         // (name, minDrop of rule A, pair gain of rule B (0 = rule B off); a negative minDrop = no guard at all)
-        val guards = listOf(Triple("off", -1f, 0f), Triple("A1.5", 1.5f, 0f), Triple("A1.5+B5", 1.5f, 5f), Triple("A1.5+B3", 1.5f, 3f), Triple("A1.5+B7", 1.5f, 7f), Triple("A1.0+B5", 1.0f, 5f), Triple("A2.5+B5", 2.5f, 5f))
+        val allGuards = listOf(Triple("off", -1f, 0f), Triple("A1.5", 1.5f, 0f), Triple("A1.5+B5", 1.5f, 5f), Triple("A1.5+B3", 1.5f, 3f), Triple("A1.5+B7", 1.5f, 7f), Triple("A1.0+B5", 1.0f, 5f), Triple("A2.5+B5", 2.5f, 5f))
+        val guardNames = System.getenv("REAL_POST_GUARDS")?.split(',')?.map { it.trim() }                // R42: REAL_POST_GUARDS=off,A1.5+B5 keeps the run short
+        val guards = if (guardNames == null) allGuards else allGuards.filter { it.first in guardNames }
         val n = margins.size * weights.size * guards.size
         val tot = IntArray(n); val before = IntArray(n); val after = IntArray(n)
         val mended = IntArray(n); val spoiled = IntArray(n); val changed = IntArray(n)
