@@ -66,6 +66,9 @@ def main():
         mt = sum(r[4] for r in sel) / n
         # an even mixture of probabilities (not of logs)
         mx = sum(math.log(0.5 * math.exp(ours[(r[0], r[1])][1]) + 0.5 * math.exp(r[4])) for r in sel) / n
+        for lam in (0.6, 0.7, 0.8, 0.9, 1.0):
+            m = sum(math.log((1 - lam) * math.exp(ours[(r[0], r[1])][1]) + lam * math.exp(r[4])) for r in sel) / n
+            print("    keyboard (1-w) + model trigram (w): w=%.1f -> %.3f" % (lam, m))
         print("%s: %d words known to both; mean ln p per word: keyboard %.3f | model bigram %.3f | model trigram %.3f | 50/50 keyboard + model trigram %.3f" % (pre.split("/")[-1], n, mo, mb, mt, mx))
 
 if __name__ == "__main__":
