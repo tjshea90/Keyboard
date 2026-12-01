@@ -22,10 +22,11 @@ class R42FetchTest {
         while (true) {
             c = URL(cur).openConnection() as HttpURLConnection
             c.connectTimeout = 30_000; c.readTimeout = 120_000; c.instanceFollowRedirects = false
-            c.setRequestProperty("User-Agent", "swoop-eval")
+            c.setRequestProperty("User-Agent", System.getenv("R42_UA") ?: "swoop-eval")
             val code = c.responseCode
             println("R42FETCH $cur -> HTTP $code type=${c.contentType} length=${c.contentLengthLong}")
             if (code in 300..399 && hops++ < 6) { cur = URL(URL(cur), c.getHeaderField("Location")).toString(); c.disconnect(); continue }
+            if (code != 200) { val err = (c.errorStream?.readBytes() ?: ByteArray(0)); to.writeBytes(err); println("R42FETCH error body saved (${err.size} bytes)"); }
             check(code == 200) { "HTTP $code" }
             break
         }
