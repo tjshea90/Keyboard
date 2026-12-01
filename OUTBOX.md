@@ -2237,3 +2237,43 @@
 ## 2026-12-01T18:24:38Z
 > The GitHub build (run 46714286786) is queued; it tests, builds, signs and publishes. I'll record the release once it is green.
 <!-- sha:6ab7f472b95c -->
+
+## 2026-12-01T18:38:24Z
+> I looked online for what else could improve glide prediction. I found two real causes behind your complaints, fixed both, and released **alpha19**: https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha19
+>
+> I haven't run it on your tablet or phone. Everything below was measured on 12,703 real swipes from public data (phone-sized keys, encyclopedia sentences, not texting), plus the code test suites and lint, which all passed.
+>
+> ## Research: is there anything else?
+> - **Studies and models exist.** The newest ones (FUTO Swipe 2026, Gboard, Grammarly, Gesture2Text) all combine a path model, a word-frequency prior, and a small language model that sees the words before. FUTO reports the frequency prior alone adds 6.5 points, and its context model "removes nonsensical words given the preceding words". Swoop already has all three parts.
+> - **Word-pair data.** We already use Google Books and Tatoeba pairs, which are book and short-sentence English. The one new finding is Vertanen's texting models: 504 million words of forum, Twitter and blog text, with a 4 MB version, licensed CC BY 4.0. An older note in the repo said the terms were unstated. I couldn't download it: its host refused this environment, and I didn't try to get around that. If you attach it ("Mix 64k 3-gram tiny", digitalcommons.mtu.edu/mobiletext/2), I'll measure it before using it.
+> - **Ranked list of ideas.** The ranked list of what else could be done is in `research/R42-glide-prediction-research.md`, with every source marked as read, only summarized, or not opened.
+>
+> ## "I typed 'in' and it typed 'iv'"
+> This was a real decoding failure, not a learning accident. It happened twice in the 12,703 real swipes. The finger had lifted a key and a half beside "n". The decoder threw "in" away for fitting too poorly, and its fallback only ran when nothing was left, so the language model never got to prefer "in".
+>
+> - **The fix:** when the first answer is a rare word, the keyboard now also looks at common words that fit a little worse. On real swipes, 22 glides improved and 3 got worse. On test glides of everyday short words, 285 of 483 changes were fixes on the phone layout and 304 of 501 on the tablet layout, with none made worse.
+> - **What I can't rule out:** your "iv" may have come from something learned on your device. Diagnostics now report, as numbers only, how often a rare word came first and how many of those your own typing had lifted.
+>
+> ## Earlier word changed when it was fine
+> The only automatic path that rewrites an earlier word is the glide fix after the next glide. Tap-typing never does it.
+>
+> | | Changed | Fixed | Made worse |
+> | :- | :- | :- | :- |
+> | Before | 123 | 86 | 15 |
+> | **Now (bar doubled)** | 50 | 39 | 3 |
+>
+> - **The price:** about half of the automatic fixes are gone, and a wrong word stays wrong more often until you fix it on the strip.
+> - **Switching it off:** Settings → "Fix the word before" still turns it off.
+>
+> ## Tried and dropped
+> - A stricter "rare word" limit for 2–3 letter words was within noise.
+> - Trusting word pairs less when a word has few followers changed almost nothing.
+>
+> ## Open items
+> - The Browser app's keyboard is **not** updated. The Browser repo isn't attached to this session, so one session that has it must run `bash tools/sync-browser.sh` and release.
+> - Please try alpha19 on tablet and phone: glide "in", "on", "as", and some everyday text.
+> - Still waiting from before: R32f, R33f, R34f, R36f and R38f, and your yes/no on R41.
+> - Optional: attach the Vertanen model file.
+>
+> [done 138f]
+<!-- sha:df3f40cf0f66 -->
