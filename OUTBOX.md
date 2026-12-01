@@ -2355,3 +2355,7 @@
 ## 2026-12-01T23:34:34Z
 > The frequency-unigram variant has finished the real-swipe and strip runs; the two revision replays are still going. I'll read the results as soon as they complete.
 <!-- sha:9c53bb9e7fc1 -->
+
+## 2026-12-01T23:39:09Z
+> The weight sweep is running (about 10 minutes), and the licence notice for the model is written. When the sweep finishes I'll pick the settings, commit the model file once, and run the full test suites.
+<!-- sha:6d5a614f76b0 -->
