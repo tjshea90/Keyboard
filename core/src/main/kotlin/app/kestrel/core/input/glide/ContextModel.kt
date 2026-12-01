@@ -174,7 +174,7 @@ object ContextModelFile {
      * Makes the model from the text of an ARPA file ([arpa]: "\data\", "\1-grams:" ... "\3-grams:", log10 probabilities and back-off weights). [idOf] gives the id in the shipped list of a model word
      * (-1 = not in the list: its n-grams are dropped); [size] is the number of words of the list. "<s>" is the sentence start; "</s>" and "<unk>" are skipped. Words of the list the model lacks stay unknown.
      */
-    fun fromArpa(arpa: BufferedReader, size: Int, idOf: (String) -> Int): ContextModel {
+    fun fromArpa(arpa: BufferedReader, size: Int, idOf: (String) -> Int, frequencyLn: ((Int) -> Float)? = null): ContextModel {
         val start = size
         val uniLp = ShortArray(size + 1) { ContextModel.MISSING }; val uniBow = ShortArray(size + 1)
         var sec = 0
@@ -232,6 +232,15 @@ object ContextModelFile {
             }
         }
         if (biOff.isEmpty()) finishBigrams()
+        if (frequencyLn != null) {
+            // R42-5: the model's unigrams are Kneser-Ney CONTINUATION probabilities (how many different words come before a word), the right thing inside its own interpolation but a poor stand-in for how often a word is
+            // used: a rare token that follows many different words looks nearly as likely as a common one, so look-alike glide candidates were no longer told apart by frequency. Where the model backs off to the
+            // unigram, use the list's frequency instead, renormalised over the words the model knows (so the back-off weights still add up to about one).
+            var z = 0.0
+            for (id in 0 until size) if (uniLp[id] != ContextModel.MISSING) z += Math.exp(frequencyLn(id).toDouble())
+            val lz = Math.log(z)
+            for (id in 0 until size) if (uniLp[id] != ContextModel.MISSING) uniLp[id] = Math.round((frequencyLn(id) - lz) * ContextModel.SCALE).coerceIn((Short.MIN_VALUE + 1).toLong(), Short.MAX_VALUE.toLong()).toShort()
+        }
         java.util.Arrays.sort(tPack, 0, nT)
         val triOff = IntArray(nB + 1); val triId = IntArray(nT); val triLp = ShortArray(nT)
         for (i in 0 until nT) { val p = tPack[i]; triOff[(p ushr 34).toInt() + 1]++; triId[i] = ((p ushr 16) and 0x3FFFF).toInt(); triLp[i] = (p and 0xFFFF).toShort() }
