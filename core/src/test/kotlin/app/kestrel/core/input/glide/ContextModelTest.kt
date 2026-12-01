@@ -24,7 +24,7 @@ class ContextModelTest {
 
     private class Made(val text: String, val naive: Naive, val words: List<String>)
 
-    /** A random model over [n] words w0..w(n-1) plus <s>: every word has a unigram (some are left out of the "known" set by the lexicon), random pairs, trigrams only on listed pairs. */
+    /** A random model over [n] words w0..w(n-1) plus "<s>": every word has a unigram, pairs are random, trigrams only continue listed pairs (as in a real ARPA file). */
     private fun random(rnd: Random, n: Int): Made {
         val words = List(n) { "w$it" }
         val uni = LinkedHashMap<String, Pair<Double, Double>>()
@@ -42,52 +42,53 @@ class ContextModelTest {
         return Made(sb.toString(), Naive(uni, bi, tri), words)
     }
 
-    private fun build(m: Made, ids: Map<String, Int>, size: Int) = ContextModelFile.fromArpa(BufferedReader(StringReader(m.text)), size) { ids[it] ?: -1 }
+    private fun build(text: String, ids: Map<String, Int>, size: Int) = ContextModelFile.fromArpa(BufferedReader(StringReader(text)), size) { ids[it] ?: -1 }
+    private fun identity(made: Made) = made.words.withIndex().associate { it.value to it.index }
 
     private val ln10 = Math.log(10.0)
-    private val tol = 0.02f      // three values of 1/128 nat each rounded
+    private val tol = 0.02f      // up to three stored values of 1/128 nat each, rounded
 
     @Test fun everyLookupMatchesTheNaiveArpaRule() {
         for (seed in 1..25) {
             val rnd = Random(seed.toLong())
             val n = 6 + rnd.nextInt(10)
             val made = random(rnd, n)
-            val m = build(made, made.words.withIndex().associate { it.value to it.index }, n)
-            val ctx = listOf("<s>") + made.words
+            val m = build(made.text, identity(made), n)
+            val contexts = listOf("<s>") + made.words
             fun idOf(w: String) = if (w == "<s>") m.start else made.words.indexOf(w)
-            for (a in ctx) for (b in ctx) { if (b == "<s>") continue; for (w in made.words) {
-                val want = (if (a == "<s>" && false) 0.0 else made.naive.p3(a, b, w)) * ln10
-                val got = m.lnProb(idOf(a), idOf(b), idOf(w))
-                assertEquals("seed $seed P($w | $a $b)", want.toFloat(), got, tol)
-            } }
-            // two-word context where the second is the sentence start is no context at all: bigram level
-            for (b in ctx) for (w in made.words) assertEquals("seed $seed P($w | $b) from the bigram level", (made.naive.p2(b, w) * ln10).toFloat(), m.lnProb(-1, idOf(b), idOf(w)), tol)
-            for (w in made.words) assertEquals((made.naive.uni.getValue(w).first * ln10).toFloat(), m.lnProb(-1, -1, idOf(w)), tol)
+            for (a in contexts) for (b in made.words) for (w in made.words)
+                assertEquals("seed $seed P($w | $a $b)", (made.naive.p3(a, b, w) * ln10).toFloat(), m.lnProb(idOf(a), idOf(b), idOf(w)), tol)
+            for (b in contexts) for (w in made.words)
+                assertEquals("seed $seed P($w | $b)", (made.naive.p2(b, w) * ln10).toFloat(), m.lnProb(-1, idOf(b), idOf(w)), tol)
+            for (w in made.words) assertEquals("seed $seed P($w)", (made.naive.uni.getValue(w).first * ln10).toFloat(), m.lnProb(-1, -1, idOf(w)), tol)
         }
     }
 
     @Test fun aWordTheModelDoesNotKnowHasNoProbabilityAndIsNoContext() {
-        val rnd = Random(5); val made = random(rnd, 8)
-        // the lexicon has 8 words but w3 is not in the list (-1) and the list has one more word, "extra", the model never saw
-        val ids = made.words.withIndex().filter { it.value != "w3" }.associate { it.value to it.index }
-        val m = build(made, ids, 9)
-        assertFalse(m.known(8)); assertTrue(Float.isNaN(m.lnProb(-1, 0, 8))); assertTrue(m.known(0))
-        assertTrue("w3 is not in the list: ids stay as given", m.known(2) && !m.known(3).let { false } )
-        // a context the model does not know falls back to the unigram
-        assertEquals(m.unigramLn(1), m.lnProb(0, 8, 1), 1e-6f)
+        val made = random(Random(5), 8)
+        // the list has 9 words: the model's w0 w1 w2 are ids 0 1 2, its w3 is not in the list (dropped), w4..w7 are ids 3..6, and the list's words 7 and 8 are ones the model never saw
+        val ids = mapOf("w0" to 0, "w1" to 1, "w2" to 2, "w4" to 3, "w5" to 4, "w6" to 5, "w7" to 6)
+        val m = build(made.text, ids, 9)
+        assertFalse(m.known(7)); assertFalse(m.known(8)); assertFalse(m.known(-1)); assertFalse(m.known(9))
+        for (id in 0..6) assertTrue(m.known(id))
+        assertTrue(m.lnProb(0, 1, 7).isNaN())
+        // a context the model does not know falls back to the word's own probability
+        assertEquals(m.unigramLn(1), m.lnProb(0, 7, 1), 1e-6f)
         assertEquals(m.unigramLn(1), m.lnProb(0, -1, 1), 1e-6f)
+        // n-grams through the dropped word w3 are gone: nothing breaks
+        for (a in -1..9) for (b in -1..9) for (w in 0..6) m.lnProb(a, b, w)
     }
 
     @Test fun theFileRoundTripsAndRefusesTheWrongListOrDamage() {
-        val rnd = Random(9); val made = random(rnd, 12)
-        val ids = made.words.withIndex().associate { it.value to it.index }
-        val m = build(made, ids, 12)
+        val made = random(Random(9), 12)
+        val m = build(made.text, identity(made), 12)
         val bytes = ByteArrayOutputStream().also { ContextModelFile.write(m, it) }.toByteArray()
         val r = ContextModelFile.read(ByteArrayInputStream(bytes), 12); assertNotNull(r)
         assertEquals(m.bigramCount, r!!.bigramCount); assertEquals(m.trigramCount, r.trigramCount)
+        assertTrue(m.bigramCount > 10 && m.trigramCount > 10)
         for (a in -1..12) for (b in -1..12) for (w in 0 until 12) {
             val x = m.lnProb(a, b, w); val y = r.lnProb(a, b, w)
-            assertTrue("($a $b $w) $x $y", (x.isNaN() && y.isNaN()) || x == y)
+            assertTrue("($a $b $w) $x $y", x == y)
         }
         assertNull("a list of another size", ContextModelFile.read(ByteArrayInputStream(bytes), 13))
         assertNull("damaged magic", ContextModelFile.read(ByteArrayInputStream(bytes.copyOf().also { it[0] = 0 }), 12))
@@ -98,40 +99,34 @@ class ContextModelTest {
         for (seed in 1..15) {
             val rnd = Random(100L + seed); val n = 12 + rnd.nextInt(8)
             val made = random(rnd, n)
-            val m = build(made, made.words.withIndex().associate { it.value to it.index }, n)
+            val m = build(made.text, identity(made), n)
+            fun name(i: Int) = if (i == n) "<s>" else if (i >= 0) made.words[i] else null
             for (a in -1..n) for (b in 0..n) {
                 val ids = IntArray(5); val lns = FloatArray(5)
                 val k = m.topFollowers(a, b, 5, ids, lns)
-                // brute force: every word the model reaches from here is one that has a bigram after b or a trigram after (a b); the rest would be reached only through the unigram
-                val reachable = (0 until n).filter { w -> m.lnProb(a, b, w).let { !it.isNaN() } }
-                val expected = reachable.map { it to m.lnProb(a, b, it) }
-                // only words listed after b (bigram) or after the pair (trigram) are offered: those are the ones with an entry; compute them the slow way
-                val listed = (0 until n).filter { w -> m.lnProb(-1, b, w) != m.unigramLn(w) + (if (b == m.start) 0f else 0f) || true }
-                assertTrue(k in 0..5)
-                for (i in 1 until k) assertTrue("seed $seed sorted: ${lns.take(k)}", lns[i - 1] >= lns[i])
-                for (i in 0 until k) assertEquals("seed $seed the offered score is the model's score", m.lnProb(a, b, ids[i]), lns[i], 1e-6f)
-                // nothing offered can be beaten by a word that has an entry after b or after the pair
-                val offered = ids.take(k).toSet()
-                if (k == 5) for ((w, ln) in expected) if (w !in offered && listedAfter(made, a, b, w, n, m)) assertTrue("seed $seed ($a $b): $w $ln beats ${lns[4]}", ln <= lns[4] + 1e-6f)
-                assertTrue(listed.size >= 0)
+                // the words with an entry: a bigram after b, or a trigram after the pair
+                val bn = name(b)!!; val an = name(a)
+                val listed = (0 until n).filter { w -> made.naive.bi.containsKey(bn to made.words[w]) || (an != null && made.naive.tri.containsKey(Triple(an, bn, made.words[w]))) }
+                val expected = listed.map { m.lnProb(a, b, it) }.sortedDescending().take(5)
+                assertEquals("seed $seed ($a $b): how many", expected.size, k)
+                for (i in 0 until k) {
+                    assertEquals("seed $seed ($a $b): score $i", expected[i], lns[i], 1e-6f)
+                    assertEquals("an offered score is the model's score of that word", m.lnProb(a, b, ids[i]), lns[i], 1e-6f)
+                }
             }
         }
-    }
-
-    /** True when the model has a bigram entry (b, w) or a trigram entry (a, b, w): the words topFollowers considers. */
-    private fun listedAfter(made: Made, a: Int, b: Int, w: Int, n: Int, m: ContextModel): Boolean {
-        fun name(i: Int) = if (i == n) "<s>" else if (i >= 0) made.words[i] else null
-        val an = name(a); val bn = name(b) ?: return false; val wn = made.words[w]
-        return made.naive.bi.containsKey(bn to wn) || (an != null && made.naive.tri.containsKey(Triple(an, bn, wn)))
     }
 
     @Test fun theSentenceStartIsAContext() {
         val text = "\\data\\\nngram 1=4\nngram 2=2\nngram 3=1\n\n\\1-grams:\n-99\t<s>\t-0.3\n-1.0\thello\t-0.2\n-1.2\tthere\t-0.1\n-1.5\tworld\t-0.0\n\n\\2-grams:\n-0.1\t<s> hello\t-0.4\n-0.3\thello world\t-0.0\n\n\\3-grams:\n-0.05\t<s> hello world\n\n\\end\\\n"
         val ids = mapOf("hello" to 0, "there" to 1, "world" to 2)
-        val m = ContextModelFile.fromArpa(BufferedReader(StringReader(text)), 3) { ids[it] ?: -1 }
-        assertEquals(-0.1 * ln10, m.lnProb(-1, m.start, 0).toDouble(), 0.01)                         // P(hello | <s>)
-        assertEquals(-0.05 * ln10, m.lnProb(m.start, 0, 2).toDouble(), 0.01)                        // P(world | <s> hello): the trigram
-        assertEquals((-0.4 + -1.2) * ln10, m.lnProb(m.start, 0, 1).toDouble(), 0.02)                 // P(there | <s> hello) = bow(<s> hello) * P(there | hello) -> bow + unigram of there (hello there is not listed; bow(hello) = -0.2)
-            .let { _ -> (-0.4 + -0.2 + -1.2) * ln10 }.let { 0.0 }.let { (-0.4 + -0.2 + -1.2) * ln10 }
+        val m = build(text, ids, 3)
+        assertEquals("P(hello | <s>): the listed pair", -0.1 * ln10, m.lnProb(-1, m.start, 0).toDouble(), 0.01)
+        assertEquals("P(world | <s> hello): the listed trigram", -0.05 * ln10, m.lnProb(m.start, 0, 2).toDouble(), 0.01)
+        // P(there | <s> hello): no trigram, so bow(<s> hello) = -0.4, then P(there | hello): no pair, so bow(hello) = -0.2 plus P(there) = -1.2
+        assertEquals((-0.4 - 0.2 - 1.2) * ln10, m.lnProb(m.start, 0, 1).toDouble(), 0.02)
+        // the words that can follow a sentence start
+        val ids2 = IntArray(3); val lns = FloatArray(3)
+        assertEquals(1, m.topFollowers(-1, m.start, 3, ids2, lns)); assertEquals(0, ids2[0])
     }
 }
