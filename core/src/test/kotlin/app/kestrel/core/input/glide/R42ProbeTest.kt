@@ -49,4 +49,27 @@ class R42ProbeTest {
             println("R42 glide 'in' after ${prev ?: "(nothing)"} ${noise.name}: n=$n right=$first iv=$iv others=" + others.entries.sortedByDescending { it.value }.take(6).joinToString { "${it.key}:${it.value}" })
         }
     }
+
+    @Test fun ivAsAFirstWord() {
+        if (!on) return
+        val ivId = lex.idOf("iv"); val inId = lex.idOf("in")
+        val sIv = lex.successors(ivId)
+        println("R42 'iv' lists ${sIv.size} followers: " + sIv.take(30).joinToString { "${lex.text(it)}(%.2f)".format(lex.bigramLogProb(ivId, it)) })
+        val sIn = lex.successors(inId)
+        println("R42 'in' lists ${sIn.size} followers")
+        // the next words for which a revision in -> iv would have looked better than the word on screen (the alpha17 rule: no weight at all)
+        val rows = ArrayList<String>()
+        for (n in sIv) {
+            val pIv = lex.bigramLogProb(ivId, n); val pIn = lex.bigramLogProb(inId, n)
+            rows.add("${lex.text(n)}: ln P(next|iv)=%.2f  ln P(next|in)=%.2f  gain for iv=%.2f".format(pIv, pIn, (if (pIn.isNaN()) Float.NaN else pIv - pIn)))
+        }
+        for (r in rows.take(40)) println("R42   $r")
+        // how many words have a listed follower list of 1..3 words, and what their pair weights look like
+        var one = 0; var few = 0; var total = 0; var strong = 0
+        for (a in 0 until lex.size) { val s = lex.successors(a); if (s.isEmpty()) continue; total++; if (s.size == 1) one++ ; if (s.size <= 3) few++ ; if (s.size <= 3 && s.any { lex.bigramLogProb(a, it) > -0.7f }) strong++ }
+        println("R42 words with listed followers: $total; exactly one follower: $one; at most three: $few; of those with a pair above ln -0.7 (50%): $strong")
+        val ranks = (0 until lex.size).filter { lex.successors(it).isNotEmpty() }.sortedBy { lex.logProb(it) }
+        fun band(lo: Float, hi: Float): String { val ws = ranks.filter { lex.logProb(it) in lo..hi }; if (ws.isEmpty()) return "none"; val sz = ws.map { lex.successors(it).size }.sorted(); return "n=${ws.size} median followers ${sz[sz.size/2]}, share with 1 follower %.0f%%".format(100.0 * sz.count { it == 1 } / sz.size) }
+        println("R42 followers by the first word's weight: ln<-14: ${band(-30f,-14f)} | -14..-12: ${band(-14f,-12f)} | -12..-10: ${band(-12f,-10f)} | -10..-8: ${band(-10f,-8f)} | -8..-6: ${band(-8f,-6f)} | > -6: ${band(-6f,0f)}")
+    }
 }
