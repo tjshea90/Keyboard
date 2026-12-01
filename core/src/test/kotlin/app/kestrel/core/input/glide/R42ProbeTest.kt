@@ -180,4 +180,25 @@ class R42ProbeTest {
         val ups = (0 until lex.size).filter { m.known(it) && lex.logProb(it) < -12.5f && m.unigramLn(it) > -10f }.sortedByDescending { m.unigramLn(it) - lex.logProb(it) }
         println("R42UNI rare in the shipped list (< -12.5) but above -10 for the model: ${ups.size}; the biggest jumps: " + ups.take(60).joinToString(" ") { "${lex.text(it)}(%.1f->%.1f)".format(lex.logProb(it), m.unigramLn(it)) })
     }
+
+    /** R42-5: what the language model costs on the device: read time and the heap it keeps (R42_PROBE=1 R42_MODEL_COST=1). The tablet has 2 GB RAM and no largeHeap; the file may be big, the heap must stay small. */
+    @Test fun loadCostOfTheModel() {
+        if (!on || System.getenv("R42_MODEL_COST") != "1") return
+        val file = java.io.File(GlideEval.findAsset().parentFile, "en.klm")
+        fun used(): Long { repeat(3) { System.gc() }; val r = Runtime.getRuntime(); return r.totalMemory() - r.freeMemory() }
+        val before = used()
+        var best = Long.MAX_VALUE; var held: ContextModel? = null
+        repeat(3) { held = null; val t0 = System.nanoTime(); held = file.inputStream().use { ContextModelFile.read(it, lex.size) }; best = minOf(best, System.nanoTime() - t0) }
+        val after = used()
+        val m = held!!
+        println("R42MODEL ${file.name}: file %.1f MB, read %.0f ms (best of 3, desktop JVM, from the page cache), heap held about %.1f MB (bigrams ${m.bigramCount}, trigrams ${m.trigramCount})".format(file.length() / 1e6, best / 1e6, (after - before) / 1e6))
+        // a lookup costs: 100 000 random (prev2, prev, word) lookups
+        val rnd = java.util.Random(1); val n = lex.size
+        var sink = 0f; val t0 = System.nanoTime()
+        repeat(100_000) { sink += m.lnProb(rnd.nextInt(n), rnd.nextInt(n), rnd.nextInt(n)).let { if (it.isNaN()) 0f else it } }
+        println("R42MODEL 100000 random lookups: %.0f ms (sink %.0f)".format((System.nanoTime() - t0) / 1e6, sink))
+        val ids = IntArray(48); val lns = FloatArray(48)
+        val t1 = System.nanoTime(); repeat(2_000) { m.topFollowers(rnd.nextInt(n), rnd.nextInt(n), 48, ids, lns) }
+        println("R42MODEL 2000 next-word lookups (top 48): %.0f ms".format((System.nanoTime() - t1) / 1e6))
+    }
 }
