@@ -196,17 +196,17 @@ class RealSwipeEval {
         for ((ci, chain) in chains.withIndex()) {
             if (ci >= maxChains) break
             val slots = ArrayList<Slot>()
-            var onScreenPrev: String? = null
+            var onScreenPrev: String? = null; var onScreenPrev2: String? = null
             for (s0 in chain) {
                 val letters = RealSwipe.letters(s0.word); val w = clean(s0.word); val id = if (letters == null) -1 else lex.idOf(w).let { if (it >= 0) it else lex.idOf(letters) }
                 words++
-                if (letters == null || id < 0 || distinct(letters) < 2) { slots.add(Slot(null, w, null, 0f, true)); onScreenPrev = w.takeIf { lex.idOf(it) >= 0 } ?: onScreenPrev; continue }
+                if (letters == null || id < 0 || distinct(letters) < 2) { slots.add(Slot(null, w, null, 0f, true)); val nw = w.takeIf { lex.idOf(it) >= 0 }; if (nw != null) onScreenPrev2 = onScreenPrev; onScreenPrev = nw ?: onScreenPrev; continue }
                 val xs = FloatArray(s0.xs.size) { fit.ax * s0.xs[it] + fit.bx }; val ys = FloatArray(s0.xs.size) { fit.ay * s0.ys[it] + fit.by }
-                val c = dec.decode(xs, ys, xs.size, listOf(lex), onScreenPrev?.takeIf { lex.idOf(it) >= 0 }, 5)
+                val c = dec.decode(xs, ys, xs.size, listOf(lex), onScreenPrev?.takeIf { lex.idOf(it) >= 0 }, 5, if (onScreenPrev != null && lex.idOf(onScreenPrev) >= 0) onScreenPrev2?.takeIf { lex.idOf(it) >= 0 } else null)
                 glided++
                 val tk = String(GlideLetters.keyOf(lex.text(id)))
                 if (c.isEmpty()) { slots.add(Slot(tk, "", null, 0f, false)); continue }
-                slots.add(Slot(tk, c[0].text, c, dec.lastLm, false, onScreenPrev)); onScreenPrev = c[0].text
+                slots.add(Slot(tk, c[0].text, c, dec.lastLm, false, onScreenPrev)); onScreenPrev2 = onScreenPrev; onScreenPrev = c[0].text
             }
             for (k in 0 until slots.size - 1) {
                 val a = slots[k]; val nx = slots[k + 1]
@@ -217,7 +217,8 @@ class RealSwipeEval {
                 val pnext = Math.exp(lex.logProb(nid).toDouble())
                 val oldLn = ln(cands[0].text)
                 for ((wi, wt) in weights.withIndex()) {
-                    val lnP = DoubleArray(cands.size) { i -> val cid = lex.idOf(cands[i].text); var pb = 0.0; if (cid >= 0) { val b = lex.bigramLogProb(cid, nid); if (!b.isNaN()) pb = Math.exp(b.toDouble()) }; Math.log(0.6 * pnext + 0.4 * pb) }
+                    // R42-5: the decoder's own score (word share + pair share, or the language model), so the replay is what the keyboard does
+                    val lnP = DoubleArray(cands.size) { i -> dec.nextLnProb(listOf(lex), cands[i].text, nx.onScreen, a.before).toDouble() }
                     val tot2 = DoubleArray(cands.size) { i -> cands[i].score + wt * a.lm * lnP[i] }
                     for ((mi, m) in margins.withIndex()) for ((gi, g) in guards.withIndex()) {
                         val ix = (wi * margins.size + mi) * guards.size + gi
