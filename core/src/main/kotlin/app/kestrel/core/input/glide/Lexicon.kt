@@ -25,8 +25,6 @@ interface GlideLexicon {
     fun bigramLogProb(prevId: Int, id: Int): Float
     /** The scale of [logProb]: what all the counts of the list add up to (the person's own counts are put on the same scale). */
     fun totalCount(): Double
-    /** R42: how many followers the list names for word [prevId] (0 when unknown or for a list without pairs). */
-    fun followerCount(prevId: Int): Int = 0
 }
 
 object GlideLetters {
@@ -174,8 +172,6 @@ class BinaryLexicon internal constructor(
     override fun totalCount() = totalCount
 
     val bigramCount: Int get() = biId.size
-
-    override fun followerCount(prevId: Int): Int = if (prevId < 0 || prevId >= len.size) 0 else biOff[prevId + 1] - biOff[prevId]
 
     /** The words known to follow word [prevId] (for the accuracy tests, which need typical contexts). */
     fun successors(prevId: Int): IntArray = if (prevId < 0 || prevId >= len.size) IntArray(0) else biId.copyOfRange(biOff[prevId], biOff[prevId + 1])

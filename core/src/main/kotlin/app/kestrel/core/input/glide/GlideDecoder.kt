@@ -133,8 +133,6 @@ class GlideParams(
      * the language and [CommonGuard] then decide between them. [rescueBelow] below -50 = off (the earlier decoder).
      */
     val rescueBelow: Float = -100f,
-    /** R42 experiment: the share of the pair table that is believed for a word that lists only a few followers: n / (n + k). 0 = all of it (the shipped behaviour). */
-    val bigramSparseK: Float = 0f,
 ) {
     companion object {
         /** R29: the price per extra letter that [forPitchDp] gives the decoder (see [letterW]); measured in FocusWordsLabTest / GlideLengthEvalTest. */
@@ -171,11 +169,11 @@ class GlideParams(
          */
         const val DEFAULT_RESCUE_BELOW = -11f
 
-        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W, rescueBelow: Float = DEFAULT_RESCUE_BELOW, bigramSparseK: Float = 0f): GlideParams {
+        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W, rescueBelow: Float = DEFAULT_RESCUE_BELOW): GlideParams {
             val t = ((pitchDp - SMALL_PITCH_DP) / (LARGE_PITCH_DP - SMALL_PITCH_DP)).coerceIn(0f, 1f)
             val d = GlideParams()
             val g = learnedReach(pitchDp)
-            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = 0.45f, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g, rescueBelow = rescueBelow, bigramSparseK = bigramSparseK)      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
+            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = 0.45f, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g, rescueBelow = rescueBelow)      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
         }
     }
 }
@@ -392,7 +390,6 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     }
 
     private fun d2(dx: Float, dy: Float) = dx * dx + dy * dy
-
 
     private fun distinctLetters(lex: GlideLexicon, id: Int): Int { var m = 0; var p0 = -1; for (i in 0 until lex.length(id)) { val l = lex.letter(id, i); if (l != p0) { m++; p0 = l } }; return maxOf(m, 1) }
 
@@ -652,7 +649,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         var known = false
         if (prevId >= 0) {
             val b = lex.bigramLogProb(prevId, id); known = true
-            if (!b.isNaN()) { pb = Math.exp(b.toDouble()); if (p.bigramSparseK > 0f) { val n = lex.followerCount(prevId); if (n > 0) pb *= n / (n + p.bigramSparseK).toDouble() } }
+            if (!b.isNaN()) pb = Math.exp(b.toDouble())
             else { val cm = classModel; if (cm != null && cm.size == lex.size) pb = cm.prob(prevId, id, pu) }    // R27b: the exact pair is not in the list: the word CLASSES still say how well this word follows that one
         }
         if (pm != null && prevText != null) {
