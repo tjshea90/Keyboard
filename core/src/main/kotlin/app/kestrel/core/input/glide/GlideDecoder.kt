@@ -133,6 +133,13 @@ class GlideParams(
      * the language and [CommonGuard] then decide between them. [rescueBelow] below -50 = off (the earlier decoder).
      */
     val rescueBelow: Float = -100f,
+    /**
+     * Owner R42: on real swipes a rare answer is right far less often when the word is SHORT (a 3-letter first choice below ln -10.5 was right in about 4 of 10 cases, a 2-letter one in 3 to 5 of 10; words of 5+ letters
+     * in 9 of 10), because a short path says little and the key next door gives a rare look-alike ("as" -> "ad", "was" -> "wad"). A word of [shortLetters] letters or fewer is rare from [rareFloorShort] on (it then pays
+     * [rareW] per nat like any rare word); longer words keep [rareFloor]. [rareFloorShort] at or below [rareFloor] = off (the earlier decoder).
+     */
+    val rareFloorShort: Float = Rarity.FLOOR,
+    val shortLetters: Int = 3,
 ) {
     companion object {
         /** R29: the price per extra letter that [forPitchDp] gives the decoder (see [letterW]); measured in FocusWordsLabTest / GlideLengthEvalTest. */
@@ -166,11 +173,14 @@ class GlideParams(
         /** R42: a strict answer below this ln prior starts the relaxed pass as well (see [rescueBelow]); -100 = off. */
         const val DEFAULT_RESCUE_BELOW = -100f
 
-        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W, rescueBelow: Float = DEFAULT_RESCUE_BELOW): GlideParams {
+        /** R42: the rarity floor of a word of [GlideParams.shortLetters] letters or fewer ([Rarity.FLOOR] = the same as every word: off). */
+        const val DEFAULT_RARE_FLOOR_SHORT = Rarity.FLOOR
+
+        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W, rescueBelow: Float = DEFAULT_RESCUE_BELOW, rareFloorShort: Float = DEFAULT_RARE_FLOOR_SHORT): GlideParams {
             val t = ((pitchDp - SMALL_PITCH_DP) / (LARGE_PITCH_DP - SMALL_PITCH_DP)).coerceIn(0f, 1f)
             val d = GlideParams()
             val g = learnedReach(pitchDp)
-            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = 0.45f, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g, rescueBelow = rescueBelow)      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
+            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = 0.45f, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g, rescueBelow = rescueBelow, rareFloorShort = rareFloorShort)      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
         }
     }
 }
@@ -303,7 +313,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
             val lex = lexicons[heapLex[h]]; val id = heapId[h]
             costs[h] = careful(lex, id)
             priors[h] = prior(lex, id, ids[heapLex[h]], prev, prev2)
-            rare[h] = if (p.rareW > 0f) p.rareW * Rarity.below(priors[h], p.rareFloor, p.rareCap) else 0f
+            rare[h] = if (p.rareW > 0f) p.rareW * Rarity.below(priors[h], floorOf(lex, id), p.rareCap) else 0f
             val per = costs[h] / distinctLetters(lex, id)
             if (per < bestPer) bestPer = per
         }
@@ -329,7 +339,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
             if (costs[h] >= Float.MAX_VALUE / 8) continue                                    // the word cannot be laid on the path at all
             if (!relaxed && per > p.maxPerLetter) continue
             if (!relaxed && rare[h] > 0f && p.rareW > 0f) { // a rare word needs a path that really fits it
-                val d = Math.min(1f, Rarity.below(priors[h], p.rareFloor, p.rareCap) / p.rareFitSpan)
+                val d = Math.min(1f, Rarity.below(priors[h], floorOf(lex, id), p.rareCap) / p.rareFitSpan)
                 if (per > p.maxPerLetter - (p.maxPerLetter - p.rareMaxPerLetter) * d) continue
             }
             out.add(GlideCandidate(lex.text(id), -costs[h] + lm * priors[h] - rare[h], costs[h], priors[h], letters))
@@ -387,6 +397,9 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     }
 
     private fun d2(dx: Float, dy: Float) = dx * dx + dy * dy
+
+    /** R42: the ln prior from which word [id] counts as rare: [GlideParams.rareFloorShort] for a short word, [GlideParams.rareFloor] otherwise. */
+    private fun floorOf(lex: GlideLexicon, id: Int): Float = if (lex.length(id) <= p.shortLetters && p.rareFloorShort > p.rareFloor) p.rareFloorShort else p.rareFloor
 
     private fun distinctLetters(lex: GlideLexicon, id: Int): Int { var m = 0; var p0 = -1; for (i in 0 until lex.length(id)) { val l = lex.letter(id, i); if (l != p0) { m++; p0 = l } }; return maxOf(m, 1) }
 

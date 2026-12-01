@@ -140,12 +140,14 @@ class R42RealTest {
         assumeTrue("set REAL_SWIPES=1 R42_REAL=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R42_REAL") == "1")
         val files = fetched()
         val top = (0 until lex.size).sortedByDescending { lex.logProb(it) }.take(5000).map { lex.text(it) }.toHashSet()
-        val wanted = (System.getenv("R42_VARIANTS") ?: "off,-12.5,-11,-9.5").split(',').map { it.trim().toFloat() }
+        // R42_VARIANTS = comma list of rescueBelow[:rareFloorShort] ("1" = off); the first is the baseline the others are compared with
+        val wanted = (System.getenv("R42_VARIANTS") ?: "1,-12.5,-11,-9.5").split(',').map { it.trim() }
         val pitch = keys.pitchDp
         var base: Map<Int, Row>? = null
-        for (r in wanted) {
+        for (spec in wanted) {
+            val parts = spec.split(':'); val r = parts[0].toFloat(); val shortFloor = parts.getOrNull(1)?.toFloat() ?: Rarity.FLOOR
             val t0 = System.nanoTime()
-            val rows = run(files, params = GlideParams.forPitchDp(pitch, rescueBelow = if (r > 0f) -100f else r))
+            val rows = run(files, params = GlideParams.forPitchDp(pitch, rescueBelow = if (r > 0f) -100f else r, rareFloorShort = shortFloor))
             val secs = (System.nanoTime() - t0) / 1e9
             val everyday = rows.filter { it.word in top }
             fun pct(n: Int, d: Int) = if (d == 0) 0.0 else 100.0 * n / d
@@ -154,7 +156,7 @@ class R42RealTest {
             var mended = 0; var spoiled = 0; var changed = 0
             val b = base
             if (b != null) for (x in rows) { val y = b[x.idx] ?: continue; if (y.c[0].text != x.c[0].text) { changed++; if (ok(x.c[0], x) && !ok(y.c[0], y)) mended++ else if (!ok(x.c[0], x) && ok(y.c[0], y)) spoiled++ } }
-            println("R42VAR rescueBelow=${if (r > 0f) "off" else r.toString()}: n=${rows.size} first %.2f%% top3 %.2f%% | everyday n=${everyday.size} first %.2f%% top3 %.2f%% | wrong rare first (<-11) $wrongRare11 (<-12.5) $wrongRare125 | vs shipped: changed $changed mended $mended spoiled $spoiled | %.0f s".format(
+            println("R42VAR rescueBelow=${if (r > 0f) "off" else r.toString()} shortFloor=$shortFloor: n=${rows.size} first %.2f%% top3 %.2f%% | everyday n=${everyday.size} first %.2f%% top3 %.2f%% | wrong rare first (<-11) $wrongRare11 (<-12.5) $wrongRare125 | vs shipped: changed $changed mended $mended spoiled $spoiled | %.0f s".format(
                 pct(rows.count { ok(it.c[0], it) }, rows.size), pct(rows.count { x -> x.c.take(3).any { ok(it, x) } }, rows.size),
                 pct(everyday.count { ok(it.c[0], it) }, everyday.size), pct(everyday.count { x -> x.c.take(3).any { ok(it, x) } }, everyday.size), secs))
             if (base == null) base = rows.associateBy { it.idx }
