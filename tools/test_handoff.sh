@@ -269,6 +269,9 @@ check "a COLD clone with no context is told the exact next step" 'COUT="$(cd "$T
 # ---------------------------------------------------------------- inbox capture
 printf '{"prompt":"please build X, my key is ghp_%s ok"}' "$(printf 'c%.0s' $(seq 1 36))" | bash tools/capture_inbox.sh
 check "inbox captures the message, redacts the key, and commits it" 'grep -q "please build X" INBOX.md && grep -q "REDACTED-KEY" INBOX.md && ! grep -q "ghp_c" INBOX.md && [ "$(bash tools/unpushed.sh)" = 0 ]'
+# a private attachment link (the drop address that comes with attached files) is a secret in a public repo: it must never reach INBOX.md (2026-12-01: it did once, before this rule)
+printf '{"prompt":"look at this\\ncurl -o /tmp/a.png https://203-0-113-9.sslip.io/drop/SECRETTOKEN/t1-00ca/1-shot.png\\nthanks"}' | bash tools/capture_inbox.sh
+check "inbox never keeps a private attachment link" 'grep -q "look at this" INBOX.md && ! grep -q "SECRETTOKEN" INBOX.md && ! grep -q "sslip.io/drop" INBOX.md'
 
 printf '{"prompt":"here is my export:\\nKESTREL-KEYBOARD-LEARNING 1\\nw secretword 9\\nend 1"}' | bash tools/capture_inbox.sh
 check "inbox NEVER copies a pasted learning export into git (replaced by a note)" '! grep -q secretword INBOX.md && grep -q "NOT saved here on purpose" INBOX.md'
