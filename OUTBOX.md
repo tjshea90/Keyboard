@@ -2225,3 +2225,7 @@
 ## 2026-12-01T17:56:04Z
 > Interim status: code, tests and research are done; I'm waiting on the last test run before shipping alpha19.
 <!-- sha:d561b23ce6d6 -->
+
+## 2026-12-01T18:02:25Z
+> The ship gates (handoff self-test, then both full test suites on the final code, then push) are running; I'll continue as soon as they report.
+<!-- sha:98024ca51c96 -->
