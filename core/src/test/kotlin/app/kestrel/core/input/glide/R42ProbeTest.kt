@@ -148,4 +148,21 @@ class R42ProbeTest {
         java.io.File("$prefix.ours.tsv").writeText(sb.toString())
         println("R42DUMP wrote ${sentences.size} sentences, ${sentences.sumOf { it.size }} words to $prefix")
     }
+
+    /** R42-5: the context model file on the everyday sentences (R42_PROBE=1 R42_KLM=<en.klm>): mean ln p per word at position 2 or later for the words both the list and the model know. The Python check says about -3.93. */
+    @Test fun contextModelOnEverydaySentences() {
+        if (!on) return
+        val path = System.getenv("R42_KLM") ?: return
+        val m = java.io.FileInputStream(path).use { ContextModelFile.read(it, lex.size) } ?: error("the model does not fit this list")
+        var sum = 0.0; var n = 0; var sumOurs = 0.0
+        for (s in EvalCorpus.sentences) for ((i, w) in s.withIndex()) {
+            if (i < 1) continue
+            val id = lex.idOf(w).takeIf { it >= 0 && lex.text(it) == w } ?: continue
+            if (!m.known(id)) continue
+            val prev = lex.idOf(s[i - 1]).takeIf { it >= 0 && lex.text(it) == s[i - 1] } ?: -1
+            val prev2 = if (i >= 2) (lex.idOf(s[i - 2]).takeIf { it >= 0 && lex.text(it) == s[i - 2] } ?: -1) else m.start
+            sum += m.lnProb(prev2, prev, id); sumOurs += Suggester.contextLogP(lex, null, w, s[i - 1], if (i >= 2) s[i - 2] else null); n++
+        }
+        println("R42KLM words $n: model %.3f, keyboard %.3f (bigrams ${m.bigramCount}, trigrams ${m.trigramCount})".format(sum / n, sumOurs / n))
+    }
 }
