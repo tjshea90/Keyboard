@@ -43,4 +43,41 @@ Read `research/PREDICTION-SOURCES.md` (N14), `R20-glide-personalization.md`, `R2
 
 ## 4. Measured today (2026-12-01), on real swipes
 
-(filled in below as the runs finish)
+Data: the FUTO Swipe corpus (MIT), two 40 MB slices of `dev.jsonl` (A = offset 0, B = offset 150 MB, other donors), 12 703 swipes whose word is in our list; fetched into `core/build/` (git-ignored) by the test harness; never committed. Phone-sized keys, encyclopaedia sentences: NOT the owner's tablet and NOT texting. "Everyday" = the meant word is among the 5 000 commonest of the list (10 595 of the swipes). The whole shipped pipeline is run: decoder, trained shape network, `CommonGuard` (`R42RealTest`).
+
+### 4.1 Baseline (reproduces R24 exactly)
+Slice A alone, plain decoder: 86.8 % first / 93.8 % top-3 without the word before, 87.6 / 94.0 with it (R24: the same). Full pipeline on A+B: **92.99 % first, 96.63 % top-3** (everyday 95.04 / 97.88).
+
+### 4.2 "in -> iv" is a real decoding failure, not a learning accident
+* The shipped pipeline gave **"iv" twice in 12 703 real swipes** (meant "in" and "on") and "ad" for "as" six times, "wad" for "was", "eh" for "egg". 138 swipes (1.09 %) end with a first choice rarer than ln -11 although a commoner word was meant; 59 (0.46 %) rarer than -12.5. Of the rare wrong first choices 77 of 138 are words of 5+ letters ("military -> kiwi", "however -> hornet"), 7 are 2-letter words.
+* In both "iv" swipes the finger really did end on the V key (0.64 and 0.31 pitch from it; "n" was never within 1.7 pitch). `debugTrace`: "in" costs 11.9 / 13.2 (fit per letter 5.9), "iv" 3.2 / 1.3. **The strict pass drops every word whose fit per letter is worse than `maxPerLetter` (3.4), so "in" was not even a candidate** ("iv, inc, pub" and "iv, ugh" were all it kept). The relaxed pass, which lets the language decide among poorer fits, **ran only when the strict pass found nothing** (R19d). With the decoder's own numbers "in" would have won swipe 1 (-16.8 against -20.8) and come within the `CommonGuard` margin in swipe 2 (-16.8 against -14.4): the language never got the chance.
+* "iv" is ln -13.2, the 11th rarest of 113 two-letter words in the list (below it: md, ny, fa, fi, ai, bc, rs, du, il, th); it is **not a follower or predecessor of any listed pair**, so neither the pair table nor the next-word revision can favour it: 800 simulated "in" glides, with and without any of the words that precede it, never gave "iv", and the shipped list alone cannot produce it by pairs. (A learned-state cause on the owner's tablet cannot be excluded: the personal model, thumb habit and glide shapes were not available; the new Diagnostics counters say which it was next time.)
+* Short rare answers are usually wrong: the share of first choices that are RIGHT, by length of the answer and how rare it is (A+B):
+
+| answer length | ln -9 .. -10.5 | -10.5 .. -12 | -12 .. -13.5 | below -13.5 |
+| :- | :- | :- | :- | :- |
+| 2 letters | 0 of 2 | 2 of 4 (50 %) | 3 of 10 (30 %) | - |
+| 3 letters | 52 of 70 (74 %) | 21 of 52 (40 %) | 6 of 19 (32 %) | 1 of 2 |
+| 4 letters | 191 of 251 (76 %) | 77 of 123 (63 %) | 29 of 47 (62 %) | 8 of 12 |
+| 5+ letters | 1 889 of 2 024 (93 %) | 1 280 of 1 425 (90 %) | 592 of 683 (87 %) | 292 of 321 (91 %) |
+
+  A rare long word is mostly meant (names, jargon); a rare 2-3 letter word mostly is not.
+
+### 4.3 The fix that was adopted: a second look when the strict answer is rare (`GlideParams.rescueBelow`)
+When the strict answer's prior is below ln -11 the relaxed pass runs as well, and its answer (every word the strict pass found plus the common words its fit limit dropped, all scored the same way) is used; `CommonGuard` then works on it as before. Live previews keep the old behaviour (they are guesses while the finger moves, and the relaxed pass scans the whole list).
+
+| trigger (ln prior of the strict answer) | first | top-3 | everyday first / top-3 | wrong rare first (< -11 / < -12.5) | glides changed | mended | spoiled |
+| :- | :- | :- | :- | :- | :- | :- | :- |
+| off (shipped) | 92.99 | 96.63 | 95.04 / 97.88 | 138 / 59 | - | - | - |
+| -12.5 | 93.03 | 96.68 | 95.09 / 97.92 | 129 / 52 | 15 | 6 | 1 |
+| **-11 (adopted)** | **93.14** | **96.79** | **95.18 / 98.01** | **119 / 56** | **58** | **22** | **3** |
+| -9.5 | 93.16 | 96.87 | 95.21 / 98.08 | 114 / 53 | 84 | 29 | 7 |
+
+Time for the whole 12 703 swipes: 49-56 s in every row (the second pass runs for about one glide in twelve). Seven mended for each one spoiled at -11; a looser trigger buys +3 more for +4 spoiled. The gain is small in points (+0.15) because only about 1 glide in 220 changes; it is exactly the kind of glide the owner reported.
+On a clean synthetic grid (straight glides through everyday short words whose last point is moved up to 2.5 pitches, phone and tablet key sizes) the second look changes 483 / 501 first words and **mends 285 / 304 of them, spoils none**; the owner's "in" lifted 1.5 to 1.75 pitches beside "n" is "iv" before and "in" after, on both key sizes (`RescueRareTest`, mutation-checked: 4 of 7 tests fail with the rescue off).
+
+### 4.4 Tried and dropped: a stricter rarity floor for short words
+The table above suggested pricing a 2-3 letter word as rare from ln -10.5 instead of -12.5. With the rescue on, floors of -11.5 / -10.5 / -9.5 change 70 / 86 / 101 glides against the shipped decoder (mended 25 / 29 / 35, spoiled 4 / 8 / 9) against 58 (22 / 3) for the rescue alone: **+3 / +7 / +13 mended for +1 / +5 / +6 spoiled, first choice 93.15 / 93.15 / 93.19 against 93.14**: inside the noise (one standard error of a paired difference is about 0.4 point), so it is NOT built. Alone (floor -10.5 without the rescue): 31 changed, 9 mended, 5 spoiled.
+
+### 4.5 The pair table is sparse in exactly the places where rare words live
+`R42ProbeTest.ivAsAFirstWord`: 18 509 words have listed followers; **6 152 (33 %) have exactly one**, 10 172 (55 %) at most three. By the first word's own weight: below ln -14, 86 % of the 1 850 words have ONE listed follower (so the stored share of that follower is 100 %); between -14 and -12, 50 % of 7 825; above -6 the median word lists 1 110 followers. Shares are normalised over the LISTED pairs of that first word only, there is no back-off weight, and a pair that is not listed counts as zero in `prior()` (`0.6 p(word) + 0.4 p(pair)`). That is the mechanism behind "to it -> yo it" (R40) and the reason the weight rule `CorrectionGuard` is needed: a rare word with one listed follower gets a very large boost when that follower comes next. It is also the right shape of data (the top pairs of a rare word ARE its collocates: "guild of", "ave maria"), so no change was made without a measurement that shows a gain (section 5).
