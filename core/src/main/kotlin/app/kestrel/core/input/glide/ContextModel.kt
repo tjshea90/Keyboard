@@ -226,7 +226,7 @@ object ContextModelFile {
                         val bi = bigramIndex(a, b)
                         if (bi >= 0) {
                             if (nT == tPack.size) tPack = tPack.copyOf(nT * 2)
-                            tPack[nT++] = (bi.toLong() shl 34) or (c.toLong() shl 16) or (q(lp).toLong() and 0xFFFF); nT++.let { nT-- }
+                            tPack[nT++] = (bi.toLong() shl 34) or (c.toLong() shl 16) or (q(lp).toLong() and 0xFFFF)
                         }
                     }
                 }
