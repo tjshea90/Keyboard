@@ -284,7 +284,7 @@ class GlideTyping(
     @Volatile private var main: BinaryLexicon? = null
     @Volatile private var userLex: ArrayLexicon? = null
     @Volatile private var decoder: GlideDecoder? = null
-    @Volatile private var previewDecoder: GlideDecoder? = null // its own scratch space: the real decoder's state (the path of the last glide) is never touched by a preview
+    @Volatile private var previewDecoder: GlideDecoder? = null // (R42: no second look for a rare answer here: a preview is a guess while the finger moves, and the second pass scans the whole list) its own scratch space: the real decoder's state (the path of the last glide) is never touched by a preview
     private val previewBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     private var keys: GlideKeys? = null
     private var bx = 0f; private var by = 0f
@@ -339,7 +339,7 @@ class GlideTyping(
                 keys = k
                 decoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp)).also { it.biasX = bx; it.biasY = by; it.personal = personal; touchSaved?.let { a -> it.field.fromArray(a) } }
                 plainDecoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp, touchField = false))
-                previewDecoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp)).also { it.biasX = bx; it.biasY = by; it.personal = personal; touchSaved?.let { a -> it.field.fromArray(a) } }
+                previewDecoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp, rescueBelow = -100f)).also { it.biasX = bx; it.biasY = by; it.personal = personal; touchSaved?.let { a -> it.field.fromArray(a) } }
                 ensureDictionary()
                 if (own != null) { ownRef = own; setOwn(own) } else rebuildUserLexicon()
                 ready = main != null
