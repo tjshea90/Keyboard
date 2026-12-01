@@ -2301,3 +2301,20 @@
 ## 2026-12-01T21:25:10Z
 > The screenshot link worked from this sandbox earlier today, so the route itself should work. One thing to fix first: if you send me a link to your own server, the capture hook would copy it into this public repo unless it matches a redaction rule. My rule from earlier only covers `/drop/` paths, so I'll widen it to any link on that server.
 <!-- sha:c44aefaab72e -->
+
+## 2026-12-01T21:25:57Z
+> Yes, that works. If you mean the same server your attachments go through, I already downloaded your three screenshots from it today, so my side can reach it. A 40 MB file is no problem for me to download.
+>
+> 1. Download "64k words, 3-gram, small (39.9 MB)" on your tablet, as before.
+> 2. Upload it to your server, with a direct link that needs no login.
+> 3. Send me one message containing that one link, and I'll download it myself.
+>
+> - **Use https.** The server I fetched your screenshots from uses https, so use the same. I'm not sure a plain http link or a bare IP address would get through my network.
+> - **Check the size.** I'll check that I got about 39.9 MB and look at the file's first bytes, because I still don't know what format it's in.
+> - **Your link stays out of the public repo.** My message-capture hook copies your messages into this public repo. I widened it so any link on that server is blacked out before it is saved. I can still read the link in your message, and the self-test passed, but it can't leak the way the earlier one did.
+> - **Where the file goes.** I'll download it outside the repo and never commit it. If I ever can't reach your server from here, I'll tell you rather than work around it.
+>
+> The simplest route is still to attach the file the normal way, since that already goes through your server. Use the manual upload only if the attach step refuses a file that size.
+>
+> [done 7850]
+<!-- sha:e9a5774072a4 -->
