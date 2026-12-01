@@ -96,7 +96,7 @@ class R42ProbeTest {
         for ((label, pitchW, pitchH) in listOf(Triple("phone 292x161", 292f, 161f), Triple("tablet 564x272", 564f, 272f))) {
             val keys = GlideEval.keysFor(pitchW, pitchH)
             val off = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp, rescueBelow = -100f)); val on = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp, rescueBelow = -11f))
-            var shown = 0; var cases = 0
+            var shown = 0; var cases = 0; var mended = 0; var spoiled = 0
             val words = listOf("in", "on", "as", "is", "it", "of", "to", "at", "be", "by", "he", "we", "me", "my", "so", "up", "do", "go", "no", "or", "if", "an", "and", "the", "for", "but", "was", "his", "can", "not", "you")
             for (w in words) {
                 val k0 = w[0] - 'a'; val k1 = w.last() - 'a'
@@ -108,11 +108,11 @@ class R42ProbeTest {
                     for (i in 0 until 24) { val t = i / 23f * (pts.size - 1); val a = t.toInt().coerceAtMost(pts.size - 2); val f = t - a; xs[i] = pts[a].first + (pts[a + 1].first - pts[a].first) * f; ys[i] = pts[a].second + (pts[a + 1].second - pts[a].second) * f }
                     val a0 = off.decode(xs, ys, 24, listOf(lex), null, 5); val a1 = on.decode(xs, ys, 24, listOf(lex), null, 5)
                     if (a0.isEmpty() || a1.isEmpty() || a0[0].text == a1[0].text) continue
-                    cases++
+                    cases++; if (a1[0].text == w && a0[0].text != w) mended++ else if (a0[0].text == w && a1[0].text != w) spoiled++
                     if (shown < 6 && a1[0].text == w) { shown++; println("R42SCAN $label meant=$w end offset (${dxi * 0.25f},${dyi * 0.25f}) pitches: strict -> ${a0.take(3).joinToString { "${it.text}(%.1f,pri %.1f)".format(it.score, it.prior) }} | rescue -> ${a1.take(3).joinToString { "${it.text}(%.1f)".format(it.score) }}") }
                 }
             }
-            println("R42SCAN $label: grid points where the rescue changed the first word: $cases")
+            println("R42SCAN $label: grid points where the rescue changed the first word: $cases, mended $mended, spoiled $spoiled")
         }
     }
 }
