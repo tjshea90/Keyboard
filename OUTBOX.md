@@ -2221,3 +2221,7 @@
 > - Try both releases on tablet and phone: glide `to it`, `and`, `make`; glide a word wrong, delete part, tap the suggestion.
 > - The older waiting tests, R32f, R33f, R34f, R36f and R38f.
 <!-- sha:5f09bd2e5c2a -->
+
+## 2026-12-01T17:56:04Z
+> Interim status: code, tests and research are done; I'm waiting on the last test run before shipping alpha19.
+<!-- sha:d561b23ce6d6 -->
