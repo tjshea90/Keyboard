@@ -165,4 +165,19 @@ class R42ProbeTest {
         }
         println("R42KLM words $n: model %.3f, keyboard %.3f (bigrams ${m.bigramCount}, trigrams ${m.trigramCount})".format(sum / n, sumOurs / n))
     }
+
+    /** R42-5: what the model thinks of words that are rare in the shipped list (R42_PROBE=1 R42_KLM=<en.klm>): ln P(word) alone, shipped against model. */
+    @Test fun modelUnigramsOfSuspects() {
+        if (!on) return
+        val path = System.getenv("R42_KLM") ?: return
+        val m = java.io.FileInputStream(path).use { ContextModelFile.read(it, lex.size) } ?: error("no fit")
+        val suspects = listOf("in", "iv", "on", "as", "ad", "ave", "fur", "yo", "maggie", "access", "age", "our", "out", "and", "the", "to", "md", "ny", "fa", "ai", "du", "il", "th", "ii", "wad", "abs", "eh", "mao", "bud", "pip", "bot", "ooh")
+        println("R42UNI " + suspects.joinToString("  ") { w -> val id = lex.idOf(w); if (id < 0) "$w:-" else "$w:%.1f/%s".format(lex.logProb(id), if (m.known(id)) "%.1f".format(m.unigramLn(id)) else "n/a" ) })
+        // how many words are much commoner for the model than for the shipped list, and the other way
+        var up = 0; var down = 0; var n = 0
+        for (id in 0 until lex.size) if (m.known(id)) { n++; val d = m.unigramLn(id) - lex.logProb(id); if (d > 3f) up++; if (d < -3f) down++ }
+        println("R42UNI of $n words both know: model more than 3 nats HIGHER than shipped: $up, LOWER: $down")
+        val ups = (0 until lex.size).filter { m.known(it) && lex.logProb(it) < -12.5f && m.unigramLn(it) > -10f }.sortedByDescending { m.unigramLn(it) - lex.logProb(it) }
+        println("R42UNI rare in the shipped list (< -12.5) but above -10 for the model: ${ups.size}; the biggest jumps: " + ups.take(60).joinToString(" ") { "${lex.text(it)}(%.1f->%.1f)".format(lex.logProb(it), m.unigramLn(it)) })
+    }
 }
