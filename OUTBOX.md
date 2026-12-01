@@ -2229,3 +2229,7 @@
 ## 2026-12-01T18:02:25Z
 > The ship gates (handoff self-test, then both full test suites on the final code, then push) are running; I'll continue as soon as they report.
 <!-- sha:98024ca51c96 -->
+
+## 2026-12-01T18:13:21Z
+> The ship gates are running again (about 11 minutes). Once they pass, `ship.sh` pushes the commit and I dispatch the GitHub build.
+<!-- sha:aa70ccf7f5b7 -->
