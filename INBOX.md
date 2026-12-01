@@ -769,3 +769,8 @@ I put the file in the to claude section of the vps
 ```
 [REDACTED-KEY]
 ```
+
+## 2026-12-01T23:02:29Z
+```
+File size doesn't matter. Make the apk big if it improves prediction 
+```
