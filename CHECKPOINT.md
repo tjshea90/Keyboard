@@ -1,16 +1,13 @@
-# CHECKPOINT 1406 — read me first, then TASKS.md
+# CHECKPOINT 1407 — read me first, then TASKS.md
 
-**Written:** 2026-12-01T18:23:53Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/high-effort-task-c2iadv` · **builds on:** `bcae5fa` (this checkpoint is the commit after it)
+**Written:** 2026-12-01T18:24:30Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/high-effort-task-c2iadv` · **builds on:** `cc8e21e` (this checkpoint is the commit after it)
 
 ## Just done
-gated swoop-v0.7.0-alpha19 (ime code 30) and pushed it: handoff self-test, unit suites and the versionCode check passed here. NOT yet built - GitHub has not been asked.
+alpha19 DISPATCHED: android.yml run 46714286786 (run_number 33) on commit cc8e21e, branch claude/high-effort-task-c2iadv; gates were green (handoff self-test, :core:test 738+ and :ime:testDebugUnitTest, lint 0 errors earlier); not yet built/published
 
 ## Do this next
-TRIGGER THE BUILD: mcp__github__actions_run_trigger, method run_workflow, workflow_id android.yml, ref claude/high-effort-task-c2iadv, inputs {"full_build":"true","note":"R42: a glide that lifts a key beside the word meant no longer turns 'in' into 'iv' (when the first answer is a rare word the keyboard also looks at the commoner words that fit a little worse); the word before is only changed when the next word is about twice as sure as before (wrong changes cut by 80 percent in a replay of 9506 real words); Diagnostics count rare first words; research in research/R42-glide-prediction-research.md. NOT run on the tablet or phone"}.
-When the run is green, confirm the Release shows the APK (mcp__github__get_release_by_tag swoop-v0.7.0-alpha19), then:  bash tools/record-release.sh swoop-v0.7.0-alpha19 "R42: a glide that lifts a key beside the word meant no longer turns 'in' into 'iv' (when the first answer is a rare word the keyboard also looks at the commoner words that fit a little worse); the word before is only changed when the next word is about twice as sure as before (wrong changes cut by 80 percent in a replay of 9506 real words); Diagnostics count rare first words; research in research/R42-glide-prediction-research.md. NOT run on the tablet or phone"
-NEVER ship swoop-v0.7.0-alpha19 twice (check BUILDLOG.md and the Releases first).
-THEN keep the Kestrel browser's built-in keyboard identical (owner R40-6): bash tools/sync-browser.sh   (merges the Browser's newest tips into MY Browser branch, copies the engine + word list + shape network, checks the pin, commits and pushes that branch only; add --test for the Browser's JVM suites).
+next: wait for run 46714286786 (gh api repos/tjshea90/Keyboard/actions/runs/46714286786 --jq '.status,.conclusion'; jobs: gh api repos/tjshea90/Keyboard/actions/runs/46714286786/jobs); when green and the Release swoop-v0.7.0-alpha19 shows the APK (gh api repos/tjshea90/Keyboard/releases/tags/swoop-v0.7.0-alpha19), run: bash tools/record-release.sh swoop-v0.7.0-alpha19 "R42: a glide that lifts a key beside the word meant no longer turns in into iv (when the first answer is a rare word the keyboard also looks at commoner words that fit a little worse); the word before is only changed when the next word is about twice as sure as before (wrong changes cut by 80 percent in a replay of 9506 real words); Diagnostics count rare first words. Not run on the tablet or phone" ; then tick R42 parent in TASKS.md, final plain-words answer ending with [done 138f]. NEVER ship alpha19 twice. Browser sync (R42-6) stays open: Browser repo not attached
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
@@ -19,6 +16,7 @@ THEN keep the Kestrel browser's built-in keyboard identical (owner R40-6): bash 
 
 ## Last ten checkpoints
 ```
+  cc8e21e ckpt 1406: gated swoop-v0.7.0-alpha19 (ime code 30) and pushed it: handoff self-test, un
   4b5779a ckpt 1397: R42 code + research DONE, verification running: (1) GlideParams.rescueBelow=-
   d2c3df4 ckpt 1376: R42 research file started (research/R42-glide-prediction-research.md sections
   70489ae ckpt 1364: R42 written into TASKS.md (owner's words, 4 boxes); starting research + audit
@@ -28,8 +26,4 @@ THEN keep the Kestrel browser's built-in keyboard identical (owner R40-6): bash 
   0cd4ae8 ckpt 1339: R40-6d DONE: Browser alpha117 released and recorded (https://github.com/tjshe
   084d839 ckpt 1329: STATE: Swoop alpha18 RELEASED AND RECORDED (https://github.com/tjshea90/Keybo
   f4f0a89 ckpt 1324: alpha19 prep (NOT released): core GlideLearning.confirm + KeptGlide = the sha
-  2ff9b78 ckpt 1318: alpha18 DISPATCHED: android.yml run 46159028756 (run_number 32) on commit 93b
 ```
-
-(8 automatic checkpoint(s) since the last deliberate one — the
-session was still mid-step. `git diff` against it shows what changed.)
