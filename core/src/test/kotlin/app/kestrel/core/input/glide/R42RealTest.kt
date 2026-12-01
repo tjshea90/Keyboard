@@ -84,4 +84,28 @@ class R42RealTest {
         for (r in rows) { val x = ln(r.c[0].text); bins[if (x >= -6) 0 else if (x >= -8) 1 else if (x >= -10) 2 else if (x >= -12) 3 else if (x >= -14) 4 else 5]++ }
         println("R42REAL first choice by ln: >=-6 ${bins[0]} | -6..-8 ${bins[1]} | -8..-10 ${bins[2]} | -10..-12 ${bins[3]} | -12..-14 ${bins[4]} | < -14 ${bins[5]}")
     }
+
+    /** R42: how often is a RARE first choice right, by word length and by how rare; and the full candidate lines of the wrong rare ones (scores, prior, fit) so the cause can be read. */
+    @Test fun precisionOfRareFirsts() {
+        assumeTrue("set REAL_SWIPES=1 R42_REAL=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R42_REAL") == "1")
+        val rows = run(fetched())
+        val bands = listOf(-9f to -10.5f, -10.5f to -12f, -12f to -13.5f, -13.5f to -30f)
+        for ((name, lens) in listOf("2 letters" to 2..2, "3 letters" to 3..3, "4 letters" to 4..4, "5+ letters" to 5..30)) {
+            val sb = StringBuilder("R42PREC $name:")
+            for ((hi, lo) in bands) {
+                val rs = rows.filter { r -> GlideLetters.keyOf(r.c[0].text).size in lens && ln(r.c[0].text) <= hi && ln(r.c[0].text) > lo }
+                val right = rs.count { ok(it.c[0], it) }
+                sb.append("  ln ${hi}..${lo}: n=${rs.size} right=${right} (${if (rs.isEmpty()) "-" else "%.0f".format(100.0 * right / rs.size)}%%)")
+            }
+            println(sb)
+        }
+        // the candidate lines of the wrong first choices below -11 whose meant word is everyday (> -9) and 2-3 letters long
+        var shown = 0
+        for (r in rows) {
+            val f = r.c[0]
+            if (ok(f, r) || ln(f.text) >= -11f || ln(r.word) < -9f || GlideLetters.keyOf(f.text).size > 3) continue
+            if (shown++ >= 40) break
+            println("R42DUMP meant=${r.word}(%.1f) prev=${r.prev}  ".format(ln(r.word)) + r.c.joinToString(" | ") { "${it.text} sc=%.2f pri=%.1f fit=%.2f".format(it.score, it.prior, it.perLetter) })
+        }
+    }
 }
