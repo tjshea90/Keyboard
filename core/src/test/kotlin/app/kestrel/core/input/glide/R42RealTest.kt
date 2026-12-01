@@ -145,9 +145,11 @@ class R42RealTest {
         val pitch = keys.pitchDp
         var base: Map<Int, Row>? = null
         for (spec in wanted) {
-            val r = spec.toFloat()
+            // a spec is "rescue" (a number) or "key=value;key=value" with keys rescue, uni (1 = rareByUnigram), lmMin, lmMax, rareW, rareFloor
+            val kv = if (spec.contains('=')) spec.split(';').associate { it.substringBefore('=') to it.substringAfter('=').toFloat() } else mapOf("rescue" to spec.toFloat())
+            val r = kv["rescue"] ?: -11f
             val t0 = System.nanoTime()
-            val rows = run(files, params = GlideParams.forPitchDp(pitch, rescueBelow = if (r > 0f) -100f else r))
+            val rows = run(files, params = GlideParams.forPitchDp(pitch, rescueBelow = if (r > 0f) -100f else r, rareByUnigram = (kv["uni"] ?: 0f) > 0f, lmMin = kv["lmMin"] ?: 0.45f, lmMax = kv["lmMax"] ?: 1.2f, rareW = kv["rareW"] ?: 1.0f, rareFloor = kv["rareFloor"] ?: Rarity.FLOOR))
             val secs = (System.nanoTime() - t0) / 1e9
             val everyday = rows.filter { it.word in top }
             fun pct(n: Int, d: Int) = if (d == 0) 0.0 else 100.0 * n / d

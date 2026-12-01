@@ -133,6 +133,11 @@ class GlideParams(
      * the language and [CommonGuard] then decide between them. [rescueBelow] below -50 = off (the earlier decoder).
      */
     val rescueBelow: Float = -100f,
+    /**
+     * R42-5: with the language model, the "rare word" price is judged on the word's plain frequency (its share and what the person wrote), not on the contextual prior, which the model makes sharp: a word that is
+     * rare but expected here is then still priced as rare (the language weight pays the context back). False = the earlier rule (the contextual prior).
+     */
+    val rareByUnigram: Boolean = false,
 ) {
     companion object {
         /** R29: the price per extra letter that [forPitchDp] gives the decoder (see [letterW]); measured in FocusWordsLabTest / GlideLengthEvalTest. */
@@ -169,11 +174,11 @@ class GlideParams(
          */
         const val DEFAULT_RESCUE_BELOW = -11f
 
-        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W, rescueBelow: Float = DEFAULT_RESCUE_BELOW): GlideParams {
+        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W, rescueBelow: Float = DEFAULT_RESCUE_BELOW, rareByUnigram: Boolean = false, lmMin: Float = 0.45f, lmMax: Float = 1.2f, rareW: Float = 1.0f, rareFloor: Float = Rarity.FLOOR): GlideParams {
             val t = ((pitchDp - SMALL_PITCH_DP) / (LARGE_PITCH_DP - SMALL_PITCH_DP)).coerceIn(0f, 1f)
             val d = GlideParams()
             val g = learnedReach(pitchDp)
-            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = 0.45f, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g, rescueBelow = rescueBelow)      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
+            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = lmMin, lmMax = lmMax, rareW = rareW, rareFloor = rareFloor, rareByUnigram = rareByUnigram, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g, rescueBelow = rescueBelow)      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
         }
     }
 }
@@ -301,13 +306,14 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         // ---- careful pass
         val ids = prevIds(lexicons, prev)
         val ids2 = prevIds(lexicons, prev2)                                                  // R42-5: the word two back, for the language model
-        val costs = FloatArray(heapN); val priors = FloatArray(heapN); val rare = FloatArray(heapN)
+        val costs = FloatArray(heapN); val priors = FloatArray(heapN); val rare = FloatArray(heapN); val rarity = FloatArray(heapN)
         var bestPer = Float.MAX_VALUE
         for (h in 0 until heapN) {
             val lex = lexicons[heapLex[h]]; val id = heapId[h]
             costs[h] = careful(lex, id)
             priors[h] = prior(lex, id, ids[heapLex[h]], prev, prev2, ids2[heapLex[h]])
-            rare[h] = if (p.rareW > 0f) p.rareW * Rarity.below(priors[h], p.rareFloor, p.rareCap) else 0f
+            rarity[h] = if (p.rareByUnigram && lex.context != null && !prev.isNullOrEmpty()) unigramPrior(lex, id) else priors[h]
+            rare[h] = if (p.rareW > 0f) p.rareW * Rarity.below(rarity[h], p.rareFloor, p.rareCap) else 0f
             val per = costs[h] / distinctLetters(lex, id)
             if (per < bestPer) bestPer = per
         }
@@ -333,7 +339,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
             if (costs[h] >= Float.MAX_VALUE / 8) continue                                    // the word cannot be laid on the path at all
             if (!relaxed && per > p.maxPerLetter) continue
             if (!relaxed && rare[h] > 0f && p.rareW > 0f) { // a rare word needs a path that really fits it
-                val d = Math.min(1f, Rarity.below(priors[h], p.rareFloor, p.rareCap) / p.rareFitSpan)
+                val d = Math.min(1f, Rarity.below(rarity[h], p.rareFloor, p.rareCap) / p.rareFitSpan)
                 if (per > p.maxPerLetter - (p.maxPerLetter - p.rareMaxPerLetter) * d) continue
             }
             out.add(GlideCandidate(lex.text(id), -costs[h] + lm * priors[h] - rare[h], costs[h], priors[h], letters))
@@ -672,6 +678,14 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         }
         if (!known) return Math.log(pu).toFloat()
         return Math.log((1.0 - p.bigramMix) * pu + p.bigramMix * pb).toFloat()
+    }
+
+    /** R42-5: ln of the word's plain frequency in [lex] plus what the person wrote of it, no context: what "rare" is judged on when [GlideParams.rareByUnigram] is set. */
+    private fun unigramPrior(lex: GlideLexicon, id: Int): Float {
+        var pu = Math.exp(lex.logProb(id).toDouble())
+        val pm = personal?.takeIf { !it.isEmpty }
+        if (pm != null) { val t = lex.text(id); pu += pm.unigramMass(t, lex.totalCount()) + pm.recentMass(t, lex.totalCount()) }
+        return Math.log(pu).toFloat()
     }
 
     /**
