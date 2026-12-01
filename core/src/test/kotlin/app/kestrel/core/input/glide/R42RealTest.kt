@@ -159,6 +159,7 @@ class R42RealTest {
             println("R42VAR rescueBelow=${if (r > 0f) "off" else r.toString()}: n=${rows.size} first %.2f%% top3 %.2f%% | everyday n=${everyday.size} first %.2f%% top3 %.2f%% | wrong rare first (<-11) $wrongRare11 (<-12.5) $wrongRare125 | vs shipped: changed $changed mended $mended spoiled $spoiled | %.0f s".format(
                 pct(rows.count { ok(it.c[0], it) }, rows.size), pct(rows.count { x -> x.c.take(3).any { ok(it, x) } }, rows.size),
                 pct(everyday.count { ok(it.c[0], it) }, everyday.size), pct(everyday.count { x -> x.c.take(3).any { ok(it, x) } }, everyday.size), secs))
+            System.getenv("R42_DUMPWRONG")?.let { f -> java.io.File(f).writeText(rows.filter { !ok(it.c[0], it) && ln(it.c[0].text) < -12.5f && ln(it.word) >= -12.5f }.joinToString("\n") { "${it.idx}\t${it.word}\t${it.c[0].text}\t%.1f\t%.1f\t${it.prev}".format(ln(it.c[0].text), ln(it.word)) }) }
             if (base == null) base = rows.associateBy { it.idx }
         }
     }
