@@ -242,18 +242,21 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
      * is false or [GlideParams.alwaysAnswer] is off, when nothing fits (R19d: otherwise the closest word is answered anyway).
      */
     fun decode(xs: FloatArray, ys: FloatArray, count: Int, lexicons: List<GlideLexicon>, prev: String?, max: Int = 3, prev2: String? = null, relax: Boolean = true): List<GlideCandidate> {
+        lastRescued = false
         val strict = decodePass(xs, ys, count, lexicons, prev, max, prev2, relaxed = false)
         if (!relax || !p.alwaysAnswer) return strict
         if (strict.isEmpty()) return decodePass(xs, ys, count, lexicons, prev, max, prev2, relaxed = true)       // R19d: nothing fits by the strict rules: the closest word anyway
         if (strict[0].prior < p.rescueBelow) {                                                 // R42: the strict answer is a rare word: a commoner one the strict fit limit dropped may be what was meant
             val wide = decodePass(xs, ys, count, lexicons, prev, max, prev2, relaxed = true)
-            if (wide.isNotEmpty()) return wide
+            if (wide.isNotEmpty()) { lastRescued = wide[0].text != strict[0].text; return wide }
         }
         return strict
     }
 
     /** True when the last [decode] had to relax its limits to find any word (Diagnostics / tests). */
     var lastRelaxed = false; private set
+    /** R42: the last [decode] ran the relaxed pass because the strict answer was a rare word ([GlideParams.rescueBelow]) and it gave another first word (Diagnostics / tests). */
+    var lastRescued = false; private set
     /** The squared distance (pitches) a letter may be from the whole path before the word is dropped: [GlideParams.missLimit2], or no limit in the relaxed pass. */
     private var missLimit2 = 0f
 
