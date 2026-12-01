@@ -160,4 +160,26 @@ class R42RealTest {
             if (base == null) base = rows.associateBy { it.idx }
         }
     }
+
+    /** R42: [CommonGuard] gap / margin grid on the pipeline WITH a chosen rescue level (R42_RESCUE, default -11), for all words and everyday words: how many first choices flip, mended and spoiled. */
+    @Test fun guardGrid() {
+        assumeTrue("set REAL_SWIPES=1 R42_REAL=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R42_REAL") == "1")
+        val rescue = System.getenv("R42_RESCUE")?.toFloat() ?: -11f
+        val rows = run(fetched(), params = GlideParams.forPitchDp(keys.pitchDp, rescueBelow = rescue), guard = false)
+        val top = (0 until lex.size).sortedByDescending { lex.logProb(it) }.take(5000).map { lex.text(it) }.toHashSet()
+        println("R42GRID rescue=$rescue n=${rows.size} unguarded first %.2f%%".format(100.0 * rows.count { ok(it.c[0], it) } / rows.size))
+        for (scope in listOf("all", "everyday")) {
+            val rs = if (scope == "all") rows else rows.filter { it.word in top }
+            println("R42GRID $scope n=${rs.size} unguarded first %.2f%% top3 %.2f%%".format(100.0 * rs.count { ok(it.c[0], it) } / rs.size, 100.0 * rs.count { r -> r.c.take(3).any { ok(it, r) } } / rs.size))
+            for (g in listOf(3f, 4f, 5f, 6f, 8f)) {
+                val line = StringBuilder("R42GRID $scope G=$g:")
+                for (m in listOf(2f, 3f, 5f, 8f, 12f)) {
+                    var mended = 0; var spoiled = 0; var flips = 0
+                    for (r in rs) { val g2 = CommonGuard.apply(r.c, g, m); if (g2[0] !== r.c[0]) { flips++; if (ok(g2[0], r)) { if (!ok(r.c[0], r)) mended++ } else if (ok(r.c[0], r)) spoiled++ } }
+                    line.append("  M=$m flips=$flips +$mended -$spoiled (net ${mended - spoiled})")
+                }
+                println(line)
+            }
+        }
+    }
 }
