@@ -2277,3 +2277,23 @@
 >
 > [done 138f]
 <!-- sha:df3f40cf0f66 -->
+
+## 2026-12-01T20:54:56Z
+> Send me one file from that page: **"64k words, 3-gram, small (39.9 MB)"**, the fifth row in your third screenshot.
+>
+> - **Why that one:** it's the word-level model, so it holds which word follows which, trained on forum, Twitter, blog and text-message-style writing. That is the kind of data the keyboard's next-word and word-before decisions are weakest on today, because our word pairs come from books and short example sentences. The "small" size keeps far more word pairs than "tiny", so there's real material to pick from.
+> - **If 40 MB is too big to attach:** send **"64k words, 3-gram, tiny (4.0 MB)"** instead. It's the same kind of data, just less of it.
+> - **What not to send:** the "30 characters, 12-gram" rows (they model letters, not words) and the "large" rows (400 MB, no extra benefit for us).
+> - **How to send it:** tap Download on that row, then attach the file to your next message exactly as it downloads. Don't unzip or open it. I don't know the file format yet, and I'll check it myself when it arrives.
+> - **Licence:** your screenshots confirm it's CC BY 4.0, so we're allowed to use it with a credit line, which I'll add if it ends up in the keyboard. The raw file stays out of the repo.
+>
+> Nothing from this file goes into the keyboard until it measurably beats the current pairs on the real-swipe test.
+>
+> I read your three screenshots. They were saved outside the repo and never committed. Facts from them are noted in `research/R42-glide-prediction-research.md` and `TASKS.md` (R42-5).
+>
+> **Please treat the private link attached to your message as exposed.** My message-capture hook copied that attachment link into `INBOX.md`, and autosave pushed it to this public repo before I saw it. I removed it from the file and made both capture hooks black out links like it from now on, and the self-test passed. But I can't rewrite already-pushed history here, so the link still sits in one old commit (33c44f3). If your attachment service lets you revoke or expire it, do that. The screenshots themselves were never in the repo.
+>
+> One thing not from this site helps even more for glide accuracy on your tablet: the glide-training file (Settings → Help → Glide training; R36f). It's the only real evidence we'd have of how your thumb moves on the tablet, since the data behind all my numbers comes from phone-sized keys.
+>
+> [done 05d4]
+<!-- sha:cd4833da0d0f -->
