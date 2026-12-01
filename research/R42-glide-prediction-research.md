@@ -35,6 +35,22 @@ Read `research/PREDICTION-SOURCES.md` (N14), `R20-glide-personalization.md`, `R2
 
 **Honest limit found today.** I tried to download the smallest Vertanen model (4.0 MB) through the sandbox's two sanctioned fetch routes and **digitalcommons.mtu.edu answered HTTP 403** to both; I did not try to get round it. So the file's format is unknown (the pages name none) and nothing was measured with it. Two ways forward without any workaround: the owner attaches the file, or a dispatch-only workflow downloads it on a GitHub runner (the `count-pairs.yml` pattern) and publishes only counts.
 
+## 2b. What else could be done, ranked (the answer to "is there anything else")
+
+Ranked by expected gain for the owner's texting, how sure the gain is, and cost. "Measured" = a number from real swipes in section 4.
+
+| # | Idea | Source | Expected effect | Cost | Status |
+| :- | :- | :- | :- | :- | :- |
+| 1 | Let the language see the words the strict fit limit drops, when the strict answer is rare | found by reading real failures (section 4.2) | stops "in -> iv" class; +0.15 points, 7 mended per spoiled | small | **built (R42)** |
+| 2 | **Texting-register word pairs** (Vertanen CC BY 4.0 models; Tatoeba and Google Books pairs are written / book English) | Vertanen and Kristensson 2021 | better next-word strip and context decisions in chat; size unknown until measured | medium: the download host refused the sandbox (HTTP 403); needs the owner to attach the file or a dispatch-only workflow on a GitHub runner | open (R42-5) |
+| 3 | A small **context language model** that "removes nonsensical words given the preceding words" | FUTO Swipe (weights not reusable: FUTO Model Weights License); Gboard FST + n-gram LM | the strongest published lever after the frequency prior; ours is the pair table | large: train our own tiny model on CC-licensed text in CI; R31 is the earlier note | open (R31) |
+| 4 | **Back-off style pair probabilities** (Katz / Stupid Backoff / Kneser-Ney continuation counts): an unlisted pair gets a share of the word's own probability instead of zero; listed shares are discounted | Op-Ngram 2019; Chen and Goodman 1998 | the pair table is sparse where rare words live (4.5); real gain unproven | small to try | measured below (section 5) |
+| 5 | Stronger rarity price for short words | section 4.2 table | fewer rare 2-3 letter answers | tiny | **tried and dropped** (4.4): inside the noise |
+| 6 | Dwell / speed cue for doubled letters | Google patent, Grammarly | none: AUC 0.42-0.45 on real swipes (R24 7.2 addendum) | - | **tried, no signal** |
+| 7 | Bigger margin before the word before is changed | Wilcox-O'Hearn; Golding | fewer wrongly changed words; fewer fixes too | tiny | measured in section 4.6 |
+| 8 | Show the change and let one tap undo it (iOS 17 style) | R40 section 2 | trust | medium: new strip UI, cannot be tested on a device here | open |
+| 9 | Phrase-level decoding (several swipes decided together) | PhraseSwipe (not opened), LLM decoders | unknown; the existing revision of the word before is the cheap version of it | large | not started |
+
 ## 3. Real-word-error studies (the "did not need correction" complaint)
 
 * **Mays, Damerau and Mercer 1991; Wilcox-O'Hearn, Hirst, Budanitsky 2008; Wilcox-O'Hearn 2014 (arXiv 1408.3153) "Detection is the central problem in real-word spelling correction"**: a model that treats every word as possibly wrong must be told how likely a word is to be right (alpha). With alpha 0.995 and the settings that find most errors, the system changed "more than four innocent bystanding words for every real error it detected" (detection precision 0.18 at recall 0.77); only a much stricter setting (precision 0.61) was usable, at recall 0.41 [read]. The paper's conclusion: the work is in **not changing correct words**, and the sentence "the correction presumes an error was made; bias towards not correcting" [snippet].
