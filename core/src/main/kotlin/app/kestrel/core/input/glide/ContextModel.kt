@@ -121,6 +121,7 @@ class ContextModel internal constructor(
     companion object {
         const val SCALE = 128f
         const val MISSING: Short = Short.MIN_VALUE
+        internal const val MAGIC = 0x4B4C4D31   // "KLM1"
     }
 
     // ------------------------------------------------------------------------------------------------------------ the file
@@ -137,12 +138,10 @@ class ContextModel internal constructor(
 
 /** The "KLM1" file (big-endian) and the code that makes it from an ARPA text model; tested together in ContextModelTest. */
 object ContextModelFile {
-    private const val MAGIC = 0x4B4C4D31   // "KLM1"
-
     /** Reads the file from [input] straight into the arrays (the bytes are never held twice). Null when it is damaged or was made for a list of another size than [expectedSize]. */
     fun read(input: InputStream, expectedSize: Int): ContextModel? = try {
         val d = DataInputStream(input.buffered(1 shl 16))
-        if (d.readInt() != MAGIC) null else {
+        if (d.readInt() != ContextModel.MAGIC) null else {
             val n = d.readInt(); val nBi = d.readInt(); val nTri = d.readInt()
             if (n != expectedSize || nBi < 0 || nTri < 0) null else {
                 val uniLp = readShorts(d, n + 1); val uniBow = readShorts(d, n + 1)
