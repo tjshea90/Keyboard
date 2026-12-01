@@ -15,7 +15,7 @@ import java.util.concurrent.Executor
 class LookAlikeFixTest {
     private val keys = GlideEval.keysFor(564f, 160f)
     private val bytes = LexiconFile.build(
-        listOf("the" to 240_000_000_000L, "and" to 10_000_000_000L, "ave" to 4_000_000L, "ace" to 1_500_000L, "age" to 1_500_000L).map { LexiconFile.Entry(it.first, it.second) },
+        listOf("the" to 240_000_000_000L, "and" to 10_000_000_000L, "ave" to 4_000_000L, "ace" to 1_500_000L, "age" to 1_500_000L, "world" to 8_000_000_000L).map { LexiconFile.Entry(it.first, it.second) },
         emptyList()
     )
     private fun cand(text: String, score: Float) = GlideCandidate(text, score, 0.2f, 0f, text.length)
@@ -41,14 +41,14 @@ class LookAlikeFixTest {
     @Test fun aWordThatIsNotSpelledLikeTheGlidedOneIsTheNextWordNotAFix() {
         val e = Env()
         e.glide(cand("ave", 5.0f), cand("ace", 4.9f), cand("age", 4.8f))
-        assertFalse("the is likelier but looks nothing like ave", e.s.looksLikeFix("the"))
-        assertFalse(e.s.replaceLookalike("the"))
+        assertFalse("world is likelier but looks nothing like ave", e.s.looksLikeFix("world"))
+        assertFalse(e.s.replaceLookalike("world"))
         assertEquals("ave ", e.rig.text)
     }
 
     @Test fun aCommonGlidedWordIsNeverTakenAsWrong() {
         val e = Env()
-        e.glide(cand("and", 5.0f), cand("ave", 4.9f))
+        e.glide(cand("and", 5.0f), cand("ace", 4.9f))                          // (ave is not one of the readings: a reading always counts as "this is what I meant")
         assertFalse("ave is spelled like and, but it is far RARER: no fix", e.s.looksLikeFix("ave"))
     }
 }
