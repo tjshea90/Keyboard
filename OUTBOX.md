@@ -2343,3 +2343,7 @@
 ## 2026-12-01T23:04:08Z
 > Batch 1 is half done: the first candidate shows only a small gain (next word in the top three 28.7 → 29.6 %). The full-pair batch queues behind it. I'll compare everything once both finish.
 <!-- sha:3400a35cf847 -->
+
+## 2026-12-01T23:09:24Z
+> The likelihood dumps are running (about six minutes). When they finish I'll compare how well each list predicts the everyday sentences against the language model itself.
+<!-- sha:9a367dc7dac0 -->
