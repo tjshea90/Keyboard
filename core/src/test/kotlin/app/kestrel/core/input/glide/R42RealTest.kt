@@ -45,11 +45,21 @@ class R42RealTest {
         return rows
     }
 
+    /** The slices to use: build/real-swipes-A.jsonl (offset 0) and -B (offset 150 MB, other donors), fetched when missing (40 MB each). R42_FILES=A,B picks them. */
+    fun fetched(): List<File> {
+        val want = (System.getenv("R42_FILES") ?: "A").split(',').map { it.trim() }
+        return want.map { w ->
+            val f = File("build/real-swipes-$w.jsonl")
+            if (!f.exists()) println("R42REAL fetched ${RealSwipe.fetch(RealSwipe.DEV_URL, 40_000_000L, f, if (w == "B") 150_000_000L else if (w == "C") 300_000_000L else 0L)} bytes for slice $w")
+            f
+        }
+    }
+
     private fun ok(c: GlideCandidate, r: Row) = String(GlideLetters.keyOf(c.text)) == r.key
 
     @Test fun rareFirstChoices() {
         assumeTrue("set REAL_SWIPES=1 R42_REAL=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R42_REAL") == "1")
-        val files = (System.getenv("R42_FILES") ?: System.getenv("REAL_SWIPES_FILE") ?: "build/real-swipes-A.jsonl").split(',').map { File(it.trim()) }
+        val files = fetched()
         val rows = run(files)
         println("R42REAL ${rows.size} swipes, first ${"%.2f".format(100.0 * rows.count { ok(it.c[0], it) } / rows.size)}% top3 ${"%.2f".format(100.0 * rows.count { r -> r.c.take(3).any { ok(it, r) } } / rows.size)}%")
         // first choices that are rare in the shipped list while the meant word is not
