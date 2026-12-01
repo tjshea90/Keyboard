@@ -2318,3 +2318,16 @@
 >
 > [done 7850]
 <!-- sha:e9a5774072a4 -->
+
+## 2026-12-01T22:31:22Z
+> I can't find the file yet. Your message came with no link and no attachment notice, and the file isn't anywhere on this machine. I searched `/tmp`, `/mnt/attach`, `/mnt/user-data` and for any large recent file, and found nothing. I also made one request to your server's front page, and it returned a plain "Not Found" with no list of files and no "to claude" section. I didn't guess folder names on your server. Its access links carry a secret in the address, so I'd rather you hand me the exact one.
+>
+> Please try one of these:
+>
+> 1. **Attach it to a message.** Attach it from the "to claude" section in the message itself, the way the screenshots came through. Then I get a download command. This is probably the intended use of that section, since the file just sitting there doesn't reach me.
+> 2. **Send the link.** Copy the link to that one file and paste it into a message. The capture hook now blacks out any link on your server before it is saved, so it won't reach the public repo.
+>
+> As soon as I have either, I'll download it outside the repo, check it's about 39.9 MB, and look at its format. I'll only use it in the keyboard if it measurably beats the current word pairs on the real-swipe test.
+>
+> [done 7850]
+<!-- sha:4b3caeb12cff -->
