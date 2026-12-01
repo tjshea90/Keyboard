@@ -2347,3 +2347,7 @@
 ## 2026-12-01T23:09:24Z
 > The likelihood dumps are running (about six minutes). When they finish I'll compare how well each list predicts the everyday sentences against the language model itself.
 <!-- sha:9a367dc7dac0 -->
+
+## 2026-12-01T23:20:49Z
+> The model is built into the engine and tested. A background run now measures it on and off against real swipes, the revision replay and the strip test; it takes roughly 20–30 minutes. I'll compare the numbers when it finishes.
+<!-- sha:c82c856ebeb6 -->
