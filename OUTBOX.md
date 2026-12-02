@@ -1986,3 +1986,7 @@
 > - Your yes or no on R41.
 > - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
 <!-- sha:53b9b3d50013 -->
+
+## 2026-12-02T04:48:16Z
+> Your file is in your home folder on the server (the `~` in the prompt), but it's most likely empty or an error page, not the real file. I answered this in my previous message with a quoted retry and a phone route if the server gets a 403. I've saved the answer in the project notes.
+<!-- sha:bcee1bf02ead -->
