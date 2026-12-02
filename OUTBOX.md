@@ -2457,3 +2457,35 @@
 > - Your yes or no on R41.
 > - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
 <!-- sha:7a1af09e2f3a -->
+
+## 2026-12-02T03:09:33Z
+> Yes, if you can open a terminal on the VPS (SSH, or a console in your hosting panel). I can't do it for you, because I have no way into your VPS and shouldn't be given a login in chat.
+>
+> 1. In your browser, on the dataset page, right-click the "64k words, 3-gram, large" download link and choose "Copy link address".
+> 2. On the VPS, run this with your copied link in place of `PASTE-LINK-HERE`. Keep the quotes, because the link contains `&` signs:
+>
+>    ```
+>    wget -c -O lm_mobile_word_3gram_large.arpa.gz "PASTE-LINK-HERE"
+>    ```
+>
+>    If `wget` isn't installed, use `curl -L -C - -o lm_mobile_word_3gram_large.arpa.gz "PASTE-LINK-HERE"`. The `-c` and `-C -` options let it resume if your connection drops partway.
+> 3. Check it:
+>
+>    ```
+>    ls -lh lm_mobile_word_3gram_large.arpa.gz
+>    gzip -t lm_mobile_word_3gram_large.arpa.gz && echo OK
+>    ```
+>
+>    You want about 400 MB and the word `OK`. If it's only a few KB, the site sent an error page instead of the file.
+>
+> **It may not work.** The dataset site refused my sandbox and a GitHub runner with "403 Forbidden". Both are data-centre machines, and your VPS is probably one too. If you get a 403, adding `--user-agent="Mozilla/5.0"` to the `wget` command sometimes helps. If it still fails, download the file in your browser and upload it as you did before.
+>
+> Once the file is on your server, send me the link as before and I'll run the one-minute measurement.
+>
+> **Still open:**
+> - Your Diagnostics result from alpha20 on the tablet.
+> - Your yes or no on the large model.
+> - The older tablet and phone tests R32f, R33f, R34f, R36f and R38f.
+> - Your yes or no on R41.
+> - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
+<!-- sha:97ab25edb85e -->
