@@ -275,6 +275,8 @@ check "inbox never keeps a private attachment link" 'grep -q "look at this" INBO
 # the owner's own server (any path, e.g. a file he uploaded for me to download) is private too: the hook copies messages into a PUBLIC repo
 printf '{"prompt":"get it here\\nhttps://203-0-113-9.sslip.io/files/PRIVATEPATH/model.bin\\nok"}' | bash tools/capture_inbox.sh
 check "inbox never keeps any link on the owner's server" 'grep -q "get it here" INBOX.md && ! grep -q "PRIVATEPATH" INBOX.md && ! grep -q "sslip.io" INBOX.md'
+printf '{"prompt":"here you go\\nhttps://example-owner.duckdns.org/drop/ABCDEFGHIJKLMNOP1234/big.gz\\nthanks"}' | bash tools/capture_inbox.sh
+check "inbox never keeps a duckdns or /drop/ link" 'grep -q "here you go" INBOX.md && ! grep -q "ABCDEFGHIJKLMNOP1234" INBOX.md && ! grep -q "duckdns" INBOX.md'
 
 printf '{"prompt":"here is my export:\\nKESTREL-KEYBOARD-LEARNING 1\\nw secretword 9\\nend 1"}' | bash tools/capture_inbox.sh
 check "inbox NEVER copies a pasted learning export into git (replaced by a note)" '! grep -q secretword INBOX.md && grep -q "NOT saved here on purpose" INBOX.md'

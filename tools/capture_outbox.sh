@@ -67,6 +67,7 @@ try:
             r"github_pat_[A-Za-z0-9_]{30,}", r"AIza[0-9A-Za-z_-]{30,}", r"AKIA[0-9A-Z]{16}",
             r"xox[baprs]-[A-Za-z0-9-]{10,}",
             r"https?://[^\s]*sslip\.io[^\s]*",
+            r"https?://[^\s]*(?:duckdns\.org|sslip\.io)[^\s]*", r"https?://[^\s]*/drop/[A-Za-z0-9_-]{12,}[^\s]*",
             r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)"]
     for pat in pats:
         text = re.sub(pat, "[REDACTED-KEY]", text)
