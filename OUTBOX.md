@@ -2056,3 +2056,19 @@
 > - Your yes or no on R41.
 > - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
 <!-- sha:afe8e4e9bf7f -->
+
+## 2026-12-02T05:00:36Z
+> Sorry. Those labels (R41, R32f and the rest) are my own notes, and I shouldn't have put them in front of you. I've added a rule to the project's instructions so every future reply uses plain sentences and no codes.
+>
+> **R41, in English.** Your Swoop keyboard and the keyboard inside your Kestrel browser each learn your words separately. The names, slang and phrases Swoop has learned from you aren't known to the browser's keyboard, and the other way round. R41 was a way to let the browser's keyboard read Swoop's learned words directly.
+>
+> - **Upside:** both keyboards would know the same words.
+> - **Cost:** your learned words would become readable by a second app. It needs a switch in Settings and an allow-list of which apps may read them.
+> - **My question:** do you want that, yes or no? If you don't care, say no and I'll drop it.
+>
+> **The other things I kept listing, in plain words:**
+> - **Older tablet and phone tests.** These are checks from earlier versions, like "does a comma after a word leave a stray space" and "does tapping a suggestion replace the glided word". That list is mostly stale, and one item (the glide practice file) you already sent. Forget the list. The useful thing is for you to use the newest version and tell me, in your own words, what still goes wrong.
+> - **Tablet check.** On the tablet, open Settings > Diagnostics and tell me whether it says the language model is ready or "NOT loaded".
+> - **Browser keyboard.** The keyboard in your Kestrel browser doesn't have the latest glide improvements yet. Fixing that needs the browser's code added to this session, which I can't do myself. It's low priority, and tell me if you want it done.
+> - **The big 400 MB model.** My advice is still to skip it, and you can just say "skip".
+<!-- sha:cef2b9ce595c -->
