@@ -230,7 +230,7 @@ class GlideTyping(
     /** R30: the bytes of the trained shape network ([ShapeNet] weights file), read on the executor's thread when first needed; null = not shipped. */
     private val loadShape: () -> ByteArray? = { null },
     /** R42-5: the language model file ([ContextModelFile], "en.klm") as a stream, opened on the executor's thread right after the word list; null = not shipped (the Browser's copy, the tests): the earlier scoring. */
-    private val loadContext: () -> java.io.InputStream? = { null },
+    private val loadContext: (() -> java.io.InputStream?)? = null,
     /** R42-5: the model is read only when at least this many bytes of heap are still free (it holds about 41 MB; the app must keep room to work). Tests pass [Long.MAX_VALUE] to see the refusal. */
     private val contextMinFree: Long = 72L * 1024 * 1024,
     /** R42-5: one short line when the model was read or why it was not (the app passes its debug-build-only trace for the emulator smoke test; numbers only). */
@@ -389,6 +389,7 @@ class GlideTyping(
     /** R42-5: read the language model (streamed straight into its arrays) and hang it on the list. A missing, damaged or foreign file is no model: nothing else changes. Executor thread. */
     private fun attachContext() {
         val m = main ?: return
+        val loader = loadContext ?: return                  // no loader (the Browser's copy, most tests): nothing is queued anywhere
         if (m.context != null || contextRequested) return
         contextRequested = true
         // on the preview thread (idle at start-up): the first glides after the keyboard starts are not held up for the second or two the model takes to read
@@ -398,7 +399,7 @@ class GlideTyping(
                 val free = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory())
                 if (free < contextMinFree) { stats.onContextSkipped(free / (1024 * 1024)); note("context model NOT loaded: only ${free / (1024 * 1024)} MB of heap free"); return@execute }
                 val t0 = System.nanoTime()
-                val model = loadContext()?.use { ContextModelFile.read(it, m.size) }
+                val model = loader()?.use { ContextModelFile.read(it, m.size) }
                 if (model != null) { m.context = model; val ms = (System.nanoTime() - t0) / 1_000_000; stats.onContext(ms, model.bigramCount, model.trigramCount); note("context model loaded in $ms ms: ${model.bigramCount} pairs, ${model.trigramCount} triples") }
                 else note("context model NOT loaded: file missing or damaged")
             } catch (e: Throwable) { note("context model NOT loaded: ${e.javaClass.simpleName}") /* out of memory or a damaged file: the shipped scoring stays */ }
