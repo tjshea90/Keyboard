@@ -11,7 +11,7 @@ on:
         type: string
         default: '250000'
       large_lm_eval:
-        description: 'R42-5 follow-up INSTEAD of counting pairs: download the 400 MB large mobile-text language model on the runner and score Swoop\'s everyday sentences with it (see the job "lm-eval")'
+        description: 'R42-5 follow-up INSTEAD of counting pairs: download the 400 MB large mobile-text language model on the runner and score the everyday sentences of the Swoop repository with it (see the job "lm-eval")'
         type: boolean
         default: false
 
