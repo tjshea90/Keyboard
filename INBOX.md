@@ -835,3 +835,8 @@ Just make the browser adopt swoop. There shouldn't  be two different keyboards a
 ```
 The 400mb file is on the server. Fetch it and study if it can improve the keyboard 
 ```
+
+## 2026-12-02T05:48:53Z
+```
+https://tjvigilant.duckdns.org/drop/6ttH61KZmL5lkSkPUBDb3IvR9j4ZVBV8/lm_mobile_word_3gram_large.arpa.gz
+```
