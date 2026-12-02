@@ -2427,3 +2427,7 @@
 >
 > [done 7850]
 <!-- sha:2b11df08a3e6 -->
+
+## 2026-12-02T02:20:45Z
+> You're asking whether the 400 MB model can run on the 2 GB tablet. Before answering from theory, I'll check what the model's authors published about how much better "large" is than the "small" one we already use, because that decides whether the extra machinery is worth it.
+<!-- sha:ba553e1fb245 -->
