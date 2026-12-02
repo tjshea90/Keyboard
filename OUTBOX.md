@@ -2032,3 +2032,27 @@
 > - Your yes or no on R41.
 > - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
 <!-- sha:adec1f7f43d4 -->
+
+## 2026-12-02T04:54:28Z
+> You're right, and most of the hassle was my fault. I told you to have the server download the file, and I just found out that can never work.
+>
+> **Why every download failed:** the site puts a "prove you're a human" check (Cloudflare) in front of the files. Only a real browser can pass it. That's why my sandbox, GitHub's machines and your server all got "403". It wasn't your setup or the link, and `filename=5` was the right file (the 401 MB "Mix 64K words 3-gram large" row). I'm not going to try to get around that check. It means Claude can't fetch this file on its own, and your phone's browser is the only way to get it.
+>
+> **My recommendation is to skip the large model.** The model's authors report it as only about 8% better than the one you already have. I'd expect roughly one extra correct next-word suggestion in a hundred, and almost nothing for glide typing. That isn't worth another hour of fiddling. The more useful thing is to open alpha20 on the tablet and check Settings > Diagnostics. It should say "language model with … ready", or "NOT loaded" if memory was too tight. That tells us whether the model you have now works on that tablet.
+>
+> **If you still want it, this is the shortest route:**
+> 1. In your phone's browser, open `keithv.com/software/mobiletext`. Tap "Download" on the row "Mix 64K words 3-gram large 401 MB". Use Wi-Fi.
+> 2. In Termux, run `termux-setup-storage` once and allow it. Then run:
+>    ```
+>    scp ~/storage/downloads/FILENAME YOURUSER@YOURSERVER:
+>    ```
+>    Use the same user and server you type for `ssh`. The file name may differ, so run `ls ~/storage/downloads` to see it.
+> 3. Send me the link as you did for the small file, and I'll run the measurement.
+>
+> **Still open:**
+> - Your Diagnostics result from alpha20 on the tablet.
+> - Whether you want the large model at all. If not, I'll close it.
+> - The older tablet and phone tests R32f, R33f, R34f, R36f and R38f.
+> - Your yes or no on R41.
+> - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
+<!-- sha:afe8e4e9bf7f -->
