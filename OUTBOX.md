@@ -2363,3 +2363,7 @@
 ## 2026-12-01T23:50:34Z
 > The research file now has the final adopted numbers. The full verification with the model attached is running (about 12–15 minutes); I'll read any failures from it next and adapt only what legitimately moved.
 <!-- sha:1c44a3e1e322 -->
+
+## 2026-12-02T00:02:52Z
+> Status: the model is built into the engine, tested and measured; the final numbers are in the research file. Two emulator runs (API 29 and 36) and the ship gates are both running now, and I'll only release if the emulators confirm the 37 MB model really loads on Android.
+<!-- sha:ea85a070625e -->
