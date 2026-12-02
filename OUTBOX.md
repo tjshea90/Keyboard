@@ -1944,3 +1944,45 @@
 > - Your yes or no on R41.
 > - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
 <!-- sha:12e2dd07b73f -->
+
+## 2026-12-02T04:48:11Z
+> Your file is in the folder you're standing in on the server, which is your home folder (the `~` in the prompt). In your `ls` list it's the red name `lm_mobile_word_3gram_large.arpa.gz`. It is almost certainly **not the real file yet**, for two reasons visible in your screenshot:
+>
+> 1. **The link wasn't in quotes.** The `&` signs cut the command into three pieces and ran them in the background (the three numbers `[1] [2] [3]`).
+> 2. **The first piece ended with `Exit 8`.** That means the site answered with an error. `wget` still creates a file with the name you gave it, so the name is there but the contents are empty or a tiny error page.
+>
+> To check, run:
+> ```
+> ls -lh lm_mobile_word_3gram_large.arpa.gz
+> ```
+> You want about `400M`. If it shows `0` or a few `K`, it's only an error page.
+>
+> **Try again with the link in quotes.** This is the same link you used:
+> ```
+> rm -f lm_mobile_word_3gram_large.arpa.gz
+> wget -c -O lm_mobile_word_3gram_large.arpa.gz 'https://digitalcommons.mtu.edu/cgi/viewcontent.cgi?filename=5&article=1001&context=mobiletext&type=additional'
+> ls -lh lm_mobile_word_3gram_large.arpa.gz
+> ```
+> The `rm -f` removes the empty file first, because `wget -c` would otherwise try to continue it.
+>
+> **If it fails again with "403 Forbidden",** the site is refusing your server, as it refused my machines. Then use the phone route:
+> 1. Type `exit` to leave the server and get back to Termux. The `pkg` command only exists in Termux, which is why it said "command not found" on the server. `wget` was already installed there, so nothing is wrong.
+> 2. In Termux run `pkg install wget rsync`.
+> 3. Still in Termux, run the same quoted `wget` line from above.
+> 4. Send it to the server with `rsync -av --partial --progress lm_mobile_word_3gram_large.arpa.gz YOURUSER@YOURSERVER:`.
+>
+> **To find where the small file went,** so you can put the large one next to it, run this on the server:
+> ```
+> find ~ -name 'lm_mobile_word*' -exec ls -lh {} +
+> ```
+> It lists every matching file with its full path and size.
+>
+> Once the large file shows about 400M, put it in the same place as the small one and send me the link the same way. I'll then run the one-minute measurement.
+>
+> **Still open:**
+> - Your Diagnostics result from alpha20 on the tablet.
+> - Your yes or no on the large model.
+> - The older tablet and phone tests R32f, R33f, R34f, R36f and R38f.
+> - Your yes or no on R41.
+> - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
+<!-- sha:53b9b3d50013 -->
