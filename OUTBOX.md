@@ -2371,3 +2371,7 @@
 ## 2026-12-02T00:13:12Z
 > Where things stand: the ship gates caught one real test (my change queued a task on the preview thread even with no model loader), which is fixed and re-running. API 29 passed completely, with the model confirmed loaded. API 36 had a typing-step failure that I'm testing for flakiness with a rerun; I won't release until that is understood.
 <!-- sha:8a5db80ccfd9 -->
+
+## 2026-12-02T00:18:01Z
+> Progress is saved. I'm now waiting for the ship gates to finish (a few more minutes), and then I dispatch the release build.
+<!-- sha:28fc4a5a56bd -->
