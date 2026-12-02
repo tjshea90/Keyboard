@@ -136,6 +136,15 @@ ngram 3=1
         assertEquals(-0.1 * ln10, e.contextLn("world", "hello", "say")!!.toDouble(), 0.03)
     }
 
+    @Test fun withTooLittleMemoryFreeTheModelIsNotReadAndDiagnosticsSayWhy() {
+        val bytes = bytesOfModel(LexiconFile.read(listBytes))
+        val e = GlideTyping({ listBytes }, Executor { it.run() }, loadContext = { ByteArrayInputStream(bytes) }, contextMinFree = Long.MAX_VALUE)
+        e.prepare(GlideEval.keysFor(), null, null); e.stats.onDecoded(1, true)
+        assertTrue(e.ready)
+        assertFalse(e.stats.line(), e.stats.line().contains("language model with"))
+        assertTrue(e.stats.line(), e.stats.line().contains("language model NOT loaded: only"))
+    }
+
     @Test fun noFileADamagedFileOrAFileForAnotherListIsNoModel() {
         val good = bytesOfModel(LexiconFile.read(listBytes))
         for ((label, open) in listOf<Pair<String, () -> java.io.InputStream?>>(

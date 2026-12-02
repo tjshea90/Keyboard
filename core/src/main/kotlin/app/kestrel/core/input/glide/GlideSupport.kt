@@ -7,7 +7,7 @@ class GlideStats {
     private var glides = 0; private var noMatch = 0; private var kept = 0; private var picked = 0; private var undone = 0; private var revised = 0
     private var commonFirst = 0; private var reviseRefused = 0
     private var rareFirst = 0; private var rareFirstLearned = 0; private var rescued = 0
-    private var ctxMs = -1L; private var ctxBi = 0; private var ctxTri = 0
+    private var ctxMs = -1L; private var ctxBi = 0; private var ctxTri = 0; private var ctxSkippedMb = -1L
     private var rareKept = 0; private var stripReplaced = 0; private var stripFix = 0; private var stripRescued = 0; private var stripAdded = 0
     private var guarded = 0; private var shadowDiffer = 0; private var shadowLearnedKept = 0; private var shadowPlainPicked = 0; private var planeDp = -1f
     private var ms = 0L; private var msMax = 0L
@@ -60,6 +60,8 @@ class GlideStats {
     @Synchronized fun onLoaded(millis: Long, words: Int) { loadMs = millis; loadWords = words }
     /** R42-5: the language model was read ([millis]) and hung on the list. */
     @Synchronized fun onContext(millis: Long, bigrams: Int, trigrams: Int) { ctxMs = millis; ctxBi = bigrams; ctxTri = trigrams }
+    /** R42-5: the model was NOT read because only [freeMb] MB of the app's heap were free. */
+    @Synchronized fun onContextSkipped(freeMb: Long) { ctxSkippedMb = freeMb }
     @Synchronized fun onWarm(millis: Long) { warmMs = millis }
     @Synchronized fun onHabit(xDp: Float, yDp: Float) { habitX = xDp; habitY = yDp }
     @Synchronized fun onOwnWords(n: Int) { own = n }
@@ -112,6 +114,7 @@ class GlideStats {
         if (shown > 0) sb.append("; word shown ${shownMs / shown} ms after the lift (worst $shownMax ms)")
         if (previews > 0) sb.append("; live preview $previews times, avg ${previewMs / previews} ms")
         if (loadMs >= 0) sb.append("; word list $loadWords words ready after $loadMs ms")
+        if (ctxSkippedMb >= 0) sb.append(", language model NOT loaded: only $ctxSkippedMb MB of memory were free")
         if (ctxMs >= 0) sb.append(", language model with ${ctxBi / 1000} thousand word pairs and ${ctxTri / 1000} thousand word triples ready after $ctxMs ms")
         if (warmMs >= 0) sb.append(", first decode (warm-up) $warmMs ms")
         sb.append("; thumb habit x %.1f y %.1f dp".format(habitX, habitY))
@@ -228,6 +231,8 @@ class GlideTyping(
     private val loadShape: () -> ByteArray? = { null },
     /** R42-5: the language model file ([ContextModelFile], "en.klm") as a stream, opened on the executor's thread right after the word list; null = not shipped (the Browser's copy, the tests): the earlier scoring. */
     private val loadContext: () -> java.io.InputStream? = { null },
+    /** R42-5: the model is read only when at least this many bytes of heap are still free (it holds about 41 MB; the app must keep room to work). Tests pass [Long.MAX_VALUE] to see the refusal. */
+    private val contextMinFree: Long = 72L * 1024 * 1024,
 ) {
     /** R30: ask the trained shape network about glides (Settings > Typing). Read on the executor's thread; the network loads the first time it is needed, never on the UI thread. */
     @Volatile var shapeModel = false
@@ -382,13 +387,21 @@ class GlideTyping(
     /** R42-5: read the language model (streamed straight into its arrays) and hang it on the list. A missing, damaged or foreign file is no model: nothing else changes. Executor thread. */
     private fun attachContext() {
         val m = main ?: return
-        if (m.context != null) return
-        try {
-            val t0 = System.nanoTime()
-            val model = loadContext()?.use { ContextModelFile.read(it, m.size) }
-            if (model != null) { m.context = model; stats.onContext((System.nanoTime() - t0) / 1_000_000, model.bigramCount, model.trigramCount) }
-        } catch (e: Throwable) { /* out of memory or a damaged file: the shipped scoring stays */ }
+        if (m.context != null || contextRequested) return
+        contextRequested = true
+        // on the preview thread (idle at start-up): the first glides after the keyboard starts are not held up for the second or two the model takes to read
+        previewExecutor.execute {
+            try {
+                val rt = Runtime.getRuntime()
+                val free = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory())
+                if (free < contextMinFree) { stats.onContextSkipped(free / (1024 * 1024)); return@execute }
+                val t0 = System.nanoTime()
+                val model = loadContext()?.use { ContextModelFile.read(it, m.size) }
+                if (model != null) { m.context = model; stats.onContext((System.nanoTime() - t0) / 1_000_000, model.bigramCount, model.trigramCount) }
+            } catch (e: Throwable) { /* out of memory or a damaged file: the shipped scoring stays */ }
+        }
     }
+    private var contextRequested = false
 
     /** The person's own words changed. */
     fun ownWords(own: UserWords) { executor.execute { setOwn(own) } }
