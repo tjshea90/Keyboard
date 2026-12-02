@@ -1,21 +1,22 @@
-# CHECKPOINT 1519 — read me first, then TASKS.md
+# CHECKPOINT 1522 — read me first, then TASKS.md
 
-**Written:** 2026-12-02T05:22:12Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/high-effort-task-c2iadv` · **builds on:** `3dd81ec` (this checkpoint is the commit after it)
+**Written:** 2026-12-02T05:24:38Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/high-effort-task-c2iadv` · **builds on:** `c5ef53c` (this checkpoint is the commit after it)
 
 ## Just done
-R44-2: Browser JVM suites green (core 2375 tests, 30 skipped; app 528; 0 failures), Browser bumped to alpha121 (gecko code 222), ship.sh gates green, pushed; Browser android.yml DISPATCHED on branch claude/high-effort-task-c2iadv: run 46816525594 (tag kestrel-g-v0.3.0-alpha121)
+R44-5 Swoop side: ship.sh syncs the Browser branch in every Swoop release and refuses when still behind; sync-browser.sh --status compares the model sha too (self-test 81 passed); status OK now; finding: MiniNav.openKeyboard uses the REAL Swoop whenever navSwoop(true) (Swoop chosen + link on), the panel's own keyboard only shows otherwise, and the panel's PageField cannot even read the page's text (insert/deleteBefore/enter/moveCursor only): an EditorBridge over it is a large job
 
 ## Do this next
-next: wait for Browser run 46816525594 (gh api repos/tjshea90/Browser/actions/runs/46816525594 --jq .conclusion; background until loop); when success: bash /home/user/Browser/tools/record-release.sh kestrel-g-v0.3.0-alpha121 'Keyboard in the panel is now identical to Swoop 0.7.0-alpha20: ...' (the Browser's own tool, commits+pushes the Browser branch), tick R44-2 in TASKS with the run id, tell the owner the Release link https://github.com/tjshea90/Browser/releases/tag/kestrel-g-v0.3.0-alpha121 in plain words; if red: gh api .../actions/runs/46816525594/jobs, fix. THEN R44-3 (provider) and R44-4 (EditorBridge over PageField) per docs/KESTREL-LINK.md section 7, R44-5 gate
+next: wait for Browser run 46816525594 (background wait script, id bdx2i4v26 / scratchpad waitrun.sh); on success bash /home/user/Browser/tools/record-release.sh kestrel-g-v0.3.0-alpha121 'note'; tell the owner the Release link in plain words and ask the ONE plain question: when he taps the keyboard in the browser, is it exactly Swoop (same look) or a smaller different keyboard? (the answer decides R44-3/R44-4: if Swoop floats there is nothing to mirror, if the small one shows then Swoop is not chosen or the Kestrel Settings switch is off); R44-3 provider and R44-4 EditorBridge stay planned in docs/KESTREL-LINK.md section 7
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
 ## Uncommitted right now
-    (nothing — the tree is clean as of this checkpoint)
+     M TASKS.md
 
 ## Last ten checkpoints
 ```
+  91dd633 ckpt 1519: R44-2: Browser JVM suites green (core 2375 tests, 30 skipped; app 528; 0 fail
   62d6daa ckpt 1517: R44-1 done (Browser attached, own branch), R44-2 code pushed on the Browser b
   7a85845 ckpt 1515: owner (angry): Swoop and the browser keyboard must be IDENTICAL at all times,
   2150dea ckpt 1512: owner angry at task codes in my replies (R41 etc.): explained R41 and the oth
@@ -25,8 +26,7 @@ next: wait for Browser run 46816525594 (gh api repos/tjshea90/Browser/actions/ru
   7dec940 ckpt 1499: owner asked if Termux can send the 400 MB file to his server: answered (ssh i
   ade561c ckpt 1496: owner asked how to get the 400 MB file onto his server (Vigilant Lite says to
   2540182 ckpt 1493: owner asked if his VPS can download the large model itself: answered (wget/cu
-  509a9c7 ckpt 1490: owner asked whether the 400 MB large model can run on the 2 GB tablet: answer
 ```
 
-(1 automatic checkpoint(s) since the last deliberate one — the
+(2 automatic checkpoint(s) since the last deliberate one — the
 session was still mid-step. `git diff` against it shows what changed.)
