@@ -796,3 +796,8 @@ How do i send the 400mb file to my server. The vigilant lite says it's too big
 ```
 Can't i send it using termux
 ```
+
+## 2026-12-02T04:47:02Z
+```
+I put the file here but i don't know where it is
+```
