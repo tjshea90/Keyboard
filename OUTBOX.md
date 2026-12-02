@@ -2187,3 +2187,23 @@
 > - Your Diagnostics result from the newest Swoop on the tablet.
 > - Deleting the old browser keyboard's leftover code, which I'll do next. It doesn't affect anything you see.
 <!-- sha:d060e8fc462e -->
+
+## 2026-12-02T06:10:26Z
+> The language model works on your tablet and nothing in these numbers looks wrong. I recorded the numbers in the research notes.
+>
+> **The new language model**
+> - **It loaded.** It took 0.8 seconds, once, in the background. It holds about 1.9 million word pairs and 2.3 million three-word phrases.
+> - **Memory is fine.** The keyboard is using 58 MB of its 128 MB allowance, about 70 MB to spare. The model's 41 MB is included.
+>
+> **Your glide typing**
+> - 524 glides: the first word was kept 388 times, another suggestion was picked 3 times, and 17 were deleted right away. Counting only glides where I can see the outcome, that is 95% right first time.
+> - It rarely second-guesses the word before. That happened once in 524 glides, which is what I wanted, since a wrong fix there was one of your complaints.
+> - Speed on this tablet: the word appears about 0.2 seconds after you lift your finger, and 0.6 seconds at worst.
+> - One suggestion-strip update took 0.94 seconds. All the others averaged 36 milliseconds. I think it was the first one, while the model was still loading, but I can't prove that. It's worth telling me if you ever see the strip freeze.
+>
+> **What this means for the 400 MB model.** The tablet can hold the current model with room to spare. The large one would still have to be read straight from storage, as I described, so this doesn't change my advice. The gain from the large model is small, and the risk is memory pressure from the browser, which I can't test here.
+>
+> **Still open:**
+> - Your call on the large model: "build the big one", "try the middle one" (trim it to 80–120 MB first and measure), or leave it. If you don't answer, I leave it.
+> - Deleting the old browser keyboard's leftover code. I'll do it next, and it doesn't change anything you see.
+<!-- sha:106834965dea -->
