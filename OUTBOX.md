@@ -2089,3 +2089,19 @@
 > - Your Diagnostics result from the newest Swoop on the tablet.
 > - Whether to skip the large 400 MB model. You can ignore this one. My advice is to skip it.
 <!-- sha:474d24ef5807 -->
+
+## 2026-12-02T05:24:52Z
+> The new browser version is being built and signed on GitHub now. It usually takes 15 to 25 minutes, and I'll finish the release as soon as it's done.
+>
+> Two things are done while it builds:
+> - **No more silent drift.** Every future Swoop release now also updates the browser's keyboard, and stops if that fails. Before today that step was only a reminder that anyone could forget.
+> - **The check is stricter.** It now also compares the language model, not only the word engine.
+>
+> **One thing I found that I need you to answer.** When Swoop is your chosen keyboard, the browser doesn't use its own keyboard at all. Tapping the keyboard button floats the real Swoop over the page, so there is nothing to mirror. The browser's own smaller keyboard only appears if Swoop isn't your chosen keyboard, or if the "use Swoop in the browser" switch in the browser's Settings is off.
+>
+> When you tap the keyboard button in the browser, which do you see?
+> 1. A keyboard that looks exactly like Swoop (same colours, same keys, same suggestion strip).
+> 2. A smaller, different keyboard.
+>
+> If it's the first, you already have the same keyboard. If it's the second, I'll find out why Swoop isn't taking over, which is much quicker than rebuilding the small keyboard.
+<!-- sha:842e78c67d5b -->
