@@ -801,3 +801,8 @@ Can't i send it using termux
 ```
 I put the file here but i don't know where it is
 ```
+
+## 2026-12-02T04:50:05Z
+```
+How can i upload it from my phone while logged in ssh as root on the vps 
+```
