@@ -2367,3 +2367,7 @@
 ## 2026-12-02T00:02:52Z
 > Status: the model is built into the engine, tested and measured; the final numbers are in the research file. Two emulator runs (API 29 and 36) and the ship gates are both running now, and I'll only release if the emulators confirm the 37 MB model really loads on Android.
 <!-- sha:ea85a070625e -->
+
+## 2026-12-02T00:13:12Z
+> Where things stand: the ship gates caught one real test (my change queued a task on the preview thread even with no model loader), which is fixed and re-running. API 29 passed completely, with the model confirmed loaded. API 36 had a typing-step failure that I'm testing for flakiness with a rerun; I won't release until that is understood.
+<!-- sha:8a5db80ccfd9 -->
