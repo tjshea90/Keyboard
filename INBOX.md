@@ -774,3 +774,10 @@ I put the file in the to claude section of the vps
 ```
 File size doesn't matter. Make the apk big if it improves prediction 
 ```
+
+## 2026-12-02T02:20:02Z
+```
+Is there a way you can implement this even on the lightweight 2gb ram tablet 
+
+the "64k words, 3-gram, large" row (400 MB) would improve prediction further, but it needs a different loading approach because memory, not APK size, is the limit. Say so if you want it.
+```
