@@ -786,3 +786,8 @@ the "64k words, 3-gram, large" row (400 MB) would improve prediction further, bu
 ```
 Is there a way i can command the server itself to download it instead of me downloading it then uploading it to the server 
 ```
+
+## 2026-12-02T04:37:07Z
+```
+How do i send the 400mb file to my server. The vigilant lite says it's too big 
+```
