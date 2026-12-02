@@ -1895,3 +1895,52 @@
 > - Your yes or no on R41.
 > - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
 <!-- sha:6f676740b696 -->
+
+## 2026-12-02T04:39:41Z
+> Yes, Termux can do it. Termux works as a terminal, and I'd use it in one of two ways.
+>
+> **Way 1 (best): use Termux to log in to your server, and let the server download the file.** The 400 MB never goes through your phone.
+>
+> 1. In Termux, install the tools once:
+>    ```
+>    pkg update
+>    pkg install openssh wget
+>    ```
+> 2. Log in to your server with your usual login details:
+>    ```
+>    ssh YOURUSER@YOURSERVER
+>    ```
+> 3. Now you are typing on the server. Go to the folder where the small file went (`cd FOLDER`) and run the download from my earlier message:
+>    ```
+>    wget -c -O lm_mobile_word_3gram_large.arpa.gz "PASTE-LINK-HERE"
+>    ```
+> 4. Check it with `ls -lh lm_mobile_word_3gram_large.arpa.gz` (about 400 MB) and `gzip -t lm_mobile_word_3gram_large.arpa.gz && echo OK`.
+>
+> **Way 2: if the dataset site gives your server a 403, use your phone as the middleman.** Your phone's connection is less likely to be refused than a data-centre machine.
+>
+> 1. In Termux, run `pkg install wget rsync`.
+> 2. Download the file onto the phone (use the same link):
+>    ```
+>    wget -c -O lm_mobile_word_3gram_large.arpa.gz "PASTE-LINK-HERE"
+>    ```
+>    If you already downloaded it in your browser, run `termux-setup-storage` once and allow it. The file is then in `~/storage/downloads`.
+> 3. Send it to the server:
+>    ```
+>    rsync -av --partial --progress lm_mobile_word_3gram_large.arpa.gz YOURUSER@YOURSERVER:FOLDER/
+>    ```
+>    `wget -c` and `rsync --partial` both continue where they stopped if your connection drops. That helps on a flaky hotspot.
+>
+> **Things to know:**
+> - Way 2 uses about 400 MB of data to download and another 400 MB to upload, so use Wi-Fi if you can.
+> - Install Termux from F-Droid or its GitHub page. The Play Store version is old and its package installs often fail.
+> - Your server login and folder are yours to type. I never need your password or keys, so don't paste them here.
+>
+> When the file is on your server, send me the link as before and I'll run the one-minute measurement.
+>
+> **Still open:**
+> - Your Diagnostics result from alpha20 on the tablet.
+> - Your yes or no on the large model.
+> - The older tablet and phone tests R32f, R33f, R34f, R36f and R38f.
+> - Your yes or no on R41.
+> - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
+<!-- sha:12e2dd07b73f -->
