@@ -186,9 +186,10 @@ class R42ProbeTest {
         if (!on || System.getenv("R42_MODEL_COST") != "1") return
         val file = java.io.File(GlideEval.findAsset().parentFile, "en.klm")
         fun used(): Long { repeat(3) { System.gc() }; val r = Runtime.getRuntime(); return r.totalMemory() - r.freeMemory() }
+        val size = lex.size          // (the word list and the shared test copy of the model are loaded here, BEFORE the first reading)
         val before = used()
         var best = Long.MAX_VALUE; var held: ContextModel? = null
-        repeat(3) { held = null; val t0 = System.nanoTime(); held = file.inputStream().use { ContextModelFile.read(it, lex.size) }; best = minOf(best, System.nanoTime() - t0) }
+        repeat(3) { held = null; val t0 = System.nanoTime(); held = file.inputStream().use { ContextModelFile.read(it, size) }; best = minOf(best, System.nanoTime() - t0) }
         val after = used()
         val m = held!!
         println("R42MODEL ${file.name}: file %.1f MB, read %.0f ms (best of 3, desktop JVM, from the page cache), heap held about %.1f MB (bigrams ${m.bigramCount}, trigrams ${m.trigramCount})".format(file.length() / 1e6, best / 1e6, (after - before) / 1e6))
