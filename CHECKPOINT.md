@@ -1,21 +1,22 @@
-# CHECKPOINT 1528 — read me first, then TASKS.md
+# CHECKPOINT 1531 — read me first, then TASKS.md
 
-**Written:** 2026-12-02T05:41:35Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/high-effort-task-c2iadv` · **builds on:** `b70130d` (this checkpoint is the commit after it)
+**Written:** 2026-12-02T05:42:59Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/high-effort-task-c2iadv` · **builds on:** `aaf37f9` (this checkpoint is the commit after it)
 
 ## Just done
-docs/KESTREL-LINK.md: one-keyboard decision on top (sections 4-7 are history); dead MiniNav keyboard code deletion recorded as still open (entangled with the panel's geometry/drag zones: KeysView ~425 lines, glide block, typing block, keyboard size)
+owner: the 400 MB file is on his server, fetch and study; no link in his message; the small file's drop folder with the large name answers 404; asked him for the link (TASKS R42-7h); Browser alpha122 run 46818738027 still building
 
 ## Do this next
-next: wait for Browser run 46818738027 (background waiter bhctm691l prints the conclusion); then record-release alpha122 and answer the owner; then Browser TASKS KBR44-2 deletion of the dead keyboard code (compile-driven: remove KeysView, glide members/functions, typed/syncField/sendEdit/fieldGo/learnFromText, then fix the Listener, BrowserActivity (setGlideEnabled, glideLine, fieldLine, exportLearned/importLearned/forgetLearned, PageFieldInput held), SettingsView export/import buttons, tests in MiniNavTest)
+next: WAIT for the owner's link to the large file (then R42-7h steps: download to scratchpad, gzip -t, arpa_eval --sentences vs -3.9280, research R42 section 10.2); in parallel when run 46818738027 is green: bash /home/user/Browser/tools/record-release.sh kestrel-g-v0.3.0-alpha122 'The browser always uses the Swoop keyboard now: ...' and tell the owner the Release link; then Browser KBR44-2 dead keyboard code deletion
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
 ## Uncommitted right now
-     M docs/KESTREL-LINK.md
+     M TASKS.md
 
 ## Last ten checkpoints
 ```
+  b0f4359 ckpt 1528: docs/KESTREL-LINK.md: one-keyboard decision on top (sections 4-7 are history)
   b70130d ckpt 1527: R44-6 stage 1: the browser always uses Swoop (navSwoop always true, switch + 
   69fa119 ckpt 1525: owner decided: the browser ALWAYS uses Swoop, no second keyboard at all (R44-
   de4fe03 ckpt 1522: R44-5 Swoop side: ship.sh syncs the Browser branch in every Swoop release and
@@ -25,5 +26,7 @@ next: wait for Browser run 46818738027 (background waiter bhctm691l prints the c
   2150dea ckpt 1512: owner angry at task codes in my replies (R41 etc.): explained R41 and the oth
   d596787 ckpt 1509: found why no machine can fetch the large model: Cloudflare bot check (403, cf
   edd0405 ckpt 1506: owner asked how to upload from his phone while logged in to the VPS as root: 
-  c07accc ckpt 1502: owner showed his server terminal (screenshot kept out of the repo): the large
 ```
+
+(2 automatic checkpoint(s) since the last deliberate one — the
+session was still mid-step. `git diff` against it shows what changed.)
