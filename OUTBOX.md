@@ -2144,3 +2144,46 @@
 > - Your Diagnostics result from the newest Swoop on the tablet.
 > - Deleting the old browser keyboard's leftover code, which I'll do next. It doesn't affect anything you see.
 <!-- sha:6cd0a7e020e5 -->
+
+## 2026-12-02T06:07:50Z
+> The large model improves prediction a little on every measure, but only a little. I measured it on your 420 MB file, which downloaded and checked out fine. I'd leave it out for now.
+>
+> I compared it with the model the keyboard has now, using the same code and data:
+>
+> | What I measured | Current model | Large model |
+> | :- | :- | :- |
+> | Sentence prediction (higher is better) | -3.93 | **-3.82** |
+> | Suggestion strip with nothing typed: right word among the 3 shown | 40.8% | **41.8%** |
+> | Keystrokes saved by tapping suggestions | 58.5% | **59.2%** |
+> | Search box: right word among the 3 shown after two letters | 52.8% | **56.3%** |
+> | Real glides (12,703): first guess correct | 93.46% | **93.73%** |
+> | Rare wrong word put first | 110 | **102** |
+>
+> The suggestion numbers come from about 1,250 words, so a gain of one point is real but small. In plain terms:
+> - About one more correct suggestion in a hundred.
+> - About one more correctly glided word in 370.
+> - It only just meets the bar I set earlier, a gain of at least 0.1.
+>
+> **The cost is large.**
+> - **Size:** compressed to the keyboard's own format it is **309 MB**, against 37 MB now.
+> - **Where it lives:** it can't go in the project, because GitHub refuses files over 100 MB. It also shouldn't go in every keyboard update, because 340 MB per update over your hotspot is too heavy. It would be installed once as a separate file, and the small one would stay as the backup.
+> - **New loading code:** the tablet can't hold it in memory the normal way, so the keyboard would have to read it straight from storage. That is a careful rewrite of the lookup code, and I can't judge the tablet's speed from here.
+> - **Memory pressure:** on a 2 GB tablet it would compete with the browser for memory.
+>
+> There is a middle option: trim the large model down to 80–120 MB and measure how much of the gain survives. I haven't done that yet.
+>
+> **Your call:** say "build the big one" and I'll build the separate-file version above. Say "try the middle one" and I'll measure the trimmed sizes first. Otherwise I'll leave it.
+>
+> **Browser release.** The browser now always uses Swoop, and the new version is out. Download it here:
+>
+> https://github.com/tjshea90/Browser/releases/tag/kestrel-g-v0.3.0-alpha122
+>
+> I haven't tried it on a device. If Swoop isn't installed, the keyboard button shows a message and opens Swoop's download page.
+>
+> **Your link leaked.** The link you just sent me ended up in the public copy of our chat history, so treat it as exposed. Delete that download link on your server if you want to be safe. I removed it from the current copy and fixed the filter that should have hidden it, but the old history still contains it.
+>
+> **Still open:**
+> - Your decision on the large model.
+> - Your Diagnostics result from the newest Swoop on the tablet.
+> - Deleting the old browser keyboard's leftover code, which I'll do next. It doesn't affect anything you see.
+<!-- sha:d060e8fc462e -->
