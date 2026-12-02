@@ -10,6 +10,10 @@ on:
         description: 'How many SODA dialogues to count (0 = leave SODA out)'
         type: string
         default: '250000'
+      large_lm_eval:
+        description: 'R42-5 follow-up INSTEAD of counting pairs: download the 400 MB large mobile-text language model on the runner and score Swoop\'s everyday sentences with it (see the job "lm-eval")'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,6 +24,7 @@ concurrency:
 
 jobs:
   count:
+    if: ${{ !inputs.large_lm_eval }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -72,3 +77,50 @@ jobs:
           path: lm-out
           retention-days: 14
           if-no-files-found: ignore
+
+  # R42-5 follow-up (owner 2026-12-02: "Is there a way you can implement this even on the lightweight 2gb ram tablet"): is the 400 MB "64k words, 3-gram, large" mobile-text language model
+  # (Vertanen and Kristensson 2019, CC BY 4.0, https://digitalcommons.mtu.edu/mobiletext/2) worth the trouble? The authors' table says perplexity 144.9 (small, what Swoop ships) -> 133.3 (large).
+  # This job measures it on Swoop's own everyday sentences (tools/glide/everyday_sentences.txt): the same number the small model gave (-3.928 nats per word). The file is downloaded ON THE RUNNER and
+  # stays there (public data under CC BY 4.0, never committed); only the printed numbers are kept. The sandbox Claude works in is refused by that site (HTTP 403), a runner may not be: if it is refused
+  # here too the job says so and stops (nothing is worked around). Lives in this file because GitHub can only start a workflow that exists on the default branch.
+  lm-eval:
+    if: ${{ inputs.large_lm_eval }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Find the large word model (by its size)
+        id: pick
+        env:
+          WANT: ${{ inputs.filename }}
+        run: |
+          BASE='https://digitalcommons.mtu.edu/cgi/viewcontent.cgi?article=1001&context=mobiletext&type=additional&filename='
+          pick=""
+          for n in 0 1 2 3 4 5; do
+            h="$(curl -sSIL --max-time 60 -A 'swoop-eval (research download of a CC BY 4.0 data set)' "${BASE}${n}" || true)"
+            code="$(printf '%s' "$h" | grep -a '^HTTP' | tail -1 | tr -d '\r')"
+            len="$(printf '%s' "$h" | grep -ai '^content-length' | tail -1 | tr -dc '0-9')"
+            echo "filename=$n: ${code:-no answer}, ${len:-?} bytes"
+            if [ "$WANT" = "auto" ] && [ -n "$len" ] && [ "$len" -gt 350000000 ] && [ "$len" -lt 450000000 ] && [ "$n" != 3 ]; then pick="$n"; fi
+          done
+          [ "$WANT" != "auto" ] && pick="$WANT"
+          if [ -z "$pick" ]; then echo "::error::no file of about 400 MB was offered (see the answers above: a 403 means the site refuses this runner too)"; exit 1; fi
+          echo "n=$pick" >> "$GITHUB_OUTPUT"
+
+      - name: Download it
+        run: |
+          mkdir -p "$RUNNER_TEMP/lm"
+          curl -fSL --retry 3 --retry-delay 10 --max-time 1500 -A 'swoop-eval (research download of a CC BY 4.0 data set)' \
+            "https://digitalcommons.mtu.edu/cgi/viewcontent.cgi?article=1001&context=mobiletext&type=additional&filename=${{ steps.pick.outputs.n }}" -o "$RUNNER_TEMP/lm/large.arpa.gz"
+          ls -l "$RUNNER_TEMP/lm"
+          gzip -t "$RUNNER_TEMP/lm/large.arpa.gz"
+          zcat "$RUNNER_TEMP/lm/large.arpa.gz" | head -8
+
+      - name: Score Swoop's everyday sentences with it
+        run: |
+          python3 -I tools/glide/arpa_eval.py --arpa "$RUNNER_TEMP/lm/large.arpa.gz" --sentences tools/glide/everyday_sentences.txt | tee "$RUNNER_TEMP/lm/result.txt"
+          echo "small model on the same sentences (measured in the sandbox, 2026-12-02): model bigram -5.3053 | model trigram -3.9280" | tee -a "$RUNNER_TEMP/lm/result.txt"
+          zcat "$RUNNER_TEMP/lm/large.arpa.gz" | head -6 | grep -a "ngram" | tee -a "$RUNNER_TEMP/lm/result.txt"
