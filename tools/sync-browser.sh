@@ -25,6 +25,9 @@ pin() { git -C "$B" show "$1:KEYBOARD_PIN" 2>/dev/null | sed -n "s/^$2=//p"; }
 THEIRS="$(pin "$NEWEST" engine_sha256)"
 if [ "$MODE" = status ]; then
   if [ -z "$THEIRS" ]; then echo "  Browser link: the newest Browser branch ($NEWEST) has no KEYBOARD_PIN"; exit 1; fi
+  # R44: the language model is part of the engine: the pin of the newest Browser branch must name THIS en.klm
+  OM="$(sha256sum ime/src/main/assets/glide/en.klm 2>/dev/null | cut -d' ' -f1)"; TM="$(pin "$NEWEST" model_sha256)"
+  if [ "$THEIRS" = "$OURS" ] && [ -n "$OM" ] && [ "$OM" != "$TM" ]; then echo "  !!    Browser link: the Kestrel browser's keyboard has the same engine but NOT the same language model (newest Browser branch $NEWEST): run  bash tools/sync-browser.sh"; exit 1; fi
   if [ "$THEIRS" = "$OURS" ]; then echo "  OK    Browser link: the Kestrel browser's keyboard engine ($NEWEST, Swoop commit $(pin "$NEWEST" keyboard_commit | cut -c1-7)) is identical to this one"; exit 0; fi
   echo "  !!    Browser link: the Kestrel browser's keyboard engine is BEHIND Swoop's (newest Browser branch $NEWEST is pinned to Swoop commit $(pin "$NEWEST" keyboard_commit | cut -c1-7)): after your core changes are committed run  bash tools/sync-browser.sh"
   exit 1
