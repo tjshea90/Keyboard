@@ -1990,3 +1990,45 @@
 ## 2026-12-02T04:48:16Z
 > Your file is in your home folder on the server (the `~` in the prompt), but it's most likely empty or an error page, not the real file. I answered this in my previous message with a quoted retry and a phone route if the server gets a 403. I've saved the answer in the project notes.
 <!-- sha:bcee1bf02ead -->
+
+## 2026-12-02T04:51:06Z
+> An upload starts on your phone, so you can't do it from inside the server session. Whatever you type while logged in to the server runs on the server. You need a Termux window that is not logged in.
+>
+> 1. **Get a phone-side window.** Either type `exit` in the server session, or swipe in from the left edge of Termux and tap "NEW SESSION". The prompt in that window shouldn't show the server's name.
+>
+> 2. **Make sure the file is on the phone.**
+>    - If you downloaded it in your browser, run `termux-setup-storage` once and allow it. The file is then in `~/storage/downloads`. Run `ls -lh ~/storage/downloads` to see its real name and size. It should be about 400M.
+>    - If you haven't downloaded it yet, run this in Termux:
+>      ```
+>      wget -c -O lm_mobile_word_3gram_large.arpa.gz 'https://digitalcommons.mtu.edu/cgi/viewcontent.cgi?filename=5&article=1001&context=mobiletext&type=additional'
+>      ```
+>      The file then sits in Termux's own home folder.
+>
+> 3. **Send it to the server.** Use the file's real name from step 2.
+>    ```
+>    scp ~/storage/downloads/lm_mobile_word_3gram_large.arpa.gz YOURUSER@YOURSERVER:
+>    ```
+>    The colon at the end means "your home folder on the server". If the file is in Termux's home folder instead, drop the `~/storage/downloads/` part. If your connection drops, `scp` can't resume, so use this instead. It picks up where it stopped when you run it again:
+>    ```
+>    pkg install rsync
+>    rsync -av --partial --progress ~/storage/downloads/lm_mobile_word_3gram_large.arpa.gz YOURUSER@YOURSERVER:
+>    ```
+>
+> 4. **Check it on the server.** Log in again and run:
+>    ```
+>    ls -lh lm_mobile_word_3gram_large.arpa.gz
+>    gzip -t lm_mobile_word_3gram_large.arpa.gz && echo OK
+>    ```
+>    You want about 400M and the word `OK`.
+>
+> **Don't upload as root if you can avoid it.** Use the same login you used before, the one that owns your other files. A file uploaded as root belongs to root, and the download link may then be unable to read it. If you must use root, run `chown YOURUSER:YOURUSER lm_mobile_word_3gram_large.arpa.gz` on the server afterwards. Put the file in the same folder as the small one, then send me the link as before.
+>
+> This sends 400 MB from your phone, so use Wi-Fi if you can.
+>
+> **Still open:**
+> - Your Diagnostics result from alpha20 on the tablet.
+> - Your yes or no on the large model.
+> - The older tablet and phone tests R32f, R33f, R34f, R36f and R38f.
+> - Your yes or no on R41.
+> - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
+<!-- sha:adec1f7f43d4 -->
