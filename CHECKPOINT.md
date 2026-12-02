@@ -1,21 +1,23 @@
-# CHECKPOINT 1465 — read me first, then TASKS.md
+# CHECKPOINT 1471 — read me first, then TASKS.md
 
-**Written:** 2026-12-01T23:50:17Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/high-effort-task-c2iadv` · **builds on:** `9ee9729` (this checkpoint is the commit after it)
+**Written:** 2026-12-02T00:02:39Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/high-effort-task-c2iadv` · **builds on:** `56ffce5` (this checkpoint is the commit after it)
 
 ## Just done
-R42-5: model chosen = frequency-unigram variant (en_freq): real swipes A+B first 93.14->93.66, top3 96.79->96.94 (with rare price on plain frequency, GlideParams.rareByUnigram default on via forPitchDp), strip next word in 3 28.7->40.8, after 1 letter first 43.0->56.4, after 3 letters in 3 91.8->95.6, keystrokes saved 51.7->58.5, revision at margin 2.0 over both slices 50/39/3 -> 94/79/1; asset ime/src/main/assets/glide/en.klm (37.6 MB, 16 MB deflated) COMMITTED ONCE + en.klm-LICENSE.txt (CC BY 4.0 credit); verify-apk size budget 6000->70000 KB; CLAUDE.md rule: size is no limit, RAM/start-up are; GlideEval attaches en.klm by default
+R42-5 ready to ship as alpha20: model asset committed once, memory guard (72 MB free) + load on the preview thread, Diagnostics 'language model with ... ready after N ms' / 'NOT loaded', debug-only SwoopDiag note + emu smoke step 4b asserts the model loaded on Android; docs/DICTIONARY.md section; version 0.7.0-alpha20 code 31; full suites were green with the model (core 757, ime 377, lint 0 errors) before the guard/note edits; emu-smoke dispatched on this branch: run 46775237987 (run#47) and 46775241619 (run#48), one for API 29 and one for API 36
 
 ## Do this next
-next: run the full verification: ./gradlew --no-build-cache :core:cleanTest :core:test :ime:testDebugUnitTest :ime:lintDebug --continue (model is now attached in all tests that load the real list; adapt any accuracy floor that moved HONESTLY and write why); measure heap + load time (R42_PROBE=1 R42_KLM=ime/src/main/assets/glide/en.klm R42_KLX=.. loadCostOfACandidateList for the model needs a small probe: parse time + heap); research 9.2 section with the final numbers; docs/DICTIONARY.md section; Diagnostics line check; then bump versionCode 31 / 0.7.0-alpha20, bash ship.sh, dispatch android.yml with gh api, wait, record-release. NEVER commit another version of en.klm
+next: (1) read both smoke runs (gh api repos/tjshea90/Keyboard/actions/runs/<id> --jq .conclusion; jobs; the log line 'the language model was read' or 'was not loaded': gh api repos/tjshea90/Keyboard/actions/runs/<id>/jobs and the job log); if the model did NOT load on the emulator find out why (heap limit vs the 72 MB guard) BEFORE releasing; (2) bash ship.sh 'note' (gates run :core:test :ime:testDebugUnitTest); (3) dispatch android.yml full_build=true with gh api, wait, bash tools/record-release.sh swoop-v0.7.0-alpha20; (4) final plain-words answer. NEVER commit another en.klm
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
 ## Uncommitted right now
-    (nothing — the tree is clean as of this checkpoint)
+     M docs/DICTIONARY.md
+     M ime/build.gradle.kts
 
 ## Last ten checkpoints
 ```
+  55b5a1a ckpt 1465: R42-5: model chosen = frequency-unigram variant (en_freq): real swipes A+B fi
   14c0469 ckpt 1456: R42-5 first measurement WITH the model (KN unigram): strip next word in 3 28.
   9ffdb51 ckpt 1448: R42-5c integration code DONE + 9 tests green: Lexicon.context (ContextModel o
   49e8918 ckpt 1443: R42-5a DONE: ContextModel (back-off trigram LM aligned to our word ids, KLM1 
@@ -25,8 +27,7 @@ next: run the full verification: ./gradlew --no-build-cache :core:cleanTest :cor
   a5f04bd ckpt 1422: owner said the Vertanen file is in the 'to claude' section of his VPS, but th
   a64b641 ckpt 1419: owner asked: can he upload the Vertanen file to his VPS and have me download 
   29a5a43 ckpt 1415: owner asked what to send from the Vertanen page (3 screenshots read, kept OUT
-  c0fe561 ckpt 1410: R42 ALL DONE and ticked (R42-1..4; R42-5 and R42-6 open on purpose). Swoop al
 ```
 
-(8 automatic checkpoint(s) since the last deliberate one — the
+(5 automatic checkpoint(s) since the last deliberate one — the
 session was still mid-step. `git diff` against it shows what changed.)
