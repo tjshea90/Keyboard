@@ -825,3 +825,8 @@ I speak English. What the fuck is r41
 ```
 I told you a million times i want swoop and the browser keyboard to be identical at all times. Identical mirrors. The same app. The same keyboard 
 ```
+
+## 2026-12-02T05:34:33Z
+```
+Just make the browser adopt swoop. There shouldn't  be two different keyboards at all. The browser always uses swoop 
+```
