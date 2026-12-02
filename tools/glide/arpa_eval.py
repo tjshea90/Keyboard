@@ -15,9 +15,11 @@ LN10 = math.log(10.0)
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--arpa", required=True)
-    ap.add_argument("--prefix", action="append", required=True)
+    ap.add_argument("--prefix", action="append", default=[])
+    ap.add_argument("--sentences", help="one sentence per line (tools/glide/everyday_sentences.txt): model-only mode, no keyboard score")
     a = ap.parse_args()
-    sents = [l.split() for l in open(a.prefix[0] + ".sentences", encoding="utf-8").read().splitlines() if l.strip()]
+    if not a.prefix and not a.sentences: ap.error("give --prefix (with the keyboard's score) or --sentences (the model alone)")
+    sents = [l.split() for l in open(a.sentences if a.sentences else a.prefix[0] + ".sentences", encoding="utf-8").read().splitlines() if l.strip()]
     need1, need2, need3 = set(["<s>", "<unk>"]), set(), set()
     for s in sents:
         t = ["<s>"] + s
@@ -55,6 +57,10 @@ def main():
         for i in range(1, len(t)):
             if t[i] not in u: continue
             rows.append((si, i - 1, t[i], p2(t[i - 1], t[i]) * LN10, p3(t[i - 2], t[i - 1], t[i]) * LN10 if i >= 2 else p2(t[i - 1], t[i]) * LN10))
+    if a.sentences:                        # the model alone: every word of position 2 or later that its vocabulary knows
+        sel = [r for r in rows if r[1] >= 1]
+        n = len(sel)
+        print("%s: %d words known to the model; mean ln p per word: model bigram %.4f | model trigram %.4f" % (a.arpa.split("/")[-1], n, sum(r[3] for r in sel) / n, sum(r[4] for r in sel) / n))
     for pre in a.prefix:
         ours = {}
         for line in open(pre + ".ours.tsv", encoding="utf-8"):
