@@ -2379,3 +2379,51 @@
 ## 2026-12-02T00:23:56Z
 > The release build (run 46778466776) is running on GitHub. When it is green I'll confirm the signed APK is attached, record the release, and report to you.
 <!-- sha:1ba8491dfca4 -->
+
+## 2026-12-02T00:37:28Z
+> Alpha20 is released with the language model built in; I haven't run it on your tablet or phone. The numbers come from real swipes, hand-written everyday sentences, and an emulator test of the loading.
+>
+> Install it from this link: https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha20
+>
+> ## What it is
+> It's a real language model, trained on 504 million words of chat, forum and Twitter text, that knows which word is likely after the previous two. The APK is now 20.6 MB, up from 4.5 MB, and it still builds and installs normally. Your file was the right one: I found out only after testing that its two-word pairs add almost nothing. All the gain comes from the two words of context.
+>
+> ## What improves
+> | | before | now |
+> | :- | :- | :- |
+> | Tap typing, right next word among the top 3 suggestions | 29 % | **41 %** |
+> | Tap typing, after typing 1 letter, first suggestion is right | 43 % | **56 %** |
+> | Keystrokes saved by the suggestion strip | 51.7 % | **58.5 %** |
+> | Glide typing, right word first (12,703 real swipes) | 93.14 % | **93.66 %** |
+> | "Fix the word before", words fixed / made wrong (9,506 words) | 39 / 3 | **79 / 1** |
+>
+> - **Why glide gains are small:** glide accuracy was already high, and the real-swipe sentences are encyclopedia text, not chat.
+> - **Why the strip gains are big:** that's where this kind of data helps most.
+> - **"in → iv":** "iv" isn't in the model's vocabulary at all, so context can never promote it.
+>
+> ## A side effect I found and fixed
+> My first version made rare wrong words come first twice as often (56 → 109 in the test). The cause was the model's own word-frequency numbers, which rate rare tokens as nearly as likely as common ones. I replaced them with our word-frequency numbers, and the count is back to 60 while accuracy is better than the first attempt.
+>
+> ## Memory
+> The model uses about 41 MB of the app's memory and loads in the background. If too little memory is free it skips the model and the keyboard behaves as before, and Diagnostics says so. I raised the APK size limit from 6 MB to 70 MB and recorded in the repo that size isn't a limit.
+>
+> ## Checked on Android
+> The emulator tests on Android 10 and 16 both loaded the model (500 ms and 819 ms) and passed. One Android 16 run failed in a typing step before the rerun passed; I read that as the emulator being flaky, since the key layouts matched the passing run, but I can't prove it.
+>
+> ## What I haven't proven
+> - Your tablet's real memory limit, and how a real thumb on the tablet behaves with the new model.
+> - Texting specifically: the test sentences are phone-sized-key swipes and encyclopedia text, so real chat gains may differ.
+> - Whether the keyboard feels slower or faster to start. The model loads about a second after the keyboard starts.
+>
+> ## Try this
+> - Type a message with taps and watch the next-word suggestions.
+> - Glide "in", "on" and "as".
+> - Open Settings → Diagnostics and look for the line "language model with … ready after N ms". If it says "NOT loaded", paste it to me.
+>
+> ## Open items
+> - **Browser app's keyboard:** not updated. It needs `en.klm` copied next to its word list plus the sync, and the Browser repo isn't attached to this session.
+> - **Optional bigger model:** the "64k words, 3-gram, large" row (400 MB) would improve prediction further, but it needs a different loading approach because memory, not APK size, is the limit. Say so if you want it.
+> - **Still waiting from before:** the older tests R32f, R33f, R34f, R36f and R38f, and your yes/no on R41.
+>
+> [done 7850]
+<!-- sha:2b11df08a3e6 -->
