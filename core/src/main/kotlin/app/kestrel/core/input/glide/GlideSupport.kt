@@ -233,6 +233,8 @@ class GlideTyping(
     private val loadContext: () -> java.io.InputStream? = { null },
     /** R42-5: the model is read only when at least this many bytes of heap are still free (it holds about 41 MB; the app must keep room to work). Tests pass [Long.MAX_VALUE] to see the refusal. */
     private val contextMinFree: Long = 72L * 1024 * 1024,
+    /** R42-5: one short line when the model was read or why it was not (the app passes its debug-build-only trace for the emulator smoke test; numbers only). */
+    private val note: (String) -> Unit = {},
 ) {
     /** R30: ask the trained shape network about glides (Settings > Typing). Read on the executor's thread; the network loads the first time it is needed, never on the UI thread. */
     @Volatile var shapeModel = false
@@ -394,11 +396,12 @@ class GlideTyping(
             try {
                 val rt = Runtime.getRuntime()
                 val free = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory())
-                if (free < contextMinFree) { stats.onContextSkipped(free / (1024 * 1024)); return@execute }
+                if (free < contextMinFree) { stats.onContextSkipped(free / (1024 * 1024)); note("context model NOT loaded: only ${free / (1024 * 1024)} MB of heap free"); return@execute }
                 val t0 = System.nanoTime()
                 val model = loadContext()?.use { ContextModelFile.read(it, m.size) }
-                if (model != null) { m.context = model; stats.onContext((System.nanoTime() - t0) / 1_000_000, model.bigramCount, model.trigramCount) }
-            } catch (e: Throwable) { /* out of memory or a damaged file: the shipped scoring stays */ }
+                if (model != null) { m.context = model; val ms = (System.nanoTime() - t0) / 1_000_000; stats.onContext(ms, model.bigramCount, model.trigramCount); note("context model loaded in $ms ms: ${model.bigramCount} pairs, ${model.trigramCount} triples") }
+                else note("context model NOT loaded: file missing or damaged")
+            } catch (e: Throwable) { note("context model NOT loaded: ${e.javaClass.simpleName}") /* out of memory or a damaged file: the shipped scoring stays */ }
         }
     }
     private var contextRequested = false
