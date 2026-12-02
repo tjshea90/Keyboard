@@ -811,3 +811,12 @@ How can i upload it from my phone while logged in ssh as root on the vps
 ```
 This is so stupid. I'm just trying to have claude get the file. Why is it so hard 
 ```
+
+## 2026-12-02T04:59:30Z
+```
+Stop talking to me like this:
+
+Your yes or no on R41.
+
+I speak English. What the fuck is r41
+```
