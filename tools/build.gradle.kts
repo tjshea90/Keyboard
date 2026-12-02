@@ -41,6 +41,6 @@ tasks.register<JavaExec>("glideContext") {
     description = "Build the context language model (en.klm) from an ARPA file"
     classpath = sourceSets["main"].runtimeClasspath
     workingDir = rootProject.projectDir
-    maxHeapSize = "2g"
+    maxHeapSize = "6g"      // the 400 MB "large" model (13 M bigrams, 32 M trigrams) needs it; the 40 MB one runs in 2 GB
     mainClass.set("app.kestrel.tools.GlideContextCompilerKt")
 }
