@@ -1,13 +1,13 @@
-# CHECKPOINT 1496 — read me first, then TASKS.md
+# CHECKPOINT 1499 — read me first, then TASKS.md
 
-**Written:** 2026-12-02T04:37:52Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/high-effort-task-c2iadv` · **builds on:** `06d3d87` (this checkpoint is the commit after it)
+**Written:** 2026-12-02T04:39:30Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/high-effort-task-c2iadv` · **builds on:** `cfbf29a` (this checkpoint is the commit after it)
 
 ## Just done
-owner asked how to get the 400 MB file onto his server (Vigilant Lite says too big): answered (VPS wget first; else scp/sftp/file manager; else split -b 90M pieces that I join; TASKS R42-7b)
+owner asked if Termux can send the 400 MB file to his server: answered (ssh into the VPS from Termux and wget there; else wget on the phone + rsync --partial; TASKS R42-7c)
 
 ## Do this next
-next: WAIT for the owner: link to the large file on his server (or the pieces); then python3 -I tools/glide/arpa_eval.py --arpa <file> --sentences tools/glide/everyday_sentences.txt (small = -3.9280), per TASKS R42-7; also his Diagnostics paste from alpha20, older waiting tests R32f R33f R34f R36f R38f, R41 yes/no, R42-6 Browser sync
+next: WAIT for the owner: link to the large file on his server; then python3 -I tools/glide/arpa_eval.py --arpa <file> --sentences tools/glide/everyday_sentences.txt (small = -3.9280), per TASKS R42-7; also his Diagnostics paste from alpha20, older waiting tests R32f R33f R34f R36f R38f, R41 yes/no, R42-6 Browser sync
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
@@ -16,6 +16,7 @@ next: WAIT for the owner: link to the large file on his server (or the pieces); 
 
 ## Last ten checkpoints
 ```
+  ade561c ckpt 1496: owner asked how to get the 400 MB file onto his server (Vigilant Lite says to
   2540182 ckpt 1493: owner asked if his VPS can download the large model itself: answered (wget/cu
   509a9c7 ckpt 1490: owner asked whether the 400 MB large model can run on the 2 GB tablet: answer
   e618ae7 ckpt 1489: lm-eval moved into count-pairs.yml (GitHub can only dispatch a workflow that 
@@ -25,7 +26,6 @@ next: WAIT for the owner: link to the large file on his server (or the pieces); 
   e5a1d87 ckpt 1477: gated swoop-v0.7.0-alpha20 (ime code 31) and pushed it: handoff self-test, un
   03de865 ckpt 1475: R42-5 verified on real Android: emulator smoke API 29 (run 46775237987) and A
   35a1794 ckpt 1471: R42-5 ready to ship as alpha20: model asset committed once, memory guard (72 
-  55b5a1a ckpt 1465: R42-5: model chosen = frequency-unigram variant (en_freq): real swipes A+B fi
 ```
 
 (2 automatic checkpoint(s) since the last deliberate one — the
