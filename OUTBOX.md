@@ -2431,3 +2431,29 @@
 ## 2026-12-02T02:20:45Z
 > You're asking whether the 400 MB model can run on the 2 GB tablet. Before answering from theory, I'll check what the model's authors published about how much better "large" is than the "small" one we already use, because that decides whether the extra machinery is worth it.
 <!-- sha:ba553e1fb245 -->
+
+## 2026-12-02T02:28:17Z
+> **Short answer: yes, it can be done on the 2 GB tablet, but I don't think it's worth building yet.**
+>
+> **How it could work.** Today's model (about 40 MB) is read into the app's memory. The 400 MB one can't be, because the app only gets a small slice of the tablet's RAM. Instead I would memory-map a file, which lets Android pull in only the parts being looked up and drop them when RAM is short. The tablet would never hold the whole file in memory. I can build that reader in an afternoon, because the file format I already use is made for it.
+>
+> **Why I'd hold off.**
+> - **The gain is small.** The model authors' own table gives an average perplexity (their measure of how well the model predicts the next word) of 144.9 for the small model and 133.3 for the large one. That is about 8% better. The small model improved our word scores by 0.92 nats per word, and the large one would add roughly 0.08 more, about a tenth of that. My guess is about +1 point on the suggestion strip's next-word hit rate. For glide typing it would be close to zero, and that is a guess, not a measurement.
+> - **The file can't go in the repo.** GitHub rejects files over 100 MB. It would have to be copied onto the tablet once and loaded from there. The built-in model would stay as the fallback.
+> - **It carries real risk on this tablet.** A mapped file competes with the tablet's other apps for RAM, and the first lookups are slow because they read from the tablet's flash storage. I can't test that without the tablet.
+>
+> **I couldn't measure it.** The site that hosts the file refuses downloads from my sandbox and from a GitHub Actions runner (HTTP 403 on all six file names; I did not work around it). I did add a one-minute test that scores a model on our own everyday sentences. The small model scores -3.9280 per word, and the large one would have to beat that clearly.
+>
+> **What I'd suggest.**
+> 1. Try alpha20 on the tablet first. Settings > Diagnostics should say "language model with … ready after N ms", or "NOT loaded" if memory was too tight. If the 40 MB model doesn't load or stutters there, the large one is out.
+> 2. If you still want it, download the "64k words, 3-gram, large" file yourself, put it on your server as before and send me the link. I run the one-minute test. Only if it gains about 0.1 nats per word or more do I build the reader and file picker.
+>
+> I wrote this up in `research/R42-glide-prediction-research.md` (section 10) and `TASKS.md` (R42-7), and it is pushed.
+>
+> **Still open:**
+> - Your Diagnostics result from alpha20 on the tablet.
+> - Your yes or no on the large model.
+> - The older tablet and phone tests R32f, R33f, R34f, R36f and R38f.
+> - Your yes or no on R41.
+> - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
+<!-- sha:7a1af09e2f3a -->
