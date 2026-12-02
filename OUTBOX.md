@@ -2105,3 +2105,19 @@
 >
 > If it's the first, you already have the same keyboard. If it's the second, I'll find out why Swoop isn't taking over, which is much quicker than rebuilding the small keyboard.
 <!-- sha:842e78c67d5b -->
+
+## 2026-12-02T05:41:45Z
+> The browser now always uses Swoop. I'm waiting for GitHub to build and sign the release, which usually takes 15 to 25 minutes. When the build is done I'll record the release and send you the download link.
+>
+> What changed:
+> - **No second keyboard.** The browser's own small keyboard can no longer be opened. There is no switch for it and no fallback.
+> - **Swoop does the typing.** Tapping the browser's keyboard button floats Swoop over the page. If Swoop isn't your chosen keyboard, Android's keyboard picker opens.
+> - **If Swoop isn't installed,** the button shows a message and opens Swoop's download page in a new tab.
+> - **Settings cleaned up.** The "Always use the Swoop keyboard" switch is gone, and so are the glide, vibration and keyboard-size settings for the old keyboard.
+> - **Nothing left to keep in step.** Releasing Swoop no longer has to update a copy inside the browser. I removed the 37 MB language model from the browser build and cancelled the earlier build that carried it.
+> - **Old learning kept.** The one-time button that sends what the old browser keyboard learned over to Swoop still works.
+>
+> The old keyboard's code is still inside the browser app, but nothing can reach it. I'll delete it next. It's tangled up with the panel's drag and resize code, so I'm treating it as a careful job and not a quick one.
+>
+> Not tried on your tablet or phone: Swoop floating from the panel, and the "Swoop isn't installed" message. Only automated tests ran here, and they all passed.
+<!-- sha:7b840ef9a072 -->
