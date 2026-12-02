@@ -791,3 +791,8 @@ Is there a way i can command the server itself to download it instead of me down
 ```
 How do i send the 400mb file to my server. The vigilant lite says it's too big 
 ```
+
+## 2026-12-02T04:38:52Z
+```
+Can't i send it using termux
+```
