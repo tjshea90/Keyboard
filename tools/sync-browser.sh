@@ -23,6 +23,9 @@ timeout "$([ "$MODE" = status ] && echo 15 || echo 60)" git -C "$B" fetch -q ori
 NEWEST="$(git -C "$B" for-each-ref --sort=-committerdate --format='%(refname:short)' refs/remotes/origin 2>/dev/null | grep -v -e '^origin$' -e '^origin/HEAD$' | head -1)"
 pin() { git -C "$B" show "$1:KEYBOARD_PIN" 2>/dev/null | sed -n "s/^$2=//p"; }
 THEIRS="$(pin "$NEWEST" engine_sha256)"
+# R44-6 (owner 2026-12-02: "There shouldn't be two different keyboards at all. The browser always uses swoop"): a Browser whose pin says mode=swoop-only has NO keyboard of its own (its vendored engine is frozen for the
+# one-time hand-over of the old panel keyboard's memory), so there is nothing to keep identical and nothing to sync.
+if [ "$(pin "$NEWEST" mode)" = "swoop-only" ]; then echo "  OK    Browser link: the Kestrel browser has no keyboard of its own (newest Browser branch $NEWEST is swoop-only): it always types with Swoop, nothing to sync"; exit 0; fi
 if [ "$MODE" = status ]; then
   if [ -z "$THEIRS" ]; then echo "  Browser link: the newest Browser branch ($NEWEST) has no KEYBOARD_PIN"; exit 1; fi
   # R44: the language model is part of the engine: the pin of the newest Browser branch must name THIS en.klm
