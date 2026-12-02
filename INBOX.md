@@ -830,3 +830,8 @@ I told you a million times i want swoop and the browser keyboard to be identical
 ```
 Just make the browser adopt swoop. There shouldn't  be two different keyboards at all. The browser always uses swoop 
 ```
+
+## 2026-12-02T05:41:47Z
+```
+The 400mb file is on the server. Fetch it and study if it can improve the keyboard 
+```
