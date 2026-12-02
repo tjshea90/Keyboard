@@ -2121,3 +2121,26 @@
 >
 > Not tried on your tablet or phone: Swoop floating from the panel, and the "Swoop isn't installed" message. Only automated tests ran here, and they all passed.
 <!-- sha:7b840ef9a072 -->
+
+## 2026-12-02T05:43:10Z
+> I can't fetch the large file yet because your message had no link. I tried the folder your small file came from, using the large file's name. Your server answered "404 Not Found", so the large file isn't there. Each file you upload there gets its own link, which is why it wasn't there.
+>
+> **What I need from you:** the link to the large file, sent as you did for the small one. The link is hidden from the public project copy of the chat. If you don't have a link, run this on the server and tell me where it prints the large file:
+> ```
+> find ~ -name 'lm_mobile_word*' -exec ls -lh {} +
+> ```
+> It should list the large file at about 400M. If it shows 0 or a few K, the upload didn't finish.
+>
+> **What I'll do when I have the link:**
+> 1. Download it here, outside the project, and check it's intact.
+> 2. Score it on the same everyday sentences as the model you have now. The current one scores -3.9280 per word. The large one has to come in clearly better, around -4.0 or more, to be worth the extra work.
+> 3. If it is clearly better, test it on real glide data too.
+> 4. Tell you plainly whether it's worth building, including what it would mean for the tablet's memory.
+>
+> The new browser version (the one that always uses Swoop) is still building on GitHub. I'll send you its download link when it's done.
+>
+> **Still open:**
+> - The link to the large file.
+> - Your Diagnostics result from the newest Swoop on the tablet.
+> - Deleting the old browser keyboard's leftover code, which I'll do next. It doesn't affect anything you see.
+<!-- sha:6cd0a7e020e5 -->
