@@ -781,3 +781,8 @@ Is there a way you can implement this even on the lightweight 2gb ram tablet
 
 the "64k words, 3-gram, large" row (400 MB) would improve prediction further, but it needs a different loading approach because memory, not APK size, is the limit. Say so if you want it.
 ```
+
+## 2026-12-02T03:08:40Z
+```
+Is there a way i can command the server itself to download it instead of me downloading it then uploading it to the server 
+```
