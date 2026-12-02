@@ -840,3 +840,17 @@ The 400mb file is on the server. Fetch it and study if it can improve the keyboa
 ```
 [REDACTED-KEY]
 ```
+
+## 2026-12-02T06:09:29Z
+```
+Swoop 0.7.0-alpha20 (code 31)
+Android 10 (API 29), 711
+keyboard switched on: true, chosen now: true
+memory: process 83 MB, java heap 58 of 128 MB
+safe layout (crash-loop guard): off
+glide engine ready: true
+glide: Glide typing: 524 glides: best word kept 388 (95 %), another candidate picked 3, deleted right away 17, word before fixed by the next word 1 times; learning changed the first guess 56 times (you kept the learned word 28 times, you picked the plain decoder's word 4 times), strip taps after a glide: replaced the glided word 11 times (2 of them because the tapped word looked like it and was far likelier, 0 after the keyboard lost the glide), added a next word 1 times, kept glides of rare words learned only lightly 69 times, a much commoner word put before a rare first guess 3 times, a rare answer replaced by a commoner word the first look had dropped 4 times, a rare word came first 16 times (your own use had lifted 12 of them), kept glides learned lightly because only learning put a rarer word first 8 times; decode avg 190 ms, worst 613 ms; shape model loaded in 81 ms, asked about 202 glides (avg 270 ms, worst 454 ms), skipped 322 (shipped answer clearly ahead), changed the first word 38 times; word shown 195 ms after the lift (worst 615 ms); live preview 1991 times, avg 76 ms; word list 140494 words ready after 395 ms, language model with 1901 thousand word pairs and 2271 thousand word triples ready after 804 ms, first decode (warm-up) 283 ms; thumb habit x -30.3 y -8.6 dp, touch plane up to 17.2 dp; own words 79; learned 2027 words and 8095 word pairs from your typing, a learned word was the first guess 475 times; 1610 corrections and 9600 three-word phrases remembered; 1391 glide shapes of 777 words remembered, a remembered shape helped 268 times and changed the first guess 6 times; tap typing: 44 words learned, suggestions made 1386 times (avg 36 ms, worst 941 ms), 9 picked from the strip, 0 erased and retyped; automatic fixes 1, taken back 1; a deleted word came up first again and went to second place 3 times
+input: keys 554, backspaces 286, enters 28, glides 524, picks 21, cursor moves 25, foreign changes 43, resyncs 1
+touch: 524 glide strokes, avg 42 touch points in 628 ms (a point every 15.2 ms), first move after avg 89 ms (worst 181 ms); second thumb took over 0 times, a resting second finger was ignored 0 times; 0 strokes began on the padding above the top row; erase pressed during the other thumb's glide 0 times, a finger that landed during a glide and moved later was kept 0 times, 0 touches began in the margin beside a squeezed keyboard
+(numbers only: this text never contains anything you typed)
+```
