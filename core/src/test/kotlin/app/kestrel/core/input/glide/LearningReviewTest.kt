@@ -27,7 +27,7 @@ class LearningReviewTest {
         val dropped = r.flags.joinToString("\n") { it.line }
         assertTrue(dropped, dropped.contains("w thee") && dropped.contains("p of thee"))
         assertTrue(dropped, dropped.contains("w ave") && dropped.contains("c and ave"))
-        assertFalse(dropped, dropped.contains("w the ") || dropped.contains("p of the") || dropped.contains("morning"))
+        assertFalse(dropped, dropped.contains("w the ") || dropped.contains("p of the ") || dropped.contains("morning"))
         val back = LearnedExport.read(r.cleaned)
         assertNotNull(r.cleaned, back)
         assertEquals(0f, back!!.model.weightOf("thee"), 0f); assertEquals(0f, back.model.weightOf("ave"), 0f)
