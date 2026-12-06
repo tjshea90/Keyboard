@@ -987,3 +987,8 @@ The glide prediction still makes ridiculous predictions sometimes. Think of ever
 ```
 yes, add the FUTO credit and use their official model
 ```
+
+## 2026-12-06T19:08:23Z
+```
+https://gitlab.futo.org/keyboard/swipe-library
+```
