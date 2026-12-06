@@ -24,6 +24,7 @@ class R46NetLab {
               /** the official network's input path (2 x 64, letter-box frame) */ val xy: FloatArray = FloatArray(0)) {
         /** log P of each candidate under the official ENCODER + DECODER (filled by the decoder lab; not cached) */ var dec: FloatArray = FloatArray(0)
         /** log P of each candidate under the official ENCODER as the REAL runtime computes it (decoder lab; not cached) */ var rt: FloatArray = FloatArray(0)
+        /** log P of each candidate under OUR Kotlin encoder + decoder (the code that ships; decoder lab; not cached) */ var kdec: FloatArray = FloatArray(0)
     }
 
     private class Ctx(val old: ShapeNet, val neu: FutoNet, val dec: GlideDecoder, val kk: FloatArray)
@@ -324,10 +325,23 @@ class R46NetLab {
                 for (i in r.texts.indices) { val w = letters(r.texts[i]); if (w.isNotEmpty() && r.neu[i] > -1e8f) worst = maxOf(worst, Math.abs(Ctc.logP(ee, 26, w, 32) - r.neu[i])) }
             }
         }
+        // the Kotlin chain that ships (encoder then decoder), computed here from the swipe paths kept in the rows
+        run {
+            val aL = keys.cx.min() - keys.keyW / 2; val aR = keys.cx.max() + keys.keyW / 2; val aT = keys.cy.min() - keys.keyH / 2; val aB = keys.cy.max() + keys.keyH / 2
+            val kk = FloatArray(52); for (k in 0 until 26) { kk[2 * k] = (keys.cx[k] - aL) / (aR - aL); kk[2 * k + 1] = (keys.cy[k] - aT) / (aB - aT) }
+            val threads = Runtime.getRuntime().availableProcessors().coerceAtLeast(1); val pool = Executors.newFixedThreadPool(threads)
+            val local = ThreadLocal.withInitial { Pair(FutoNet.load(weightsNew()), FutoDecoder.load(File("../ime/src/main/assets/glide/futo_decoder.bin").readBytes())) }
+            val t0 = System.nanoTime()
+            val jobs = sets.values.flatten().map { r -> pool.submit { if (r.xy.size == 128) { val (e, d) = local.get(); val em = e.emissions(r.xy, kk, 26); val ref = d.refine(em, e.coeff, e.gate)
+                r.kdec = FloatArray(r.texts.size) { val w = letters(r.texts[it]); if (w.isEmpty()) -1e9f else Ctc.logP(ref, 26, w, 32) } } } }
+            jobs.forEach { it.get() }; pool.shutdown()
+            println("R46 DEC Kotlin encoder + decoder over ${jobs.size} swipes in %.0f s (%d threads)".format((System.nanoTime() - t0) / 1e9, threads))
+        }
         println("R46 DEC the runtime's encoder against our Kotlin encoder, largest difference in any candidate's log P over all swipes: %.3f".format(worst))
         gridReport(sets, "official ENCODER only (our Kotlin)", 0.4056f to 0.9866f) { r, i -> r.neu[i] }
         gridReport(sets, "official ENCODER only (the REAL runtime)", 0.4056f to 0.9866f) { r, i -> r.rt[i] }
         gridReport(sets, "official ENCODER + DECODER", 0.5949f to 0.7271f) { r, i -> r.dec[i] }
+        gridReport(sets, "official ENCODER + DECODER (our Kotlin, what ships)", 0.5949f to 0.7271f) { r, i -> r.kdec[i] }
         gridReport(sets, "OPEN network", 0.2f to 1.5f) { r, i -> r.old[i] }
         // paired: best decoder setting against the best open setting
         val po = FloatArray(64) { if (it == 0) 1f else Math.pow(it.toDouble(), 0.2).toFloat() }
