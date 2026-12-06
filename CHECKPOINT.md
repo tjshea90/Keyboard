@@ -1,13 +1,13 @@
-# CHECKPOINT 1597 — read me first, then TASKS.md
+# CHECKPOINT 1599 — read me first, then TASKS.md
 
-**Written:** 2026-12-06T18:45:50Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `ccr-e100497e-hnrg50` · **builds on:** `4ce47f1` (this checkpoint is the commit after it)
+**Written:** 2026-12-06T18:59:22Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `ccr-e100497e-hnrg50` · **builds on:** `d68bece` (this checkpoint is the commit after it)
 
 ## Just done
-R45 all four boxes ticked; alpha21 (code 32) gated green (core 783 tests 0 fail, ime 391 tests 0 fail, lintDebug, tools:build, eval compile) and pushed; android.yml dispatched on branch ccr-e100497e-hnrg50: run id 47687201506 (build + sign + publish Release swoop-v0.7.0-alpha21)
+R45 DONE AND RELEASED: swoop-v0.7.0-alpha21 (code 32): Actions run 47687201506 green (check, test-jvm, build), Release holds swoop-0.7.0-alpha21.apk (20.6 MB) + sha256, recorded in BUILDLOG.md; Browser link no-op (no Browser checkout, browser pin is swoop-only)
 
 ## Do this next
-next: poll gh api repos/tjshea90/Keyboard/actions/runs/47687201506 until completed (background until-loop, no long foreground sleep); green -> confirm Release swoop-v0.7.0-alpha21 holds the APK (gh api repos/tjshea90/Keyboard/releases/tags/swoop-v0.7.0-alpha21), then bash tools/record-release.sh swoop-v0.7.0-alpha21 '<same note as ship.sh>', then give the owner the Release link as plain text on its own line + the plain-English reply (no task codes/version codes/file names; say nothing ran on tablet or phone; ask for: Diagnostics paste after a day, the learning export file, a longer glide training file, OK for the FUTO credit notice, decision on the large language model). Browser link is a no-op (no Browser checkout; browser pin is swoop-only)
+next: R45 needs nothing more from code. WAITING ON THE OWNER: (a) he pastes Diagnostics after a day on alpha21 -> read the touch: line (lead glides, letter presses that moved by distance band, screen dropouts, cancels, glides with no word) and decide whether the tap rule (stayedOnKey, 8 dp margin / 16 dp path in KeysView) leaks; (b) he attaches the learning export -> LEARN_FILE=<path outside the repo> LEARN_OUT=<path> ./gradlew --no-daemon :core:cleanTest :core:test --tests '*LearningReviewTest.labOnTheOwnersFile*' -i, report in plain words, never commit either file; (c) he attaches a longer Glide training file -> fit touch parameters (research/R45 section 5.1); (d) OK for the visible 'powered by FUTO Swipe' notice -> extract the official weights from the .pte (research/R45 section 3.2); (e) older open: his decision on the 400 MB large language model (R42-7), deleting the dead browser keyboard code (R44-6). If none of these arrived: stand by, do not invent work
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
@@ -16,6 +16,7 @@ next: poll gh api repos/tjshea90/Keyboard/actions/runs/47687201506 until complet
 
 ## Last ten checkpoints
 ```
+  5beb2c8 ckpt 1597: R45 all four boxes ticked; alpha21 (code 32) gated green (core 783 tests 0 fa
   4ce47f1 ckpt 1596: gated swoop-v0.7.0-alpha21 (ime code 32) and pushed it: handoff self-test, un
   d5a8529 ckpt 1595: pre-ship: R45: learning can no longer turn a common word into a rare look-ali
   20b7713 ckpt 1585: R45-1 bounded learning DONE: GlideDecoder.prior caps what the person's own da
@@ -25,5 +26,4 @@ next: poll gh api repos/tjshea90/Keyboard/actions/runs/47687201506 until complet
   abf91b4 ckpt 1537: R42-7h: the large model measured (research/R42 section 10.2): compiled 309 MB
   23f1753 ckpt 1531: owner: the 400 MB file is on his server, fetch and study; no link in his mess
   b0f4359 ckpt 1528: docs/KESTREL-LINK.md: one-keyboard decision on top (sections 4-7 are history)
-  b70130d ckpt 1527: R44-6 stage 1: the browser always uses Swoop (navSwoop always true, switch + 
 ```
