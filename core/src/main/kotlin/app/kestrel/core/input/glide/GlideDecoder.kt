@@ -139,6 +139,15 @@ class GlideParams(
      * (research/R42-glide-prediction-research.md 9.2): first choice 93.46 -> 93.66 %, top three 96.83 -> 96.94 %, wrong rare answers 66 -> 60; [forPitchDp] turns it on (it does nothing without the model).
      */
     val rareByUnigram: Boolean = false,
+    /**
+     * R45 (owner 2026-12-06: "I typed the and it predicted thee. Thee is a very rare word that I would probably never use"). Measured: ONE learned use of "of thee" made "thee" the first answer for 100 % of the glides of "the" after "of"
+     * (two uses after "all of"), the common-word guard could not undo it, and one-word learning alone never did it: the pair statistics trust a single sighting far too much ("1 of 1 words after 'of' was thee" = 20 % at once, a
+     * million times its share in the list). What the person's own writing adds to a word of the shipped list is therefore bounded: its language prior may exceed the list's own (context-sharp) prior by at most
+     * [learnCapBase] + [learnCapPerLn] x ln(1 + the evidence) nats, the evidence being the larger of its uses, its uses after the word before and its uses after the two words before ([PersonalModel.evidenceFor]). A word the
+     * person really writes (dozens of uses) can still overtake a much commoner look-alike; a rare word seen once or twice cannot. A negative [learnCapBase] = no bound (the earlier decoder).
+     */
+    val learnCapBase: Float = -1f,
+    val learnCapPerLn: Float = 0f,
 ) {
     companion object {
         /** R29: the price per extra letter that [forPitchDp] gives the decoder (see [letterW]); measured in FocusWordsLabTest / GlideLengthEvalTest. */
@@ -174,12 +183,15 @@ class GlideParams(
          * 58 glides change, 22 mended and 3 spoiled; first choice 92.99 -> 93.14 %, top three 96.63 -> 96.79 %; a trigger of -12.5 mends 6 / spoils 1, -9.5 mends 29 / spoils 7.
          */
         const val DEFAULT_RESCUE_BELOW = -11f
+        /** R45: the bound on what learning may add to a word of the shipped list (see [learnCapBase]): 2 nats at once, 2.5 more per ln of the evidence (1 use: 3.7, 3 uses: 5.5, 10: 8.0, 30: 10.6, 100: 13.5). */
+        const val DEFAULT_LEARN_CAP_BASE = 2f
+        const val DEFAULT_LEARN_CAP_PER_LN = 2.5f
 
-        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W, rescueBelow: Float = DEFAULT_RESCUE_BELOW, rareByUnigram: Boolean = true, lmMin: Float = 0.45f, lmMax: Float = 1.2f, rareW: Float = 1.0f, rareFloor: Float = Rarity.FLOOR): GlideParams {
+        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W, rescueBelow: Float = DEFAULT_RESCUE_BELOW, rareByUnigram: Boolean = true, lmMin: Float = 0.45f, lmMax: Float = 1.2f, rareW: Float = 1.0f, rareFloor: Float = Rarity.FLOOR, learnCap: Boolean = true): GlideParams {
             val t = ((pitchDp - SMALL_PITCH_DP) / (LARGE_PITCH_DP - SMALL_PITCH_DP)).coerceIn(0f, 1f)
             val d = GlideParams()
             val g = learnedReach(pitchDp)
-            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = lmMin, lmMax = lmMax, rareW = rareW, rareFloor = rareFloor, rareByUnigram = rareByUnigram, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g, rescueBelow = rescueBelow)      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
+            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = lmMin, lmMax = lmMax, rareW = rareW, rareFloor = rareFloor, rareByUnigram = rareByUnigram, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g, rescueBelow = rescueBelow, learnCapBase = if (learnCap) DEFAULT_LEARN_CAP_BASE else -1f, learnCapPerLn = if (learnCap) DEFAULT_LEARN_CAP_PER_LN else 0f)      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
         }
     }
 }
@@ -649,7 +661,28 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
      * weighted by how often the person wrote something after that word).
      */
     private fun prior(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String? = null, prev2Id: Int = -1): Float {
-        val pm = personal?.takeIf { !it.isEmpty }
+        val withPersonal = priorCore(lex, id, prevId, prevText, prev2Text, prev2Id, true)
+        val pm = personal?.takeIf { !it.isEmpty } ?: return withPersonal
+        if (p.learnCapBase < 0f || !lex.isShipped) return withPersonal
+        val e = pm.evidenceFor(lex.text(id), prevText, prev2Text)
+        if (e <= 0f) return withPersonal                                   // nothing learned about this word here (the pair's trust can only lower it a little)
+        val clean = priorCore(lex, id, prevId, prevText, prev2Text, prev2Id, false)
+        return Math.min(withPersonal, clean + p.learnCapBase + p.learnCapPerLn * Math.log(1.0 + e).toFloat())      // R45: learning is bounded by the evidence (see [GlideParams.learnCapBase])
+    }
+
+    /** R45: ln P(word | the words before it) from the shipped lists ALONE (nothing the person wrote), in the decoder's own terms; -20 for a word the first list does not have. */
+    fun cleanPrior(lexicons: List<GlideLexicon>, word: String, prev: String?, prev2: String? = null): Float {
+        for (lx in lexicons) {
+            val id = lx.idOf(word); if (id < 0) continue
+            val prevId = if (prev.isNullOrEmpty()) -1 else lx.idOf(prev)
+            val prev2Id = if (prev2.isNullOrEmpty()) -1 else lx.idOf(prev2)
+            return priorCore(lx, id, prevId, prev, prev2, prev2Id, false)
+        }
+        return -20f
+    }
+
+    private fun priorCore(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String?, prev2Id: Int, withPersonal: Boolean): Float {
+        val pm = if (withPersonal) personal?.takeIf { !it.isEmpty } else null
         var pu = Math.exp(lex.logProb(id).toDouble())
         var text: String? = null
         var puPersonal = 0.0

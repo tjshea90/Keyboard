@@ -222,6 +222,20 @@ class PersonalModel(private val capWords: Int = 6000, private val capPairs: Int 
         if (total > DECAY_AT) decay()
     }
 
+    /**
+     * R45: how much the person has SHOWN they write [word] here: the largest of its uses, its uses straight after [prev] and its uses after [prev2] [prev], and how lately it was used (0 = never). Keys exactly as [pairProb] and
+     * [tripleProb] read them. The decoder lets what was learned lift a word of the shipped list only as far as this evidence allows ([GlideParams.learnCapBase]): one "of thee" must not turn every later "of the" into "thee".
+     */
+    @Synchronized fun evidenceFor(word: String, prev: String?, prev2: String?): Float {
+        var e = words[word] ?: 0f
+        val r = recent[word] ?: 0f; if (r > e) e = r
+        if (prev != null) {
+            val a = pairs["$prev $word"] ?: 0f; if (a > e) e = a
+            if (prev2 != null) { val b = triples["$prev2 $prev $word"] ?: 0f; if (b > e) e = b }
+        }
+        return e
+    }
+
     /** How much the person uses [word] (0 when never). */
     @Synchronized fun weightOf(word: String): Float = words[norm(word) ?: return 0f] ?: 0f
 
