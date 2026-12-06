@@ -145,6 +145,28 @@ class R46NetLab {
         }
     }
 
+    /** The official scoring adds a bonus per letter to the CTC log-likelihood (FUTO's beta ~ 1 nat per letter): a short word fits the path less well but costs fewer letters. Grid of w and b on each slice: hybrid = shipped + w * (logP + b * letters). */
+    @Test fun lengthTerm() {
+        assumeTrue("set REAL_SWIPES=1 R46=1", on)
+        val sets = LinkedHashMap<String, List<Row>>()
+        sets["dev"] = rows(file("dev", RealSwipe.DEV_URL, 12, 0), "dev").filterNotNull()
+        sets["dev2"] = rows(file("dev2", RealSwipe.DEV_URL, 12, 100), "dev2").filterNotNull()
+        sets["test"] = rows(file("test", RealSwipe.DEV_URL.replace("dev.jsonl", "test.jsonl"), 12, 0), "test").filterNotNull()
+        for (net in listOf(1, 2)) for (b in listOf(0f, 0.25f, 0.5f, 0.75f, 1f, 1.25f)) for (w in listOf(0.35f, 0.5f, 0.7f, 1f)) {
+            val sb = StringBuilder("R46 LEN ${if (net == 1) "open    " else "official"} b=%.2f w=%.2f:".format(b, w)); var tot = 0.0; var n = 0
+            for ((k, rs) in sets) {
+                var t1 = 0; var t3 = 0
+                for (r in rs) {
+                    val sc = FloatArray(r.score.size) { i -> r.score[i] + w * ((if (net == 1) r.old[i] else r.neu[i]) + b * r.len[i]) }
+                    val o = sc.indices.sortedByDescending { sc[it] }
+                    if (r.hit[o[0]]) t1++; if (o.take(3).any { r.hit[it] }) t3++
+                }
+                sb.append("  $k %.2f/%.2f".format(100.0 * t1 / rs.size, 100.0 * t3 / rs.size)); tot += t1; n += rs.size
+            }
+            println(sb.append("  | all %.2f".format(100.0 * tot / n)))
+        }
+    }
+
     @Test fun officialAgainstOpen() {
         assumeTrue("set REAL_SWIPES=1 R46=1", on)
         val slices = (System.getenv("R46_SLICES") ?: "dev,test,dev2").split(',')
