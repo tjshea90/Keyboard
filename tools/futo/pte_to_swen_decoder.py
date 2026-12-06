@@ -88,7 +88,7 @@ def main():
             f.write(struct.pack('<%df' % len(a), *a))
     print('wrote %s: %d tensors, %d floats (%d bytes)' % (dst, len(out), total, os.path.getsize(dst)))
     ln = {n: a for n, _, a in out}
-    print('layer norm gains: ln1 mean %.4f, ln2 mean %.4f; offsets of constants 1-4:' % (sum(ln['ln1.g']) / 256, sum(ln['ln2.g']) / 256), [offs[i] for i in range(1, 6)])
+    print('layer norm gains: ln1 mean %.4f, ln2 mean %.4f; offsets of constants 1-4:' % (sum(ln['ln1.g']) / 256, sum(ln['ln2.g']) / 256), list(offs[:6]))
 
 
 if __name__ == '__main__':
