@@ -982,3 +982,8 @@ The glide prediction still makes ridiculous predictions sometimes. Think of ever
   Note: the README content was returned complete (8512 chars), with no truncation notice.
 </agent-message>
 ```
+
+## 2026-12-06T19:04:15Z
+```
+yes, add the FUTO credit and use their official model
+```
