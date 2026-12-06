@@ -260,6 +260,24 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
 
     /** The shape of the last glide as [Fingerprint] numbers (null for a tap): what is remembered when the person confirms or corrects the word. */
     var lastPrint: FloatArray? = null; private set
+    /** True while the decoder holds any learned finger habit (the single shift or the touch plane): [corrected] then differs from the touch points. */
+    val hasHabit: Boolean get() = biasX != 0f || biasY != 0f || (p.touchField && !field.isEmpty)
+
+    /**
+     * R47: the touch points (view pixels) as THIS decoder judges them: the learned single shift and the touch plane taken off every point, exactly as [decodePass] does it. The trained shape network is handed these
+     * instead of the raw points, so both judges read the same thumb (before this the network read the raw path while the decoder had learned that this thumb lands a third of a key to one side).
+     * Fills [outX] / [outY] (at least [count] long). Not for another thread than the one that decodes.
+     */
+    fun corrected(xs: FloatArray, ys: FloatArray, count: Int, outX: FloatArray, outY: FloatArray) {
+        val pitch = keys.pitch; val inv = 1f / pitch
+        val plane = p.touchField && !field.isEmpty
+        for (i in 0 until count) {
+            var x = xs[i] * inv - biasX; var y = ys[i] * inv - biasY
+            if (plane) { field.at(fu(x), fv(y), fo); x -= fo[0]; y -= fo[1] }
+            outX[i] = x * pitch; outY[i] = y * pitch
+        }
+    }
+
     /** The last decode: a remembered shape lifted at least one word / changed which word came first (for the Diagnostics line and the tests). */
     var lastPatternLifted = false; private set
     var lastPatternFlipped = false; private set
