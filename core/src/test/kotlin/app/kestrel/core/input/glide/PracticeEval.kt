@@ -11,21 +11,22 @@ import java.io.File
  * the misses with their path-fit and language parts; and a sweep of the values that are only guesses for big keys (`shapeW`, `visitCap`, `lmMin`, the network weight) so the tablet values can be picked on real swipes.
  *
  *   PRACTICE_FILE=/abs/path/practice.txt java -cp <core main>:<core test>:<kotlin stdlib>:<junit>:<hamcrest> org.junit.runner.JUnitCore app.kestrel.core.input.glide.PracticeEval
- * (the shape network weights are read from build/r30/swipe_encoder.bin when present; copy ime/src/main/assets/glide/swipe_encoder.bin there)
+ * (the shape network is the one that ships: ime/src/main/assets/glide/futo_encoder.bin and futo_decoder.bin)
  */
 class PracticeEval {
     @Test fun practiceFile() {
         val path = System.getenv("PRACTICE_FILE")
         assumeTrue("set PRACTICE_FILE=<a glide practice file>", !path.isNullOrEmpty())
         val parsed = GlidePractice.parse(File(path!!).readText()) ?: error("not a glide practice file")
-        val netFile = File("build/r30/swipe_encoder.bin")
-        report(parsed, GlideEval.loadLexicon(), if (netFile.exists()) ShapeNet.load(netFile.readBytes()) else null, sweep = true) { println(it) }
+        val enc = listOf("../ime/src/main/assets/glide/futo_encoder.bin", "ime/src/main/assets/glide/futo_encoder.bin").map { File(it) }.firstOrNull { it.isFile }
+        val dec = listOf("../ime/src/main/assets/glide/futo_decoder.bin", "ime/src/main/assets/glide/futo_decoder.bin").map { File(it) }.firstOrNull { it.isFile }
+        report(parsed, GlideEval.loadLexicon(), if (enc != null) FutoStack.load(enc.readBytes(), dec?.readBytes()) else null, sweep = true) { println(it) }
     }
 
     companion object {
         private class Case(val word: String, val xs: FloatArray, val ys: FloatArray, val ts: FloatArray, val kept: List<String>, val prev: String? = null, val prev2: String? = null)
 
-        private fun run(label: String, keys: GlideKeys, cases: List<Case>, lex: BinaryLexicon, params: GlideParams, net: ShapeNet?, w: Float, gate: Float, say: ((String) -> Unit)?): Triple<Int, Int, Int> {
+        private fun run(label: String, keys: GlideKeys, cases: List<Case>, lex: BinaryLexicon, params: GlideParams, net: FutoStack?, w: Float, gate: Float, say: ((String) -> Unit)?): Triple<Int, Int, Int> {
             val dec = GlideDecoder(keys, params)
             val rescorer = net?.let { ShapeRescorer(it, keys, w, gate) }
             var first = 0; var three = 0; var n = 0
@@ -85,12 +86,12 @@ class PracticeEval {
          * drills, by word length and by speed, how much the words before help, and the misses with the rank of the right word (not in the first five = the path does not say it; in the five but not first = the order /
          * the language decides). A page counts as running text when at least 3 of 10 of its glides had a word before them (the file does not name the kind).
          */
-        fun trainingReport(parsed: GlidePractice.Parsed, lex: BinaryLexicon, net: ShapeNet?, say: (String) -> Unit) {
+        fun trainingReport(parsed: GlidePractice.Parsed, lex: BinaryLexicon, net: FutoStack?, say: (String) -> Unit) {
             if (!parsed.training) return
             val keys = parsed.keys
             val params = GlideParams.forPitchDp(keys.pitchDp)
             val dec = GlideDecoder(keys, params)
-            val rescorer = net?.let { ShapeRescorer(it, keys, ShapeRescorer.DEFAULT_WEIGHT, ShapeRescorer.DEFAULT_GATE) }
+            val rescorer = net?.let { ShapeRescorer(it, keys, (net?.suggestedWeight ?: ShapeRescorer.DEFAULT_WEIGHT), ShapeRescorer.DEFAULT_GATE) }
             class Row(val e: GlidePractice.Entry, val text: Boolean, val rank: Int, val rankNoCtx: Int, val top: String?, val ms: Float)
             val textTags = parsed.entries.groupBy { it.tag }.filter { (_, es) -> es.count { it.prev != null } * 10 >= es.size * 3 }.keys
             fun rankOf(e: GlidePractice.Entry, prev: String?, prev2: String?): Pair<Int, String?> {
@@ -144,7 +145,7 @@ class PracticeEval {
                 fun cell(shapeW: Float, lmMin: Float, visitCap: Float): String {
                     val pr = GlideParams(shapeW = shapeW, visitCap = visitCap, lmMin = lmMin, touchField = base.touchField, letterW = base.letterW, patMaxGap = base.patMaxGap, confMaxGap = base.confMaxGap)
                     val a = run("text", keys, textCases, lex, pr, null, 0f, 0f, null)
-                    val h = if (net != null) run("text", keys, textCases, lex, pr, net, ShapeRescorer.DEFAULT_WEIGHT, ShapeRescorer.DEFAULT_GATE, null) else a
+                    val h = if (net != null) run("text", keys, textCases, lex, pr, net, (net?.suggestedWeight ?: ShapeRescorer.DEFAULT_WEIGHT), ShapeRescorer.DEFAULT_GATE, null) else a
                     return "alone %.1f / %.1f %%, with network %.1f / %.1f %%".format(100.0 * a.second / a.first, 100.0 * a.third / a.first, 100.0 * h.second / h.first, 100.0 * h.third / h.first)
                 }
                 say("TRAINING big-key values on running text only (n ${textCases.size}); the shipped values: shapeW ${base.shapeW} visitCap ${base.visitCap} lmMin ${base.lmMin}: " + cell(base.shapeW, base.lmMin, base.visitCap))
@@ -155,7 +156,7 @@ class PracticeEval {
         }
 
         /** Prints what the keyboard did when the glides were made, what the shipped decoder (alone and with the network) does with them now, and, with [sweep], how the guessed big-key values change that. Returns (glides, first right, first three) of the hybrid (or the decoder alone without a network). */
-        fun report(parsed: GlidePractice.Parsed, lex: BinaryLexicon, net: ShapeNet?, sweep: Boolean, say: (String) -> Unit): Triple<Int, Int, Int> {
+        fun report(parsed: GlidePractice.Parsed, lex: BinaryLexicon, net: FutoStack?, sweep: Boolean, say: (String) -> Unit): Triple<Int, Int, Int> {
             val keys = parsed.keys
             val cases = parsed.entries.filter { it.xs.size >= 2 }.map { Case(it.word, it.xs, it.ys, it.ts, it.got, it.prev, it.prev2) }
             say("PRACTICE file: app ${parsed.version}, view ${parsed.viewW} x ${parsed.viewH} px at ${parsed.density}, key pitch %.1f dp (key %.1f x %.1f px), ${cases.size} glides".format(keys.pitchDp, keys.keyW, keys.keyH))
@@ -166,15 +167,15 @@ class PracticeEval {
             val alone = run("alone", keys, cases, lex, base, null, 0f, 0f, say)
             show("decoder alone, the shipped values", alone)
             var result = alone
-            if (net != null) { result = run("hybrid", keys, cases, lex, base, net, ShapeRescorer.DEFAULT_WEIGHT, ShapeRescorer.DEFAULT_GATE, say); show("decoder + network, the shipped values", result) }
-            else say("PRACTICE no network weights (build/r30/swipe_encoder.bin): the network is not used")
+            if (net != null) { result = run("hybrid", keys, cases, lex, base, net, (net?.suggestedWeight ?: ShapeRescorer.DEFAULT_WEIGHT), ShapeRescorer.DEFAULT_GATE, say); show("decoder + network, the shipped values", result) }
+            else say("PRACTICE no network weights (ime/src/main/assets/glide/futo_encoder.bin): the network is not used")
             if (sweep) {
                 // the values that are only guesses for big keys (research/R24 section 4: the tablet side has no real-swipe evidence)
                 say("PRACTICE sweep of the big-key values (decoder alone, then with the network):")
                 for (shapeW in listOf(0.5f, 1.0f, 1.5f, 2.0f, 3.0f)) for (visitCap in listOf(3f, 5f)) for (lmMin in listOf(0.12f, 0.45f, 0.8f)) {
                     val p = GlideParams(shapeW = shapeW, visitCap = visitCap, lmMin = lmMin, touchField = base.touchField, letterW = base.letterW, patMaxGap = base.patMaxGap, confMaxGap = base.confMaxGap)
                     val a = run("sweep", keys, cases, lex, p, null, 0f, 0f, null)
-                    val h = if (net != null) run("sweep", keys, cases, lex, p, net, ShapeRescorer.DEFAULT_WEIGHT, ShapeRescorer.DEFAULT_GATE, null) else a
+                    val h = if (net != null) run("sweep", keys, cases, lex, p, net, (net?.suggestedWeight ?: ShapeRescorer.DEFAULT_WEIGHT), ShapeRescorer.DEFAULT_GATE, null) else a
                     say("PRACTICE   shapeW %.1f visitCap %.0f lmMin %.2f: alone %.1f / %.1f %%, with network %.1f / %.1f %%".format(shapeW, visitCap, lmMin, 100.0 * a.second / a.first.coerceAtLeast(1), 100.0 * a.third / a.first.coerceAtLeast(1), 100.0 * h.second / h.first.coerceAtLeast(1), 100.0 * h.third / h.first.coerceAtLeast(1)))
                 }
             }
