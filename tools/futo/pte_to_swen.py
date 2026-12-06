@@ -82,11 +82,11 @@ def main():
         a = array.array('f'); a.frombytes(seg[offs[buf]:offs[buf] + 4 * n]); return list(a)
     for i in range(5):
         for s, nm in (('dwconv_weight', 'dw.w'), ('dwconv_bias', 'dw.b'), ('pwconv1_weight', 'pw1.w'), ('pwconv1_bias', 'pw1.b')):
-            put('b%d.%s' % (i, nm), 'p_encoder_backbone_blocks_%d_%s' % (i, s), [7, 128] if nm == 'dw.w' else None)
+            put('b%d.%s' % (i, nm), 'p_encoder_backbone_blocks_%d_%s' % (i, s), {'dw.w': [7, 128], 'pw1.w': [512, 128]}.get(nm))
         gamma, beta = const(1 + 2 * i, 256), const(2 + 2 * i, 256)
         out.append(('b%d.grn.g' % i, [256], gamma)); out.append(('b%d.grn.b' % i, [256], beta))
         for s, nm in (('pwconv2_weight', 'pw2.w'), ('pwconv2_bias', 'pw2.b'), ('se_fc1_weight', 'se1.w'), ('se_fc1_bias', 'se1.b'), ('se_fc2_weight', 'se2.w'), ('se_fc2_bias', 'se2.b')):
-            put('b%d.%s' % (i, nm), 'p_encoder_backbone_blocks_%d_%s' % (i, s))
+            put('b%d.%s' % (i, nm), 'p_encoder_backbone_blocks_%d_%s' % (i, s), [128, 256] if nm == 'pw2.w' else None)
     put('adapter.w', 'p_encoder_adapter_0_weight', [256, 2, 128]); put('adapter.b', 'p_encoder_adapter_0_bias')
     put('lambda.w', 'p_encoder_spatial_head_lambda_proj_weight', [256]); put('lambda.b', 'p_encoder_spatial_head_lambda_proj_bias')
     put('coeff.w', 'p_encoder_spatial_head_coeff_proj_weight'); put('coeff.b', 'p_encoder_spatial_head_coeff_proj_bias')
