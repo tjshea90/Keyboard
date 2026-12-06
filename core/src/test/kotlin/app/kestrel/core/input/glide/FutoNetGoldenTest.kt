@@ -44,7 +44,9 @@ class FutoNetGoldenTest {
             val want = c.v.getValue("em")
             val d = maxDiff(em, want)
             var dl = 0f; val lam = c.v.getValue("lam"); for (t in 0 until 32) dl = maxOf(dl, abs(1f / (1f + exp(-net.gate[t])) - lam[t]))
-            println("FUTO golden ${c.name}: max |log-emission diff| %.2e, max |gate diff| %.2e".format(d, dl))
+            var at = 0; for (i in em.indices) if (abs(em[i] - want[i]) > abs(em[at] - want[at])) at = i
+            var dNear = 0f; for (i in em.indices) if (want[i] > -15f) dNear = maxOf(dNear, abs(em[i] - want[i]))
+            println("FUTO golden ${c.name}: max |log-emission diff| %.2e (at frame ${at / (k + 1)} class ${at % (k + 1)}: ours %.4f, runtime %.4f), among values above -15: %.2e, max |gate diff| %.2e".format(d, em[at], want[at], dNear, dl))
             assertTrue("${c.name}: log-emissions differ by $d", d < 3e-3f)
             assertTrue("${c.name}: gate differs by $dl", dl < 2e-4f)
             c.v["coef"]?.let { val dc = maxDiff(net.coeff, it); println("FUTO golden ${c.name}: max |coefficient diff| %.2e".format(dc)); assertTrue("coefficients differ by $dc", dc < 5e-3f) }
