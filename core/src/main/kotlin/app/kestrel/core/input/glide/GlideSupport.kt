@@ -436,7 +436,11 @@ class GlideTyping(
                 if (net == null) cleaned(d.decode(px, py, count, lexicons, prev, 5 + EXTRA_FOR_BLOCKED, prev2), 5)
                 else {
                     // R30: the shipped decoder's best words, asked about again by the trained network where the shipped answer is not clearly ahead (it only truncates the list: asking for 40 costs nothing)
-                    val o = net.rescore(px, py, pt!!, count, d.decode(px, py, count, lexicons, prev, SHAPE_POOL + EXTRA_FOR_BLOCKED, prev2))
+                    val cands = d.decode(px, py, count, lexicons, prev, SHAPE_POOL + EXTRA_FOR_BLOCKED, prev2)
+                    // R47: the network reads the thumb the way the decoder has learned it (the single shift and the touch plane taken off every point); with nothing learned yet the raw path goes in unchanged
+                    var nx = px; var ny = py
+                    if (d.hasHabit) { nx = FloatArray(count); ny = FloatArray(count); d.corrected(px, py, count, nx, ny) }
+                    val o = net.rescore(nx, ny, pt!!, count, cands)
                     stats.onShapeModel(o.ran, o.changedFirst, o.millis)
                     if (o.ran) { if (o.millis > SHAPE_BUDGET_MS) shapeSlowStreak++ else shapeSlowStreak = 0; if (shapeSlowStreak >= 3) { shapeAutoOff = true; stats.onShapeAutoOff(o.millis) } }
                     cleaned(o.candidates, 5)
