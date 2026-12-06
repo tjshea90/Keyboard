@@ -54,6 +54,24 @@ class SetupActivityTest {
     }
     private fun findScroll(v: View): ScrollView? { if (v is ScrollView) return v; if (v is ViewGroup) for (i in 0 until v.childCount) findScroll(v.getChildAt(i))?.let { return it }; return null }
 
+    /** R46: the FUTO Model Weights License makes a visible notice "powered by FUTO Swipe technology" a condition of using the model (a missing notice is a breach): it is always on the settings screen, whatever the switches say. */
+    @Test fun theFutoSwipeCreditIsAlwaysOnTheScreen() {
+        fun shown(v: View): Boolean { var x: View? = v; while (x != null) { if (x.visibility != View.VISIBLE) return false; x = x.parent as? View }; return true }
+        val a = launch()
+        val t = find(a.window.decorView, "Powered by FUTO Swipe technology")
+        assertNotNull("no FUTO Swipe credit on the settings screen", t)
+        assertTrue(shown(t!!))
+        assertTrue(t.text.toString().contains("FUTO Model Weights License"))
+        assertTrue("the notice must say it is not an endorsement", t.text.toString().contains("not made by, or connected to, FUTO"))
+        // with the glide model switched off the notice stays (the files are still in the app)
+        prefs().edit().putBoolean(Prefs.SHAPE_MODEL, false).commit()
+        val b = Robolectric.buildActivity(SetupActivity::class.java).setup().get()
+        assertNotNull(find(b.window.decorView, "Powered by FUTO Swipe technology"))
+        // the name is used for that notice only: nowhere else on the screen
+        fun count(v: View): Int { var n = if (v is TextView && v.text.toString().contains("FUTO")) 1 else 0; if (v is ViewGroup) for (i in 0 until v.childCount) n += count(v.getChildAt(i)); return n }
+        assertEquals("FUTO is named in the credit and nowhere else", 1, count(b.window.decorView))
+    }
+
     @Test fun theScreenBuildsAndShowsEveryGroup() {
         val a = launch(); val d = a.window.decorView
         for (t in listOf("Swoop", "TRY IT", "TYPING", "LEARNING", "LAYOUT AND LOOK", "FEEL", "HELP", "Glide typing", "Word suggestions", "Space after punctuation", "Learn from my typing", "Number row", "Key pop-up")) assertNotNull("'$t' is missing", find(d, t))
