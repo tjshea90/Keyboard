@@ -1,0 +1,47 @@
+# R46 - FUTO Swipe: the official model inside Swoop
+
+Owner 2026-12-06: "yes, add the FUTO credit and use their official model" (19:04Z); then the links (the library, the model page), a pasted passage ("the models are only half of the story ... a dictionary-constrained beam search ... swipe-library"), and 19:14Z "make sure to use its models and library in swoop and turn any old or outdated models in swoop off so they don't interfere or break anything or cause it to double work or be slow".
+Tasks: TASKS.md R46, R46-1 .. R46-7. Earlier analysis: `research/R45-every-way-to-improve-glide.md` section 3 and 3.2. Tools: `tools/futo/` (a dependency-free reader of the `.pte` files).
+
+## 1. What was fetched (all OUTSIDE the repo, in the session scratchpad; nothing of it is committed except the converted weights, section 6)
+
+| Item | Where from | Licence |
+|---|---|---|
+| Encoder `honorable_sturgeon` (`model_fp32.pte` 2.65 MB, `model_int8.pte` 1.0 MB, `metadata.json`) | huggingface.co/futo-org/futo-swipe | FUTO Model Weights License 1.0 (`LICENSE.md` of that repo) |
+| Decoder `magic_macaw` (English/QWERTY, 1.25 MB, 304 K parameters) | same | same |
+| Context models `chosen_planarian`, `hungry_jellyfish` (6.2 MB each, `vocab.txt`; the `.pte` files are git-lfs pointers until fetched) | same | same |
+| `scoring.json` (search parameters per model combination) | same | data of the model repo |
+| swipe-library (C++: input processing, inference, trie-constrained beam search) | gitlab.futo.org/keyboard/swipe-library (the owner also attached a zip: identical to master e8ade0e) | **GPL-3.0** (its own licence, NOT the weights licence: "Inference code ... governed by their own separate licenses") |
+| Technical report | arxiv 2606.25247 (named by the model card) | - |
+
+## 2. The licence conditions, and what Swoop does about each (FUTO Model Weights License 1.0)
+
+| Condition (the licence's words, shortened) | What we do |
+|---|---|
+| Use for any purpose, commercial too, **provided a visible notice to end users says the product is powered by "FUTO Swipe" technology**, "in the product's settings, about screen or equivalent"; failing to show it is a material breach | R46-4: a line "Powered by FUTO Swipe" that is ALWAYS on the Settings screen (not hidden behind an option), with a Robolectric test that finds it on screen |
+| The name/mark "FUTO Swipe" only as that notice needs; no endorsement, no "affiliated with", no logos | The name appears in that one notice, in the licence file and in the research / README notice, nowhere else (no logo, no "official partner", no promotion in release notes beyond the notice) |
+| Do not alter, remove or obscure the Licensor's licensing / copyright notices | The licence text is shipped unchanged next to the weights (`ime/src/main/assets/glide/futo-swipe-LICENSE.md`) and in the APK |
+| Distributing a Derivative Model (a model that "incorporates the Weights in whole or in part"): every recipient also gets a copy of the terms + a prominent notice in the README / model card that the model is derived from FUTO Swipe and subject to this licence | The converted weight file in the repo and in the APK counts as that. README gets the notice (R46-4); the licence file sits beside the weights |
+| If the Weights are MODIFIED: a prominent notice that they were | The conversion keeps every value bit for bit (a repack of the same numbers into our own file format). If a step ever folds or rounds values (batch-norm folding, fp16), the notice says so. Stated in the README notice either way: "converted to a different file format by the Swoop project" |
+| **"Derivative Model" also means any model trained in whole or in part on Model Outputs of the Weights** | NO distillation, no training of any network on the official network's outputs, no "pseudo-labels from FUTO". Only scalar scoring knobs are tuned (like the search parameters FUTO publishes themselves) on real swipes. Any later idea of training on its outputs needs this section re-read first |
+| Research published with the Weights must cite "FUTO Swipe Model" | Not applicable (no publication); the research notes cite the model by that name |
+| Patent claims against the Weights end the licence | Nothing to do |
+| Violation terminates the licence (30 days to cure after notice) | The credit is a test: a red build if the notice goes missing |
+
+The C++ library is GPL-3.0. Swoop does NOT link, copy or translate it: code that links a GPL library becomes GPL itself, the library needs the ExecuTorch runtime (no published 32-bit ARM build; the tablet's userspace is 32-bit), and the repo's own rules forbid native code and extra runtimes. The same steps (input preparation, the network, the word search) are written fresh in Kotlin from the model card, the technical report, the published search parameters and the observed behaviour of the weights, and checked numerically against the real runtime where it can be installed (section 5). The library was only READ to understand the contract (key frame, 60 Hz resample, 64 points, what the outputs mean).
+
+## 3. What the encoder is (so far; the rest of the graph is filled in as it is decoded)
+
+Model card facts: 635 140 parameters (backbone 552 224, spatial head 16 833, savgol 35, adapter 66 048). Input `features` [1, 2, 64] = (x, y) of the swipe resampled to 64 points on the unit square of the key area, `layout_keys` [1, 64, 2] = key centres padded to 64 keys, `layout_mask` [1, 64]; outputs `log_emissions` [1, 32, 65] (64 keys + blank as the LAST class), `coefficients` [1, 32, 64], `lambda` [1, 32, 1]. Config: hidden 128, kernel 7, dilations 1 2 3 5 8, expansion 4, se ratio 4, adapter 256 channels, frequency basis 8 x 8 (= 64 coefficients), `coeff_norm = batch`. Published quality of the encoder alone on 10 000 English test swipes, beam 100, no word-frequency term: 84.36 % first choice (fp32), 84.40 % (int8); training metrics: top-1 85.6 %, top-3 92.4 %, CER 6.2 %.
+
+Resampling contract (model card code): shift time to start at 0; if the swipe lasts more than 1 ms: `n60 = max(2, round(T / (1000/60)) + 1)`, resample x and y linearly onto `n60` evenly spaced times, then take 64 evenly spaced samples of that (linear interpolation over the index). Our open network used `trunc(dur/1000*60)+1` instead of `round` (a one-frame difference in `n60` only for some durations; the new class uses the official rounding).
+
+Front end seen in the graph (delegates 0-5): Savitzky-Golay first-derivative depthwise convolutions with 7 taps on the x track and on the y track (edge-padded by 3 on each side), `atan2` heading, difference, wrap by +-2 pi, cumulative sum (an unwrapped heading). The open network's front end had 8 channels (position, velocity, acceleration, speed, curvature): the official one is NOT the same, so the official weights get their own forward pass (`FutoNet`), not the open `ShapeNet`.
+
+## 4. Plan and measurement rule
+
+1. Decode the whole graph (this file, section 3 grows), write `tools/futo/pte_to_swen.py` (every named weight and program constant into a plain weight file; values unchanged).
+2. `FutoNet` in `:core` (pure Kotlin), unit tests against golden vectors from the real runtime if it installs, else from an independent numpy interpreter of the same graph.
+3. Measure on the real swipes the owner recorded (`R42RealTest` set) on slices NOT used for tuning (and the official training split is English from the FUTO swipe site: our own recorded swipes cannot be in it): first choice, top 3, "short word read as longer one", one-letter answers, time per glide on this machine and a scaled estimate for the tablet.
+4. Word search: (a) rescore our geometric decoder's candidates by the exact CTC likelihood under the official emissions (what `ShapeRescorer` did with the open network), (b) the trie-constrained beam search with the published parameters (`scoring.json`: gamma, lambda, beta, alpha, gamma_prune, beta_prune) as an extra candidate source for words the geometric decoder misses. Ship what measures best; ONE network, ONE weight file in RAM.
+5. Turn the old path OFF (owner 19:14Z): remove `swipe_encoder.bin`, its licence file, `ShapeNet`, `ShapeRescorer` and their tests once the official path wins; if it does not win on something, keep the old one ONLY for that job and say so plainly (nothing may run twice).
