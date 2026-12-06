@@ -114,6 +114,37 @@ class R46NetLab {
         }
     }
 
+    /** Where do the two networks differ? Accuracy of each ALONE by length of the word meant, and the words the official network picks where the open one is right. */
+    @Test fun whereTheyDiffer() {
+        assumeTrue("set REAL_SWIPES=1 R46=1", on)
+        val rs = rows(file("test", RealSwipe.DEV_URL.replace("dev.jsonl", "test.jsonl"), 12, 0), "test").filterNotNull()
+        for (net in listOf(1, 2, 3)) {
+            val sb = StringBuilder("R46 by meant length, net ${listOf("-", "open", "official", "official own frame")[net]} alone:")
+            for (len in listOf(2..2, 3..3, 4..4, 5..6, 7..9, 10..30)) {
+                val sel = rs.filter { it.meant.length in len }
+                val ok = sel.count { r -> r.hit[order(r, net, null)[0]] }
+                sb.append("  ${len.first}-${len.last}: %.1f%% (n=%d)".format(100.0 * ok / sel.size.coerceAtLeast(1), sel.size))
+            }
+            println(sb)
+        }
+        val swap = rs.filter { r -> r.hit[order(r, 1, null)[0]] && !r.hit[order(r, 2, null)[0]] }
+        val back = rs.filter { r -> !r.hit[order(r, 1, null)[0]] && r.hit[order(r, 2, null)[0]] }
+        println("R46 alone: open right and official wrong: ${swap.size}; official right and open wrong: ${back.size}")
+        val kind = HashMap<String, Int>()
+        for (r in swap) { val ch = r.texts[order(r, 2, null)[0]]; val k = if (ch.length > r.meant.length) "official chose a LONGER word" else if (ch.length < r.meant.length) "official chose a SHORTER word" else "same length"; kind.merge(k, 1) { a, b -> a + b } }
+        println("R46   when the official one loses: $kind")
+        println("R46   examples (meant -> official): " + swap.take(40).joinToString { "${it.meant}->${it.texts[order(it, 2, null)[0]]}" })
+        // calibration: mean logP of the right word per letter, by length
+        for (net in listOf(1, 2)) {
+            val sb = StringBuilder("R46 mean log P of the RIGHT word per letter, net ${if (net == 1) "open" else "official"}:")
+            for (len in listOf(2..2, 3..3, 4..4, 5..6, 7..9, 10..30)) {
+                val v = rs.filter { it.meant.length in len }.mapNotNull { r -> val i = r.hit.indexOfFirst { it }; if (i < 0) null else (if (net == 1) r.old[i] else r.neu[i]) / r.len[i] }
+                sb.append("  ${len.first}-${len.last}: %.2f".format(v.average()))
+            }
+            println(sb)
+        }
+    }
+
     @Test fun officialAgainstOpen() {
         assumeTrue("set REAL_SWIPES=1 R46=1", on)
         val slices = (System.getenv("R46_SLICES") ?: "dev,test,dev2").split(',')
