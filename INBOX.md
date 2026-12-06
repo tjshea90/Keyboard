@@ -1019,3 +1019,8 @@ When you build this, make sure to use its models and library in swoop and turn a
 
 ## 2026-12-06T19:37:29Z
 (not an owner message: the capture hook copied a helper agent's report on the FUTO paper here by mistake; the report is kept in research/R46-futo-official-model.md section 3d. Removed so that no later session reads it as a request.)
+
+## 2026-12-06T21:06:36Z
+```
+Is it possible to improve the new futo engine even further, such as by constantly learning from my use as i type or uploading to ai
+```
