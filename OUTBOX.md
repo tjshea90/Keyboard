@@ -2207,3 +2207,43 @@
 > - Your call on the large model: "build the big one", "try the middle one" (trim it to 80–120 MB first and measure), or leave it. If you don't answer, I leave it.
 > - Deleting the old browser keyboard's leftover code. I'll do it next, and it doesn't change anything you see.
 <!-- sha:106834965dea -->
+
+## 2026-12-06T18:59:52Z
+> The new version is ready to install. Every automatic test passed, but none of it has run on your tablet or phone, because I can't do that from here.
+>
+> Update from this page. It installs over the old one, so you keep your settings:
+>
+> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha21
+>
+> **Why "the" became "thee"**
+> - The glide reader wasn't the cause. In my tests it never turned "the" into "thee" (0 of 456 real glides, 0 of 9,000 simulated ones).
+> - The two words are drawn with the same finger path, because the double "e" adds no movement. So only how common each word is, and what the keyboard has learned from you, can tell them apart.
+> - One saved "of thee" taught the keyboard that "thee" follows "of". After that, every glide of "the" after "of" came out as "thee". I reproduced that every time.
+> - Learning now has a ceiling. A rare word needs roughly 10 to 20 real uses before it can beat a common look-alike, while a word you really write still wins as before. Two uncommon words that are close in frequency can still swap after a couple of uses, which is meant. Picking the right one from the strip puts it back.
+> - What the keyboard already learned wrongly is still stored, but it can no longer win. If you attach the learning export, I'll clean it out.
+>
+> **Why it types one letter**
+> - The word reader never answers a longer word with one letter (0 of 6,053 real glides), so the problem is in how a touch is judged.
+> - A stroke that started on the number row, comma, full stop or space bar used to type only the key under your finger at the end. Your thumb lands high, so this was easy to hit. Those strokes now become glides once they reach the letters. Sliding the cursor along the space bar still works.
+> - On the tablet, a short flick between two neighbouring keys was accepted as a glide but then read as "too short", so nothing was typed. It now always gets a word.
+> - A true single tap is still a tap.
+> - I can't see a finger that moves a little but counts as a tap, the screen dropping a finger mid-glide, or Android cancelling a touch. The keyboard now counts each of those. After a day of use, paste the Diagnostics screen and I'll see which cause is left.
+>
+> **Ideas for better predictions**
+> - The best download is FUTO's official swipe model. It's free to use but needs a visible "powered by FUTO Swipe" credit, and I'd guess it adds one to two points.
+> - The 1 million real swipes the model was trained on could be used to retrain it for your tablet's bigger keys. That's a larger job for a rented graphics card, so it comes later.
+> - A longer glide-training file from you lets me measure your true accuracy and tune the keyboard to your hand.
+> - A small next-word model like Gboard's would add maybe half a point to one point, so it's a later idea.
+> - I ruled out cloud AI calls from the keyboard (they break the no-network rule), Google's models, and a large language model on the tablet (too slow for 2 GB).
+> - The full list, with the numbers behind each idea, is in the project notes.
+>
+> "Fix the word before" stays off for you, and nothing turns it back on. I changed nothing about permissions or translation.
+>
+> **Still open**
+> - Paste the Diagnostics screen after a day of use.
+> - Attach the learning export from Settings under Help, so I can clean old rare words out of it.
+> - Attach a longer glide-training file (500+ strokes of full sentences).
+> - Tell me if I may add the visible "powered by FUTO Swipe" credit, so I can put in their official model.
+> - Decide on the 400 MB language model. I'd leave it, and I will unless you say otherwise.
+> - I'll delete the old leftover browser keyboard code next. You won't see any change from it.
+<!-- sha:0cc9a8f2419f -->
