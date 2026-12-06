@@ -1,0 +1,142 @@
+package app.kestrel.core.input.glide
+
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.io.File
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+
+/**
+ * R46: the OFFICIAL FUTO Swipe encoder ([FutoNet]) against the open one it replaces ([ShapeNet]) as the second opinion on the shipped decoder, on REAL swipes (the FUTO swipe corpus: dev slices and the TEST split).
+ * Skipped unless REAL_SWIPES=1 and R46=1. Same set-up as R30: the shipped decoder gives its top 40 words, each network gives log P(word | path) (the CTC forward sum), hybrid = shipped score + w * log P.
+ * Slices (fetched on first use into core/build, never committed): dev (first 12 MB of dev.jsonl), dev2 (12 MB from byte 100 000 000: other donors), test (12 MB of test.jsonl). R46_N caps swipes per slice.
+ * The path is handed over on the box round the 26 letter keys (what the IME does). The official network was trained on the corpus' train split and its checkpoint picked on dev: the TEST split is the fair one.
+ */
+class R46NetLab {
+    private val keys = GlideEval.keysFor()
+    private val lex = GlideEval.loadLexicon()
+    private val ev = RealSwipeEval()
+    private val cand = System.getenv("R46_CAND")?.toIntOrNull() ?: 40
+    private val on get() = System.getenv("REAL_SWIPES") == "1" && System.getenv("R46") == "1"
+
+    class Row(val score: FloatArray, val hit: BooleanArray, val len: IntArray, val old: FloatArray, val neu: FloatArray, val meant: String, val texts: List<String>, val prev: String?)
+
+    private class Ctx(val old: ShapeNet, val neu: FutoNet, val dec: GlideDecoder, val kk: FloatArray)
+
+    private fun letters(t: String) = IntArray(t.count { it in 'a'..'z' }).also { var i = 0; for (c in t) if (c in 'a'..'z') it[i++] = c - 'a' }
+
+    private fun file(name: String, url: String, mb: Long, offsetMb: Long): List<RealSwipe.Swipe> {
+        val f = File("build/r46-$name.jsonl")
+        if (!f.exists()) println("R46 fetched " + RealSwipe.fetch(url, mb * 1_000_000, f, offsetMb * 1_000_000) + " bytes for slice $name")
+        return RealSwipe.read(f, System.getenv("R46_N")?.toIntOrNull() ?: Int.MAX_VALUE)
+    }
+
+    private fun weightsOld() = File("../ime/src/main/assets/glide/swipe_encoder.bin").readBytes()
+    private fun weightsNew() = File("../ime/src/main/assets/glide/futo_encoder.bin").readBytes()
+
+    private fun rows(sw: List<RealSwipe.Swipe>, label: String): List<Row?> {
+        val fit = ev.calibrate(sw); val its = ev.items(sw, fit)
+        val wo = weightsOld(); val wn = weightsNew()
+        val threads = (System.getenv("REAL_THREADS")?.toIntOrNull() ?: Runtime.getRuntime().availableProcessors()).coerceAtLeast(1)
+        val pool = Executors.newFixedThreadPool(threads)
+        val aL = keys.cx.min() - keys.keyW / 2; val aR = keys.cx.max() + keys.keyW / 2; val aT = keys.cy.min() - keys.keyH / 2; val aB = keys.cy.max() + keys.keyH / 2
+        val kk = FloatArray(52); for (k in 0 until 26) { kk[2 * k] = (keys.cx[k] - aL) / (aR - aL); kk[2 * k + 1] = (keys.cy[k] - aT) / (aB - aT) }
+        val local = ThreadLocal.withInitial { Ctx(ShapeNet.load(wo), FutoNet.load(wn), GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp)), kk) }
+        val t0 = System.nanoTime()
+        val jobs = its.map { item -> pool.submit(Callable<Row?> {
+            val c = local.get()
+            val cs = c.dec.decode(item.xs, item.ys, item.xs.size, listOf(lex), item.prev, cand, item.prev2)
+            if (cs.isEmpty() || item.ts.size < 2) return@Callable null
+            val n = item.xs.size
+            val xs = FloatArray(n) { i -> (item.xs[i] - aL) / (aR - aL) }; val ys = FloatArray(n) { i -> (item.ys[i] - aT) / (aB - aT) }
+            val lo = FloatArray(cs.size) { -1e9f }; val ln = FloatArray(cs.size) { -1e9f }
+            ShapeNet.trajectory(xs, ys, item.ts, n)?.let { tr -> val em = c.old.emissions(tr, c.kk, 26); for ((i, x) in cs.withIndex()) { val w = letters(x.text); if (w.isNotEmpty()) lo[i] = ShapeNet.ctcLogP(em, 26, w) } }
+            FutoNet.trajectoryOf(xs, ys, item.ts, n)?.let { tr -> val em = c.neu.emissions(tr, c.kk, 26); for ((i, x) in cs.withIndex()) { val w = letters(x.text); if (w.isNotEmpty()) ln[i] = Ctc.logP(em, 26, w, 32) } }
+            Row(FloatArray(cs.size) { cs[it].score }, BooleanArray(cs.size) { String(GlideLetters.keyOf(cs[it].text)) == item.key }, IntArray(cs.size) { cs[it].text.length }, lo, ln, item.word, cs.map { it.text }, item.prev)
+        }) }
+        val out = jobs.map { it.get() }
+        pool.shutdown()
+        println("R46 [$label] ${out.count { it != null }} of ${its.size} swipes (${sw.size} read) through decoder + both networks in %.0f s (%d threads)".format((System.nanoTime() - t0) / 1e9, threads))
+        return out
+    }
+
+    class Cnt(var n: Int = 0, var t1: Int = 0, var t3: Int = 0) { override fun toString() = "top1 %.2f%% top3 %.2f%%".format(100.0 * t1 / n.coerceAtLeast(1), 100.0 * t3 / n.coerceAtLeast(1)) }
+
+    /** net: 0 = shipped decoder alone, 1 = open network, 2 = official network; w null = rank by the network alone. */
+    private fun rank(rs: List<Row?>, net: Int, w: Float?, only: (Row) -> Boolean = { true }): Cnt {
+        val c = Cnt()
+        for (r in rs) {
+            if (r == null || !only(r)) continue
+            c.n++
+            val order = order(r, net, w)
+            if (r.hit[order[0]]) c.t1++
+            if (order.take(3).any { r.hit[it] }) c.t3++
+        }
+        return c
+    }
+
+    private fun order(r: Row, net: Int, w: Float?): List<Int> {
+        val m = r.score.size
+        val s = FloatArray(m) { i -> val l = if (net == 1) r.old[i] else if (net == 2) r.neu[i] else 0f; if (net == 0) r.score[i] else if (w == null) l else r.score[i] + w * l }
+        return (0 until m).sortedByDescending { s[it] }
+    }
+
+    private fun margin(r: Row): Float { val s = r.score.sortedDescending(); return if (s.size >= 2) s[0] - s[1] else 99f }
+
+    private fun report(label: String, rs: List<Row?>) {
+        val ok = rs.filterNotNull()
+        println("R46 [$label] n=${ok.size}  oracle recall of the top-$cand list %.2f%%".format(100.0 * ok.count { r -> r.hit.any { it } } / ok.size))
+        println("R46 [$label] shipped decoder alone        ${rank(rs, 0, null)}")
+        println("R46 [$label] OPEN network alone           ${rank(rs, 1, null)}")
+        println("R46 [$label] OFFICIAL network alone       ${rank(rs, 2, null)}")
+        for (w in listOf(0.25f, 0.35f, 0.5f, 0.7f, 1f, 1.4f, 2f)) println("R46 [$label] hybrid w=%.2f   open: %s | official: %s".format(w, rank(rs, 1, w), rank(rs, 2, w)))
+        // short words: a short word (<= 4 letters) meant and a word 2+ letters longer chosen
+        fun s2l(net: Int, w: Float?): Int = ok.count { r -> r.meant.length <= 4 && order(r, net, w)[0].let { b -> !r.hit[b] && r.len[b] - r.meant.length >= 2 } }
+        println("R46 [$label] short meant (<=4 letters, n=${ok.count { it.meant.length <= 4 }}), 2+ longer chosen: shipped ${s2l(0, null)} | open hybrid 0.7 ${s2l(1, 0.7f)} | official hybrid 0.7 ${s2l(2, 0.7f)} | official hybrid 1.0 ${s2l(2, 1f)}")
+        // the gate: the network is only asked where the shipped answer is not clearly ahead
+        val margins = ok.map { margin(it) }.sorted()
+        for (w in listOf(0.7f, 1f)) {
+            val sb = StringBuilder("R46 [$label] gate w=$w (official): ")
+            for (q in listOf(0.25, 0.4, 0.5, 0.75, 1.0)) {
+                val th = if (q >= 1.0) Float.MAX_VALUE else margins[((margins.size - 1) * q).toInt()]
+                var hit = 0; for (r in ok) { val b = if (margin(r) < th) order(r, 2, w)[0] else order(r, 0, null)[0]; if (r.hit[b]) hit++ }
+                sb.append("| asked on %.0f%% (margin < %.2f): %.2f%% ".format(q * 100, th, 100.0 * hit / ok.size))
+            }
+            println(sb)
+        }
+    }
+
+    @Test fun officialAgainstOpen() {
+        assumeTrue("set REAL_SWIPES=1 R46=1", on)
+        val slices = (System.getenv("R46_SLICES") ?: "dev,test,dev2").split(',')
+        for (s in slices) {
+            val sw = when (s) {
+                "dev" -> file("dev", RealSwipe.DEV_URL, 12, 0)
+                "dev2" -> file("dev2", RealSwipe.DEV_URL, 12, 100)
+                else -> file("test", RealSwipe.DEV_URL.replace("dev.jsonl", "test.jsonl"), 12, 0)
+            }
+            report(s, rows(sw, s))
+        }
+    }
+
+    /** Cost of one forward pass on this machine, one thread, warm (the tablet is several times slower: its Diagnostics showed 270 ms on average for the open one). */
+    @Test fun timing() {
+        assumeTrue("set REAL_SWIPES=1 R46=1", on)
+        val sw = file("dev", RealSwipe.DEV_URL, 12, 0)
+        val fit = ev.calibrate(sw); val its = ev.items(sw, fit).filter { it.ts.size > 8 }.take(120)
+        val aL = keys.cx.min() - keys.keyW / 2; val aR = keys.cx.max() + keys.keyW / 2; val aT = keys.cy.min() - keys.keyH / 2; val aB = keys.cy.max() + keys.keyH / 2
+        val kk = FloatArray(52); for (k in 0 until 26) { kk[2 * k] = (keys.cx[k] - aL) / (aR - aL); kk[2 * k + 1] = (keys.cy[k] - aT) / (aB - aT) }
+        val old = ShapeNet.load(weightsOld()); val neu = FutoNet.load(weightsNew())
+        for (round in 0 until 2) {
+            var to = 0.0; var tn = 0.0; var n = 0
+            for (item in its) {
+                val xs = FloatArray(item.xs.size) { i -> (item.xs[i] - aL) / (aR - aL) }; val ys = FloatArray(item.xs.size) { i -> (item.ys[i] - aT) / (aB - aT) }
+                val a = ShapeNet.trajectory(xs, ys, item.ts, xs.size) ?: continue; val b = FutoNet.trajectoryOf(xs, ys, item.ts, xs.size) ?: continue
+                var t = System.nanoTime(); old.emissions(a, kk, 26); to += (System.nanoTime() - t) / 1e6
+                t = System.nanoTime(); neu.emissions(b, kk, 26); tn += (System.nanoTime() - t) / 1e6
+                n++
+            }
+            println("R46 timing round $round: open %.2f ms, official %.2f ms per forward pass (n=$n, this JVM, one thread)".format(to / n, tn / n))
+        }
+    }
+}
