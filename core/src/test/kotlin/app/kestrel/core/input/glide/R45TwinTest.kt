@@ -56,6 +56,40 @@ class R45TwinTest {
         }
     }
 
+
+    /**
+     * How much LEARNING does it take for a rare twin to beat the common word on the very same path? A clean "the" glide is decoded after k kept uses of "thee" were taught (what a kept glide teaches: the word, and the word
+     * before it; two words before it too). Prints, per way of teaching, the smallest k at which "thee" comes first with and without the common-word guard.
+     */
+    @Test fun howMuchLearningMakesTheeBeatThe() {
+        assumeTrue("set R45=1", on)
+        val keys = GlideEval.keysFor(564f, 272f)
+        val params = GlideParams.forPitchDp(keys.pitch)
+        val sim = GestureSim(keys, Random(21L)); val noise = SimNoise.aim(8f)
+        val paths = (0 until 200).mapNotNull { sim.path("the", noise) }
+        for ((label, teach) in listOf<Pair<String, (PersonalModel, Int) -> Unit>>(
+            "the word alone (no word before)" to { pm, k -> repeat(k) { pm.add(null, "thee", 1f) } },
+            "the word after 'of'" to { pm, k -> repeat(k) { pm.add("of", "thee", 1f) } },
+            "the word after 'all of'" to { pm, k -> repeat(k) { pm.add("of", "thee", 1f, "all") } },
+            "picked from the strip once (weight 3) after 'of'" to { pm, k -> repeat(k) { pm.add("of", "thee", 3f) } },
+        )) {
+            val sb = StringBuilder("R45 pollution [$label]:")
+            for (k in listOf(0, 1, 2, 3, 5, 10, 30, 100)) {
+                val pm = PersonalModel(); teach(pm, k)
+                val dec = GlideDecoder(keys, params); dec.personal = pm
+                var first = 0; var guarded = 0; var n = 0
+                for (p in paths) {
+                    val c = dec.decode(p.xs, p.ys, p.xs.size, listOf<GlideLexicon>(lex), "of", 5, if (label.contains("all of")) "all" else null)
+                    if (c.isEmpty()) continue
+                    n++; if (c[0].text == "thee") first++
+                    if (CommonGuard.apply(c)[0].text == "thee") guarded++
+                }
+                sb.append("  k=$k thee first ${100 * first / maxOf(n, 1)}% (after the guard ${100 * guarded / maxOf(n, 1)}%)")
+            }
+            println(sb)
+        }
+    }
+
     @Test fun realTwins() {
         assumeTrue("set R45=1 REAL_SWIPES=1", on && System.getenv("REAL_SWIPES") == "1")
         val rr = R42RealTest()
