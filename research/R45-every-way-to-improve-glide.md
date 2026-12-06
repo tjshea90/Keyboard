@@ -112,6 +112,8 @@ The keyboard never calls an AI (no network code outside `translate`, no telemetr
 ### 5.2 Review of the learned data
 `Settings > Help > Export what the keyboard learned` writes a file (the magic line `KESTREL-KEYBOARD-LEARNING`). With that file attached, a cloud session lists: words learned that are rare in the shipped list and used once or twice (candidates to remove), pairs whose follower is a rare look-alike of a common word ("of thee"), confusions that point the wrong way, and writes the cleaned file back to be imported. The list is judged with the same numbers the decoder uses (`cleanPrior`, `evidenceFor`), so nothing is left to feeling. The bound in 1.1 already stops new damage; this removes the old.
 
+The tool is `LearningReview` (core test sources, `app.kestrel.core.input.glide`); the lab that runs it on a real file is `LearningReviewTest.labOnTheOwnersFile`, skipped unless `LEARN_FILE=<path outside the repo>` is set (`LEARN_OUT=<path>` for the cleaned file, default next to the input). Rules, deliberately conservative: an entry is dropped only when the shipped list finds the word RARE (ln share below -10.5, about rank 17 000 of 140 000) AND the person's own weight is thin (3 or less), or when a pair/phrase points at such a word, or at a rare shape twin of a much commoner word (4 or more nats rarer, same key path) with thin evidence, or when a correction points towards a word 4 or more nats rarer than the one it replaces and was made 3 times or less. A word the person really writes (weight above 3) is never touched; names, own words, habit, touch field, recency, sentence starts and glide shapes of kept words stay. Every dropped line is in the report with its reason (so it can be put back by hand). The report goes to the chat; neither file is ever committed (public repo). The unit tests build a made-up export (a thee learned from two sightings next to a the learned 40 times) and prove the cleaned file is re-readable by `LearnedExport.read` and complete.
+
 ### 5.3 What Claude does in the repo
 Every idea that has a number goes through the real-swipe lab first (`R42RealTest`, `R45TwinTest`), then the pollution labs (`KeptRareLoopLabTest`, `BoundedLearningTest`), then the Robolectric touch tests; the Diagnostics screen gives the field numbers back. The next field measurement is his Diagnostics paste after a day of use with the new version.
 
@@ -127,7 +129,8 @@ Every idea that has a number goes through the real-swipe lab first (`R42RealTest
 ```
 R45=1 ./gradlew --no-daemon :core:cleanTest :core:test --tests '*R45TwinTest.howMuchLearningMakesTheeBeatThe*' -i
 R45=1 REAL_SWIPES=1 ./gradlew --no-daemon :core:cleanTest :core:test --tests '*R45TwinTest.realTwins*' --tests '*R45TwinTest.oneLetterAnswers*' -i
-./gradlew --no-daemon :core:test --tests '*BoundedLearningTest*'
+./gradlew --no-daemon :core:test --tests '*BoundedLearningTest*' --tests '*LearningReviewTest*'
+LEARN_FILE=/path/outside/repo/learning.txt LEARN_OUT=/path/outside/repo/cleaned.txt ./gradlew --no-daemon :core:cleanTest :core:test --tests '*LearningReviewTest.labOnTheOwnersFile*' -i
 ./gradlew --no-daemon :ime:testDebugUnitTest --tests '*StrokeStartTest*' --tests '*DiagnosticsTest*'
 ```
 
