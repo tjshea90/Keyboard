@@ -38,6 +38,8 @@ class GlideHost(
         loadDictionary = { readWithBackup(dictFile) },
         saveDictionary = { text -> writeAtomically(dictFile, text) },
         loadShape = { try { context.assets.open("glide/swipe_encoder.bin").use { it.readBytes() } } catch (e: Exception) { null } },
+        loadContext = { try { context.assets.open("glide/en.klm") } catch (e: Exception) { null } },        // R42-5: the language model (a big file, streamed: the heap never holds it twice)
+        note = { Diag.d(it) },
     )
 
     private var preparedFor = ""
