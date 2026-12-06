@@ -142,9 +142,9 @@ class R46NetLab {
         println("R46 FORMULA slices: " + sets.entries.joinToString(", ") { "${it.key} n=${it.value.size}" } + "   (cells: first choice / top 3 per slice, then pooled)")
         val gammas = floatArrayOf(0f, 0.1f, 0.2f, 0.3f, 0.4056f, 0.5f, 0.7f); val betas = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 0.9866f, 1.25f, 1.5f, 2f, 3f); val ws = floatArrayOf(0.25f, 0.35f, 0.5f, 0.7f, 1f, 1.4f)
         fun pw(g: Float) = FloatArray(64) { if (it == 0) 1f else Math.pow(it.toDouble(), g.toDouble()).toFloat() }
-        for (net in listOf(1, 2)) {
-            val name = if (net == 1) "OPEN    " else "OFFICIAL"
-            fun lp(r: Row, i: Int) = if (net == 1) r.old[i] else r.neu[i]
+        for (net in listOf(2)) {                    // (the open network is gone from the app: its numbers are in the research file)
+            val name = "OFFICIAL"
+            fun lp(r: Row, i: Int) = r.neu[i]
             val alone = ArrayList<Pair<String, Acc>>(); val hyb = ArrayList<Pair<String, Acc>>()
             for (g in gammas) { val p = pw(g); for (b in betas) {
                 alone.add("gamma %.4f beta %.4f".format(g, b) to evaluate(sets) { r, i -> lp(r, i) / p[r.len[i].coerceAtMost(63)] + b * r.len[i] })
@@ -213,18 +213,6 @@ class R46NetLab {
         gridReport(sets, "official ENCODER only (the REAL runtime)", 0.4056f to 0.9866f) { r, i -> r.rt[i] }
         gridReport(sets, "official ENCODER + DECODER", 0.5949f to 0.7271f) { r, i -> r.dec[i] }
         gridReport(sets, "official ENCODER + DECODER (our Kotlin, what ships)", 0.5949f to 0.7271f) { r, i -> r.kdec[i] }
-        gridReport(sets, "OPEN network", 0.2f to 1.5f) { r, i -> r.old[i] }
-        // paired: best decoder setting against the best open setting
-        val po = FloatArray(64) { if (it == 0) 1f else Math.pow(it.toDouble(), 0.2).toFloat() }
-        val pd = FloatArray(64) { if (it == 0) 1f else Math.pow(it.toDouble(), 0.4056).toFloat() }
-        var onlyOpen = 0; var onlyDec = 0; var both = 0; var neither = 0
-        for ((_, rs) in sets) for (r in rs) {
-            fun first(f: (Int) -> Float): Boolean { var best = 0; var bs = f(0); for (i in 1 until r.score.size) { val v = f(i); if (v > bs) { bs = v; best = i } }; return r.hit[best] }
-            val a = first { r.score[it] + 1.0f * (r.old[it] / po[r.len[it].coerceAtMost(63)] + 1.5f * r.len[it]) }
-            val c = first { r.score[it] + 2.0f * (r.dec[it] / pd[r.len[it].coerceAtMost(63)] + 1.25f * r.len[it]) }
-            if (a && c) both++ else if (a) onlyOpen++ else if (c) onlyDec++ else neither++
-        }
-        println("R46 DEC McNEMAR open vs encoder+decoder: both right $both, only open $onlyOpen, only official $onlyDec, neither $neither;  z = %.2f".format((onlyDec - onlyOpen) / Math.sqrt((onlyOpen + onlyDec).toDouble())))
     }
 
     /** The chosen setting (gamma, beta, w) against how often the network is asked: only where the shipped first choice is not ahead of the second by at least the gate. Needs the decoderLab's Kotlin chain (run it first in the same test run). */
