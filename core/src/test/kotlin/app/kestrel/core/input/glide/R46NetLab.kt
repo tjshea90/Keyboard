@@ -288,6 +288,46 @@ class R46NetLab {
         println("R46 McNEMAR open(g0.2 b1.5 w1.0) vs official(g0.4056 b1.25 w1.4): both right $both, only open $onlyOpen, only official $onlyOff, neither $neither;  z = %.2f  (|z| < 2 means within chance)".format((onlyOpen - onlyOff) / Math.sqrt((onlyOpen + onlyOff).toDouble())))
     }
 
+    private fun gridReport(sets: Map<String, List<Row>>, name: String, published: Pair<Float, Float>, lp: (Row, Int) -> Float) {
+        val gammas = floatArrayOf(0f, 0.1f, 0.2f, 0.3f, 0.4056f, 0.5f, 0.5949f, 0.7f); val betas = floatArrayOf(0f, 0.25f, 0.5f, 0.7271f, 0.9866f, 1.25f, 1.5f, 2f, 3f); val ws = floatArrayOf(0.25f, 0.35f, 0.5f, 0.7f, 1f, 1.4f, 2f)
+        fun pw(g: Float) = FloatArray(64) { if (it == 0) 1f else Math.pow(it.toDouble(), g.toDouble()).toFloat() }
+        val alone = ArrayList<Pair<String, Acc>>(); val hyb = ArrayList<Pair<String, Acc>>()
+        for (g in gammas) { val p = pw(g); for (b in betas) {
+            alone.add("gamma %.4f beta %.4f".format(g, b) to evaluate(sets) { r, i -> lp(r, i) / p[r.len[i].coerceAtMost(63)] + b * r.len[i] })
+            for (w in ws) hyb.add("gamma %.4f beta %.4f w %.2f".format(g, b, w) to evaluate(sets) { r, i -> r.score[i] + w * (lp(r, i) / p[r.len[i].coerceAtMost(63)] + b * r.len[i]) })
+        } }
+        println("R46 DEC $name ALONE best 5 of ${alone.size}:"); for ((k, a) in alone.sortedByDescending { it.second.all1 }.take(5)) println("   $k: ${a.line()}")
+        println("R46 DEC $name ALONE raw log P: ${alone.first { it.first.startsWith("gamma 0.0000 beta 0.0000") }.second.line()}")
+        val pk = "gamma %.4f beta %.4f".format(published.first, published.second)
+        println("R46 DEC $name ALONE with its published gamma/beta ($pk): ${alone.firstOrNull { it.first == pk }?.second?.line() ?: "(not on the grid)"}")
+        println("R46 DEC $name HYBRID best 8 of ${hyb.size}:"); for ((k, a) in hyb.sortedByDescending { it.second.all1 }.take(8)) println("   $k: ${a.line()}")
+    }
+
+    /** What the official DECODER adds: needs the emissions written by tools/futo/decoder_lab.py (core/build/r46-emd-<slice>.bin). */
+    @Test fun decoderLab() {
+        assumeTrue("set REAL_SWIPES=1 R46=1", on)
+        val sets = slices()
+        var worst = 0f
+        for ((label, rs) in sets) {
+            val f = File("build/r46-emd-$label.bin")
+            if (!f.exists()) { println("R46 DEC missing ${f.name}: run tools/futo/decoder_lab.py first"); return }
+            val bb = java.nio.ByteBuffer.wrap(f.readBytes()).order(java.nio.ByteOrder.BIG_ENDIAN).asFloatBuffer()
+            val enc = java.nio.ByteBuffer.wrap(File("build/r46-emd-$label.bin.enc").readBytes()).order(java.nio.ByteOrder.BIG_ENDIAN).asFloatBuffer()
+            check(bb.remaining() == rs.size * 32 * 27) { "emissions file does not match the rows of $label" }
+            val em = FloatArray(864); val ee = FloatArray(864)
+            for ((ri, r) in rs.withIndex()) {
+                bb.position(ri * 864); bb.get(em); enc.position(ri * 864); enc.get(ee)
+                r.dec = FloatArray(r.texts.size) { val w = letters(r.texts[it]); if (w.isEmpty()) -1e9f else Ctc.logP(em, 26, w, 32) }
+                // the runtime's encoder against our Kotlin encoder on the log P of the candidates (the same swipes, thousands of them)
+                for (i in r.texts.indices) { val w = letters(r.texts[i]); if (w.isNotEmpty() && r.neu[i] > -1e8f) worst = maxOf(worst, Math.abs(Ctc.logP(ee, 26, w, 32) - r.neu[i])) }
+            }
+        }
+        println("R46 DEC the runtime's encoder against our Kotlin encoder, largest difference in any candidate's log P over all swipes: %.3f".format(worst))
+        gridReport(sets, "official ENCODER only", 0.4056f to 0.9866f) { r, i -> r.neu[i] }
+        gridReport(sets, "official ENCODER + DECODER", 0.5949f to 0.7271f) { r, i -> r.dec[i] }
+        gridReport(sets, "OPEN network", 0.2f to 1.5f) { r, i -> r.old[i] }
+    }
+
     @Test fun officialAgainstOpen() {
         assumeTrue("set REAL_SWIPES=1 R46=1", on)
         val slices = (System.getenv("R46_SLICES") ?: "dev,test,dev2").split(',')
