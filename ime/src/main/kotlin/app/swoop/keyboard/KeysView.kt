@@ -160,6 +160,8 @@ class KeysView(context: Context) : View(context) {
     private var spaceDown = false; private var sliding = false; private var slideStartX = 0f; private var slideAnchorX = 0f
     private var downX = 0f; private var downY = 0f
     private var downAt = 0L; private var firstMoveAt = 0L
+    /** R45-3 (Diagnostics only): when and where the last finger lifted, and whether it was drawing a glide: a new touch right on top of it is a bounce of the screen's touch sensing, not a new key press. */
+    private var lastUpAt = 0L; private var lastUpX = 0f; private var lastUpY = 0f; private var lastUpGlide = false
     // R28b: a second thumb that lands while the first one is still gliding (two-thumb typing: the next word's thumb is down before the last word's thumb is up). Its touch is recorded from the first moment and
     // takes over when the first thumb lifts, instead of being thrown away.
     private var waitId = -1
@@ -792,7 +794,7 @@ class KeysView(context: Context) : View(context) {
     @SuppressLint("ClickableViewAccessibility") // KB-305 adds TalkBack key descriptions; this view is a keyboard, not a button
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { requestUnbufferedDispatch(e); stopSideErase(); waitId = -1; wtn = 0; pendingTap = null; activeId = e.getPointerId(0); pressDown(e.getX(0), e.getY(0), at = e.eventTime) }   // unbuffered: every touch sample at once, not batched to the frame (a fast trail)
+            MotionEvent.ACTION_DOWN -> { requestUnbufferedDispatch(e); stopSideErase(); waitId = -1; wtn = 0; pendingTap = null; activeId = e.getPointerId(0); noteRetouch(e.eventTime, e.getX(0), e.getY(0)); pressDown(e.getX(0), e.getY(0), at = e.eventTime) }   // unbuffered: every touch sample at once, not batched to the frame (a fast trail)
             MotionEvent.ACTION_POINTER_DOWN -> {
                 val ni = e.actionIndex
                 // R38 (owner 2026-11-27: "I have a hard time pressing the erase key because I'm moving fast"): the other thumb presses erase while this one is drawing a word. That touch used to be recorded as "a second finger during a glide" and
@@ -830,13 +832,25 @@ class KeysView(context: Context) : View(context) {
             MotionEvent.ACTION_POINTER_UP -> {
                 val i = e.actionIndex; val id = e.getPointerId(i)
                 if (id == sideId) { stopSideErase(); return true }
-                if (id == activeId) { val undecided = firstUndecided(); pressUp(e, i); activeId = -1; takeOverWaiting(e, restingOk = undecided) }
+                if (id == activeId) { val undecided = firstUndecided(); lastUp(e.eventTime, e.getX(i), e.getY(i)); pressUp(e, i); activeId = -1; takeOverWaiting(e, restingOk = undecided) }
                 else if (id == waitId) noteWaitLift()
             }
-            MotionEvent.ACTION_UP -> { stopSideErase(); if (activeId >= 0) { val i = e.findPointerIndex(activeId).let { if (it < 0) 0 else it }; pressUp(e, i) }; activeId = -1 }
-            MotionEvent.ACTION_CANCEL -> { stopSideErase(); pressCancel(); activeId = -1; waitId = -1; wtn = 0; pendingTap = null }
+            MotionEvent.ACTION_UP -> { stopSideErase(); if (activeId >= 0) { val i = e.findPointerIndex(activeId).let { if (it < 0) 0 else it }; lastUp(e.eventTime, e.getX(i), e.getY(i)); pressUp(e, i) }; activeId = -1 }
+            MotionEvent.ACTION_CANCEL -> { stopSideErase(); if (activeId >= 0 && (armed || gliding || lead)) listener?.onTouchNote(NOTE_CANCEL, if (gliding) 1 else 0); pressCancel(); activeId = -1; waitId = -1; wtn = 0; pendingTap = null }
         }
         return true
+    }
+
+    /** R45-3 (Diagnostics only): remember where and when a finger lifted, and whether it was drawing a glide. */
+    private fun lastUp(t: Long, x: Float, y: Float) { lastUpAt = t; lastUpX = x; lastUpY = y; lastUpGlide = gliding }
+
+    /** R45-3 (Diagnostics only): a finger that lands within [RETOUCH_MS] of another one lifting, and within [RETOUCH_DP] of where it lifted, is the touch screen dropping and re-finding one finger (no hand can lift and land that fast). */
+    private fun noteRetouch(t: Long, x: Float, y: Float) {
+        if (lastUpAt == 0L) return
+        val gap = t - lastUpAt; if (gap < 0L || gap > RETOUCH_MS) return
+        val d = Math.hypot((x - lastUpX).toDouble(), (y - lastUpY).toDouble()).toFloat()
+        if (d > dp(RETOUCH_DP)) return
+        listener?.onTouchNote(NOTE_RETOUCH, gap.toInt(), (d / dp(1f)).toInt(), if (lastUpGlide) 1 else 0)
     }
 
     private fun startSideErase(id: Int) {
@@ -1124,6 +1138,7 @@ class KeysView(context: Context) : View(context) {
         gliding = false; armed = false
         val k = glideDown; glideDown = null
         if (stayedOnKey(k)) {                            // a tap that slid a little (the finger never left its own key): the key it went down on
+            if (gn > 1 && k?.key != null) { var far = 0f; for (q in 1 until gn) { val d = Math.hypot((gx[q] - gx[0]).toDouble(), (gy[q] - gy[0]).toDouble()).toFloat(); if (d > far) far = d }; listener?.onTouchNote(NOTE_TAP_MOVED, Math.round(far / dp(1f) * 10f)) }
             gn = 0; dyn()
             if (noTap) { noTap = false; listener?.onTouchNote(NOTE_RESTING_IGNORED); return }          // R38: (a finger that landed during another finger's glide and only wobbled)
             if (k?.key != null) { light(k); emit(k.key!!) }
@@ -1215,6 +1230,9 @@ class KeysView(context: Context) : View(context) {
         const val GLIDE_START_DP = 2.5f
         /** R45-3: a touch that began on a digit, the comma, the full stop or the space bar becomes a glide once its finger is over a letter and has travelled this far (dp; Android's own tap slop) from where it landed. */
         const val LEAD_GLIDE_DP = 8f
+        /** R45-3 (Diagnostics only): a finger landing within this many ms and dp of another one lifting is counted as a bounce of the touch screen. */
+        const val RETOUCH_MS = 80L
+        const val RETOUCH_DP = 40f
         /** ... but a long press that already shows its digit needs this much, so the digit is not lost to a rolling thumb. */
         const val GLIDE_START_HELD_DP = 8f
         const val NOTE_STROKE = 1

@@ -557,6 +557,10 @@ class KeyboardPresenter(
             KeysView.NOTE_SIDE_ERASE -> st.sideErases++
             KeysView.NOTE_ADOPTED -> st.adoptedFingers++
             KeysView.NOTE_MARGIN -> st.marginTouches++
+            KeysView.NOTE_LEAD_GLIDE -> st.leadGlides++
+            KeysView.NOTE_TAP_MOVED -> st.noteTapMoved(a)
+            KeysView.NOTE_RETOUCH -> { st.retouches++; if (c == 1) st.retouchesAfterGlide++ }
+            KeysView.NOTE_CANCEL -> { st.cancels++; if (a == 1) st.cancelsWhileGliding++ }
         }
     }
 

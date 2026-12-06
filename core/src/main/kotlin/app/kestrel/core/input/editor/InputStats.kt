@@ -31,13 +31,28 @@ class InputStats {
     @JvmField var sideErases = 0
     @JvmField var adoptedFingers = 0
     @JvmField var marginTouches = 0
+    /**
+     * R45-3 (numbers only): strokes that began on a digit, the comma, the full stop or the space bar and were turned into glides when the finger reached the letters; letter presses that moved but were typed as that one letter
+     * ([tapMoved], by how far the finger travelled: [tapMovedBy] = under 3 dp / 3-5 / 5-8 / 8-12 / 12 or more); touches that landed right on top of another one that had just lifted ([retouches], [retouchesAfterGlide]: the touch screen
+     * dropping a finger); touches the system cancelled ([cancels], [cancelsWhileGliding]).
+     */
+    @JvmField var leadGlides = 0
+    @JvmField var tapMoved = 0
+    @JvmField val tapMovedBy = IntArray(5)
+    @JvmField var retouches = 0
+    @JvmField var retouchesAfterGlide = 0
+    @JvmField var cancels = 0
+    @JvmField var cancelsWhileGliding = 0
+
+    /** Which of the five distances [tapMovedBy] counts a letter press that travelled [tenthsOfDp] tenths of a dp. */
+    fun noteTapMoved(tenthsOfDp: Int) { tapMoved++; tapMovedBy[when { tenthsOfDp < 30 -> 0; tenthsOfDp < 50 -> 1; tenthsOfDp < 80 -> 2; tenthsOfDp < 120 -> 3; else -> 4 }]++ }
 
     fun touchLine(): String {
-        if (strokes == 0 && takeovers == 0 && restingIgnored == 0 && paddingStarts == 0 && sideErases == 0 && adoptedFingers == 0 && marginTouches == 0) return ""
+        if (strokes == 0 && takeovers == 0 && restingIgnored == 0 && paddingStarts == 0 && sideErases == 0 && adoptedFingers == 0 && marginTouches == 0 && leadGlides == 0 && tapMoved == 0 && retouches == 0 && cancels == 0) return ""
         val n = if (strokes == 0) 1 else strokes
         val pts = strokePoints / n; val ms = strokeMs / n
         val every = if (strokePoints > strokes) strokeMs.toFloat() / (strokePoints - strokes) else 0f
-        return "$strokes glide strokes, avg $pts touch points in $ms ms (a point every ${"%.1f".format(every)} ms), first move after avg ${firstMoveMs / n} ms (worst $firstMoveMax ms); second thumb took over $takeovers times, a resting second finger was ignored $restingIgnored times; $paddingStarts strokes began on the padding above the top row; erase pressed during the other thumb's glide $sideErases times, a finger that landed during a glide and moved later was kept $adoptedFingers times, $marginTouches touches began in the margin beside a squeezed keyboard"
+        return "$strokes glide strokes, avg $pts touch points in $ms ms (a point every ${"%.1f".format(every)} ms), first move after avg ${firstMoveMs / n} ms (worst $firstMoveMax ms); second thumb took over $takeovers times, a resting second finger was ignored $restingIgnored times; $paddingStarts strokes began on the padding above the top row; erase pressed during the other thumb's glide $sideErases times, a finger that landed during a glide and moved later was kept $adoptedFingers times, $marginTouches touches began in the margin beside a squeezed keyboard; $leadGlides strokes began on a digit, comma, full stop or the space bar and were turned into glides; $tapMoved letter presses moved a little but were typed as that one letter (moved under 3 dp: ${tapMovedBy[0]}, 3-5 dp: ${tapMovedBy[1]}, 5-8 dp: ${tapMovedBy[2]}, 8-12 dp: ${tapMovedBy[3]}, 12 dp or more: ${tapMovedBy[4]}); $retouches times the screen dropped a finger and found it again at once ($retouchesAfterGlide of them right after a glide); $cancels touches were cancelled by the system ($cancelsWhileGliding of them during a glide)"
     }
 
     fun line(): String = "keys $keys, backspaces $backspaces, enters $enters, glides $glides, picks $swaps, cursor moves $cursorMoves, foreign changes $foreignReports, resyncs $resyncs" + (if (composingLost > 0) ", word ended by the app $composingLost" else "")
