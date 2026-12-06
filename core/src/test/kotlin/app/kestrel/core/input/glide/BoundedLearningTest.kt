@@ -71,23 +71,19 @@ class BoundedLearningTest {
         }
     }
 
-    @Test fun aLearnedCommonWordStillGetsItsFullLiftBecauseItsUsesAreMany() {
+    @Test fun aLearnedCommonWordKeepsItsWholeLiftBecauseItsUsesAreMany() {
         val pm = PersonalModel(); repeat(400) { pm.add("of", "the", 1f) }
-        val dec = GlideDecoder(keys, bounded); dec.personal = pm
-        val plain = GlideDecoder(keys, bounded)
-        val a = dec.decode(paths[0].xs, paths[0].ys, paths[0].xs.size, listOf<GlideLexicon>(lex), "of", 5, null)
-        val b = plain.decode(paths[0].xs, paths[0].ys, paths[0].xs.size, listOf<GlideLexicon>(lex), "of", 5, null)
-        assertEquals("the", a[0].text); assertEquals("the", b[0].text)
+        val b = GlideDecoder(keys, bounded).also { it.personal = pm }; val u = GlideDecoder(keys, unbounded).also { it.personal = pm }
+        assertEquals(u.nextLnProb(listOf<GlideLexicon>(lex), "of", "the"), b.nextLnProb(listOf<GlideLexicon>(lex), "of", "the"), 0f)
     }
 
-    @Test fun theBoundDoesNotApplyToAListOfThePersonsOwnWords() {
-        // a small list that is not the shipped one: learning lifts its words as before
-        val own = ArrayLexicon(listOf("the" to 1000L, "thee" to 1L))
+    @Test fun theBoundOnlyAppliesToTheShippedList() {
+        val own = ArrayLexicon(listOf("of" to 1000L, "thee" to 1L, "the" to 100000L))
         assertTrue(!own.isShipped); assertTrue(lex.isShipped)
         val pm = taught("of", 1)
-        val dec = GlideDecoder(keys, bounded); dec.personal = pm
-        val c = dec.decode(paths[0].xs, paths[0].ys, paths[0].xs.size, listOf<GlideLexicon>(own), "of", 5, null)
-        assertTrue(c.isNotEmpty())
+        val b = GlideDecoder(keys, bounded).also { it.personal = pm }; val u = GlideDecoder(keys, unbounded).also { it.personal = pm }
+        assertEquals("a list of the person's own words: learning lifts it as before", u.nextLnProb(listOf<GlideLexicon>(own), "of", "thee"), b.nextLnProb(listOf<GlideLexicon>(own), "of", "thee"), 0f)
+        assertTrue("the shipped list: one sighting is bounded", b.nextLnProb(listOf<GlideLexicon>(lex), "of", "thee") < u.nextLnProb(listOf<GlideLexicon>(lex), "of", "thee") - 2f)
     }
 
     @Test fun theEvidenceIsTheLargestOfTheWordThePairAndThePhrase() {
