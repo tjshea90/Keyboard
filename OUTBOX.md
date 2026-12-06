@@ -2275,3 +2275,34 @@
 > - Tell me if you want the huge 400 MB language model. I advise leaving it out, and I will unless you say otherwise.
 > - Next I'll delete the old leftover browser keyboard code. You won't see any change from it.
 <!-- sha:fdf798100f24 -->
+
+## 2026-12-06T21:57:36Z
+> Yes, and checking what the keyboard already learns from you turned up a real gap, which I've fixed in a new version. I haven't run it on your tablet or phone, and the gain below is estimated from other people's swipes rather than measured on you.
+>
+> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha23
+>
+> **The gap and the fix.** The keyboard already learns where your thumb lands. On your tablet that is about a third of a key to the left and a little high. The older word search used that, but FUTO's network read your raw finger path, so on your hand it read every glide about a key off. Now it gets the corrected path.
+>
+> **How much it helps.** I replayed real people's swipes in the order they were made, with the keyboard learning as it went, and shifted them to mimic a thumb like yours. The right word came first 95.4% of the time, against 94.0% before, so about 1 or 2 more right words per 100 glides. For people whose thumbs land close to the keys it changes nothing and does no harm.
+>
+> **Other learning ideas I checked.**
+> - **Fine-tuning FUTO's model on your typing:** the right word is already among the keyboard's guesses 97.5% of the time and first 95.4%. So even a perfect personal re-ranker could gain 2 points at most, and a realistic one maybe 0.1 to 0.3. That isn't worth the risk and tablet slowdown, so I didn't build it. With your own recorded glides I can measure it properly and revisit.
+> - **Tuning the scoring numbers per person:** they sit on a flat optimum, so there is nothing to gain.
+> - **Showing the network more candidate words (100 instead of 40):** no gain.
+>
+> **Uploading to an AI.** Live upload of what you type isn't possible as the keyboard is built, and I wouldn't recommend it.
+> - Its only internet use is translate.
+> - The project's code lives in a public repository, so personal data or a personal model can never go there.
+> - Everything you type would leave your device, passwords included, over a hotspot that comes and goes.
+>
+> What works, and what I've been doing all along: you attach a file here, I analyse it in this session, and the improvement ships as a normal release.
+>
+> **What I need from you**
+> - Install the new version and use it for a day, then paste the Diagnostics screen. It shows how fast the network runs on your tablet, which is the one number I still can't measure.
+> - Do the longer glide training in Settings under Help (500+ strokes) and attach the file. It would be the first test on your actual hand.
+> - Tell me yes or no on a "Save my glide mistakes" button. It would keep your last ~200 glides that you deleted or replaced (the path, the wrong word and the word you meant) on the device until you tap Save and attach the file. That breaks the keyboard's "never log typed text" rule, so it's your call. I'd say yes, since it stays local and I could fix exactly what goes wrong for you.
+> - Still open from before:
+>   - Attach your learning export so I can clean rare words out of it.
+>   - Say if you want the 400 MB language model (I'd leave it out).
+>   - I'll delete the old leftover browser keyboard code next. You won't see any change.
+<!-- sha:ccff3e3263f5 -->
