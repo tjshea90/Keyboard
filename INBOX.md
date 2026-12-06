@@ -997,3 +997,8 @@ https://gitlab.futo.org/keyboard/swipe-library
 ```
 @"/root/.claude/uploads/2d781d20-2263-5877-98e1-09239c6f4fbf/b8065834-swipe-library-master.zip" 
 ```
+
+## 2026-12-06T19:10:49Z
+```
+https://huggingface.co/futo-org/futo-swipe
+```
