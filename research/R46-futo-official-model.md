@@ -53,6 +53,26 @@ Input: x, y of the swipe on the unit square of the letter area (64 points); key 
 
 Why the open weights could not simply be swapped: different front end, stem width and activation, gate order, so the official weights need their own class (`FutoNet`).
 
+## 3c. MEASURED (2026-12-06, `R46NetLab`, real FUTO-corpus swipes through the shipped decoder; run: `REAL_SWIPES=1 R46=1 ./gradlew :core:cleanTest :core:test --tests '*R46NetLab*'`)
+
+Set-up as R30: the shipped decoder's top 40 words, a network's CTC log P(word | path) added with weight w; path on the box round the 26 letter keys. Slices: dev (n 1990), dev2 (other donors, n 1765), TEST split (n 2281; the fair one: the official network was trained on the train split and its checkpoint picked on dev).
+
+| first choice / top 3 | dev | dev2 | test |
+| :- | :- | :- | :- |
+| shipped decoder alone | 89.80 / 95.48 | 89.29 / 96.26 | 91.23 / 96.45 |
+| OPEN network alone (rank the 40 by log P) | 88.99 / 95.83 | 89.01 / 96.49 | 91.93 / 97.15 |
+| OFFICIAL network alone | 83.27 / 93.67 | 83.34 / 94.16 | 88.25 / 96.36 |
+| hybrid, open, w = 0.7 (what ships) | 93.57 / 96.68 | 92.86 / 97.05 | 95.13 / 97.76 |
+| hybrid, official, w = 0.5 | 92.41 / 96.48 | 92.07 / 96.60 | 94.56 / 97.81 |
+
+Checks that this is not an input mistake: the Kotlin network equals the real runtime to 1e-5 (section 3b); the official network fed in its OWN frame (the corpus canvas and FUTO's key table, no calibration, no letter box) is no better (test 87.46 alone, hybrid 94.56); the model card's swipe resamples identically. Where the official one loses to the open one (test, alone): 119 swipes against 35 the other way; in 70 of the 119 it picks a SHORTER word (published -> punished, party -> part, been -> ben, has -> had, football -> fourball): its mean log P of the right word is about twice as negative per letter as the open network's (-0.53 against -0.30 for 5-6 letters), i.e. a softer, less peaked network whose scoring FUTO corrects with a length bonus (their `beta` is about 1 nat per letter, their `gamma` divides by letters^0.41).
+
+A per-letter bonus b in `hybrid = shipped + w * (log P + b * letters)` helps BOTH networks, and the official one more (all three slices pooled, first choice): open b = 0: 93.95 (w 0.5-0.7) -> b = 1.0, w = 0.7: **94.27** (+0.32; dev 93.77, dev2 93.31, test 95.44); official b = 0: 92.86 -> b = 1.25, w = 0.5: 93.67 (+0.81; dev 92.91, dev2 92.75, test 95.05). The official network stays about 0.6 points behind the open one after that (top 3 equal within 0.2). The bonus is a free gain for the network that ships today (to be adopted whatever is decided).
+
+Cost on this x86 JVM, one thread, warm: open 14.6 ms, official 9.3 ms per forward pass (the plain loops of the official class use 2 x 2 register blocking). The owner's tablet measured 270 ms on average for the OPEN network (Diagnostics, alpha20): the official one costs the same order.
+
+Not yet measured: the official DECODER (magic_macaw, refines the emissions with their context), the official trie beam search, the context models. Their paper (arXiv 2606.25247) is the place to look for what each stage adds.
+
 ## 4. Plan and measurement rule
 
 1. Decode the whole graph (this file, section 3 grows), write `tools/futo/pte_to_swen.py` (every named weight and program constant into a plain weight file; values unchanged).
