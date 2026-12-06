@@ -64,17 +64,17 @@ class R45TwinTest {
     @Test fun howMuchLearningMakesTheeBeatThe() {
         assumeTrue("set R45=1", on)
         val keys = GlideEval.keysFor(564f, 272f)
-        val params = GlideParams.forPitchDp(keys.pitch)
         val sim = GestureSim(keys, Random(21L)); val noise = SimNoise.aim(8f)
         val paths = (0 until 200).mapNotNull { sim.path("the", noise) }
+        for ((bound, params) in listOf("NO bound (the decoder before R45)" to GlideParams.forPitchDp(keys.pitch, learnCap = false), "BOUNDED learning (now)" to GlideParams.forPitchDp(keys.pitch)))
         for ((label, teach) in listOf<Pair<String, (PersonalModel, Int) -> Unit>>(
             "the word alone (no word before)" to { pm, k -> repeat(k) { pm.add(null, "thee", 1f) } },
             "the word after 'of'" to { pm, k -> repeat(k) { pm.add("of", "thee", 1f) } },
             "the word after 'all of'" to { pm, k -> repeat(k) { pm.add("of", "thee", 1f, "all") } },
             "picked from the strip once (weight 3) after 'of'" to { pm, k -> repeat(k) { pm.add("of", "thee", 3f) } },
         )) {
-            val sb = StringBuilder("R45 pollution [$label]:")
-            for (k in listOf(0, 1, 2, 3, 5, 10, 30, 100)) {
+            val sb = StringBuilder("R45 pollution $bound [$label]:")
+            for (k in listOf(0, 1, 2, 3, 5, 10, 20, 30, 50, 100, 200)) {
                 val pm = PersonalModel(); teach(pm, k)
                 val dec = GlideDecoder(keys, params); dec.personal = pm
                 var first = 0; var guarded = 0; var n = 0
