@@ -1002,3 +1002,12 @@ https://gitlab.futo.org/keyboard/swipe-library
 ```
 https://huggingface.co/futo-org/futo-swipe
 ```
+
+## 2026-12-06T19:11:56Z
+```
+It says 
+
+The models themselves are only half of the story when going from a swipe to word predictions. The model predictions are not very useful on their own and it's necessary to perform a dictionary-constrained beam search to score a set of words and find the most likely candidates.
+
+For this, we release swipe-library, a library written in C++ that handles the entire inference, decoding, and beam search part so you can easily go from swipe paths to word predictions.
+```
