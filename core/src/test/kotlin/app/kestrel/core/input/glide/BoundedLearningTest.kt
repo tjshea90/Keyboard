@@ -86,6 +86,29 @@ class BoundedLearningTest {
         assertTrue("the shipped list: one sighting is bounded", b.nextLnProb(listOf<GlideLexicon>(lex), "of", "thee") < u.nextLnProb(listOf<GlideLexicon>(lex), "of", "thee") - 2f)
     }
 
+    /**
+     * The table the task asked for: pairs of a common word and a RARE look-alike with the same key path (a doubled letter counts once). One or two sightings of the rare word after the word before it must never make it win
+     * more glides of the common word than the clean decoder (no learning at all) lets it win; the decoder without the bound did, for the/thee at least.
+     */
+    @Test fun aTableOfRareLookAlikesNeverWinsFromOneOrTwoSightings() {
+        val table = listOf(Triple("the", "thee", "of"), Triple("in", "inn", "live"), Triple("bone", "boone", "the"), Triple("me", "mee", "to"), Triple("be", "bee", "to"), Triple("so", "soo", "and"), Triple("do", "doo", "to"), Triple("at", "att", "look"))
+        var tested = 0
+        for ((common, rare, prev) in table) {
+            if (lex.idOf(common) < 0 || lex.idOf(rare) < 0 || LearningReview.collapsed(common) != LearningReview.collapsed(rare)) continue
+            val sim = GestureSim(keys, Random(11)); val noise = SimNoise.aim(8f)
+            val ps = (0 until 40).mapNotNull { sim.path(common, noise) }
+            if (ps.size < 20) continue
+            tested++
+            fun wins(p: GlideParams, uses: Int): Int {
+                val dec = GlideDecoder(keys, p); if (uses > 0) dec.personal = PersonalModel().also { pm -> repeat(uses) { pm.add(prev, rare, 1f) } }
+                return ps.count { path -> dec.decode(path.xs, path.ys, path.xs.size, listOf<GlideLexicon>(lex), prev, 5, null).firstOrNull()?.text == rare }
+            }
+            val clean = wins(bounded, 0)
+            for (uses in 1..2) assertTrue("$common/$rare after $prev: $uses sighting(s) gave ${wins(bounded, uses)} of ${ps.size} wins for the rare word, the clean decoder $clean", wins(bounded, uses) <= clean)
+        }
+        assertTrue("the table found only $tested usable pairs", tested >= 3)
+    }
+
     @Test fun theEvidenceIsTheLargestOfTheWordThePairAndThePhrase() {
         val pm = PersonalModel()
         assertEquals(0f, pm.evidenceFor("thee", "of", "all"), 0f)
