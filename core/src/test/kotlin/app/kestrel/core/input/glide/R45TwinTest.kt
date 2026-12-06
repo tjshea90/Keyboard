@@ -68,7 +68,7 @@ class R45TwinTest {
             for (r in rows) {
                 val got = r.c[0].text
                 val right = String(GlideLetters.keyOf(got)) == r.key
-                if (r.key == "the") { theN++; if (got == "thee") theThee++ else if (!right) theOther.merge(got, 1) { a, b -> a + b } }
+                if (r.word.lowercase() == "the") { theN++; if (got == "thee") theThee++ else if (!right) theOther.merge(got, 1) { a, b -> a + b } }
                 if (!right && collapsed(got) == collapsed(r.word)) { twinWrong++; pairs.merge("${r.word}->$got", 1) { a, b -> a + b } }
             }
             println("R45REAL [$label] ${rows.size} swipes: first ${"%.2f".format(100.0 * rows.count { String(GlideLetters.keyOf(it.c[0].text)) == it.key } / rows.size)}%; wrong first choice that is a TWIN of the meant word: $twinWrong")
