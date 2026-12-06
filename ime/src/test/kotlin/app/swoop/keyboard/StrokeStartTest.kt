@@ -109,6 +109,17 @@ class StrokeStartTest {
         assertTrue("no space typed: ${r.keys}", r.keys.isEmpty())
     }
 
+    @Test fun aGlideThatLandsOnTheSpaceBarRightBelowItsFirstLetterIsAGlide() {
+        val (v, r) = view(numberRow = false)
+        val b = at(v, "b"); val (_, sy) = at(v, "space")
+        stroke(v, b.first to sy, at(v, "b"), at(v, "a"), at(v, "d"))                        // "bad" drawn from just under the b
+        assertEquals("one glide", 1, r.glides.size)
+        assertTrue("no space typed and the cursor stayed: ${r.keys} ${r.cursor}", r.keys.isEmpty() && r.cursor == 0)
+        val (xs, ys) = r.paths[0]
+        val box = v.boxForTest("b")!!
+        assertTrue("it starts on the b (y=${ys[0]}, b box ${box.top}..${box.bottom})", ys[0] <= box.bottom + 1f)
+    }
+
     @Test fun aSlideAlongTheSpaceBarStillMovesTheCursor() {
         val (v, r) = view(numberRow = false)
         val (sx, sy) = at(v, "space")

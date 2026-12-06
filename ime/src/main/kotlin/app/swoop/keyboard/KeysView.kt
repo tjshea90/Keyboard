@@ -1015,7 +1015,7 @@ class KeysView(context: Context) : View(context) {
         if (pressedLetter != null) return                // (glide off) a letter: a tap types the letter it went down on
         if (spaceDown) {                                 // press the space key and slide sideways: the text cursor follows the finger
             // R45-3: a stroke that leaves the space bar upwards (towards the letters) is no cursor slide: it needs to be mostly sideways
-            if (!sliding && Math.abs(x - slideStartX) > dp(SLIDE_START_DP) && (!lead || Math.abs(x - slideStartX) > 1.5f * Math.abs(y - downY))) { sliding = true; handler.removeCallbacks(spaceHold); slideAnchorX = x; litKey = down; dyn() }
+            if (!sliding && Math.abs(x - slideStartX) > dp(SLIDE_START_DP) && (!lead || Math.abs(x - slideStartX) > 2f * Math.abs(y - downY))) { sliding = true; handler.removeCallbacks(spaceHold); slideAnchorX = x; litKey = down; dyn() }
             if (sliding) {
                 val steps = ((x - slideAnchorX) / dp(SLIDE_STEP_DP)).toInt()
                 if (steps != 0) { slideAnchorX += steps * dp(SLIDE_STEP_DP); haptic(); listener?.onCursor(steps) }
