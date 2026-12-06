@@ -1,7 +1,5 @@
 package app.kestrel.core.input.glide
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -44,20 +42,9 @@ class FutoNet private constructor(private val w: Map<String, FloatArray>) : Emis
         private const val GRN_EPS = 1e-6f
         private const val FLOOR = -100f
 
-        /** Reads the weight file written by tools/futo/pte_to_swen.py (magic `SWEN`, version 1: [i32 nameLen][name][i32 ndim][i32 dims][f32 data] per tensor, little endian). Throws on a malformed file. */
+        /** Reads the weight file written by tools/futo/pte_to_swen.py (see [NetOps.readSwen]). Throws on a malformed or incomplete file. */
         fun load(bytes: ByteArray): FutoNet {
-            val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-            require(b.remaining() >= 12 && b.get().toInt() == 'S'.code && b.get().toInt() == 'W'.code && b.get().toInt() == 'E'.code && b.get().toInt() == 'N'.code) { "not a SWEN file" }
-            require(b.int == 1) { "unsupported SWEN version" }
-            val n = b.int
-            val m = HashMap<String, FloatArray>()
-            repeat(n) {
-                val nameLen = b.int; val nameBytes = ByteArray(nameLen); b.get(nameBytes)
-                val ndim = b.int; var size = 1
-                repeat(ndim) { size *= b.int }
-                val a = FloatArray(size); b.asFloatBuffer().get(a); b.position(b.position() + 4 * size)
-                m[String(nameBytes, Charsets.UTF_8)] = a
-            }
+            val m = NetOps.readSwen(bytes)
             fun need(name: String, size: Int) { val t = m[name]; require(t != null && t.size == size) { "tensor $name missing or of the wrong size" } }
             need("savgol.d1", 7); need("savgol.d2", 7)
             need("stem.w", DIM * 7 * 8); need("stem.b", DIM)
@@ -114,7 +101,6 @@ class FutoNet private constructor(private val w: Map<String, FloatArray>) : Emis
     private val g = FloatArray(T_IN * HALF)
     private val y = FloatArray(T_IN * DIM)
     private val ad = FloatArray(T_OUT * HEAD)
-    private val zeroBias = FloatArray(HEAD)
     private val sq = FloatArray(DIM); private val se1 = FloatArray(SE); private val se2 = FloatArray(DIM)
     private val gx = FloatArray(HALF)
     /** The last call's coefficients (32 x 64) and gate logits (32): the inputs of the optional refinement decoder. */
@@ -155,29 +141,6 @@ class FutoNet private constructor(private val w: Map<String, FloatArray>) : Emis
     }
 
     /**
-     * out[t * outStride + outOff + o] = bias[o] + sum over i < n of x[xOff + t * xStride + i] * w[o * n + i] for t < tn, o < on (both even; 2 x 2 results per pass over the inputs: half the loads per multiply).
-     */
-    private fun linear(x: FloatArray, xOff: Int, xStride: Int, tn: Int, wt: FloatArray, bias: FloatArray, on: Int, n: Int, out: FloatArray, outOff: Int, outStride: Int) {
-        var t = 0
-        while (t < tn) {
-            val x0 = xOff + t * xStride; val x1 = x0 + xStride
-            val r0 = outOff + t * outStride; val r1 = r0 + outStride
-            var o = 0
-            while (o < on) {
-                val w0 = o * n; val w1 = w0 + n
-                var s00 = bias[o]; var s01 = bias[o + 1]; var s10 = s00; var s11 = s01
-                for (i in 0 until n) {
-                    val a0 = x[x0 + i]; val a1 = x[x1 + i]; val c0 = wt[w0 + i]; val c1 = wt[w1 + i]
-                    s00 += a0 * c0; s01 += a0 * c1; s10 += a1 * c0; s11 += a1 * c1
-                }
-                out[r0 + o] = s00; out[r0 + o + 1] = s01; out[r1 + o] = s10; out[r1 + o + 1] = s11
-                o += 2
-            }
-            t += 2
-        }
-    }
-
-    /**
      * The network: [xy] (x[0..63], y[0..63] from [trajectory]) and [keys] (K pairs x, y in 0..1 of the same area) -> [T_OUT] x (K+1) log-probabilities (letters = key ids, blank = K),
      * every value at least -100. Returns a new array of T_OUT * (K + 1) floats.
      */
@@ -197,10 +160,10 @@ class FutoNet private constructor(private val w: Map<String, FloatArray>) : Emis
         }
         for (bi in 0 until BLOCKS) block(bi, DILATIONS[bi])
         // adapter: convolution 128 -> 256, 2 taps, stride 2 (T_IN -> T_OUT); the two taps of a frame are the 256 contiguous values of h at rows 2t, 2t + 1
-        linear(h, 0, 2 * DIM, T_OUT, w.getValue("adapter.w"), w.getValue("adapter.b"), HEAD, 2 * DIM, ad, 0, HEAD)
+        NetOps.linear(h, 0, 2 * DIM, T_OUT, w.getValue("adapter.w"), w.getValue("adapter.b"), HEAD, 2 * DIM, ad, 0, HEAD)
         val gw = w.getValue("lambda.w"); val gb = w.getValue("lambda.b")[0]
         for (t in 0 until T_OUT) { var s = gb; val ao = t * HEAD; for (i in 0 until HEAD) s += gw[i] * ad[ao + i]; gate[t] = s }
-        linear(ad, 0, HEAD, T_OUT, w.getValue("coeff.w"), w.getValue("coeff.b"), N_COEFF, HEAD, coeff, 0, N_COEFF)
+        NetOps.linear(ad, 0, HEAD, T_OUT, w.getValue("coeff.w"), w.getValue("coeff.b"), N_COEFF, HEAD, coeff, 0, N_COEFF)
         // spatial read-out: phi[key][u * 8 + v] = cos(pi u x) cos(pi v y)
         val phi = FloatArray(k * N_COEFF)
         for (kk in 0 until k) for (uu in 0 until 8) {
@@ -238,7 +201,7 @@ class FutoNet private constructor(private val w: Map<String, FloatArray>) : Emis
             }
         }
         // 1x1 expansion 128 -> 512, then the gate: the FIRST half goes through the sigmoid and multiplies the second half (as in the official graph)
-        linear(u, 0, DIM, T_IN, p1w, p1b, HID, DIM, v, 0, HID)
+        NetOps.linear(u, 0, DIM, T_IN, p1w, p1b, HID, DIM, v, 0, HID)
         for (t in 0 until T_IN) { val vo = t * HID; val go = t * HALF; for (o in 0 until HALF) g[go + o] = sigmoid(v[vo + o]) * v[vo + HALF + o] }
         // global response norm over time: root mean square per channel, divided by its mean over the channels
         var mean = 0f
@@ -246,7 +209,7 @@ class FutoNet private constructor(private val w: Map<String, FloatArray>) : Emis
         mean /= HALF
         for (c in 0 until HALF) { val nx = gx[c] / (mean + GRN_EPS); for (t in 0 until T_IN) { val x = g[t * HALF + c]; g[t * HALF + c] = gg[c] * (x * nx) + gbeta[c] + x } }
         // 1x1 reduction 256 -> 128 into y
-        linear(g, 0, HALF, T_IN, p2w, p2b, DIM, HALF, y, 0, DIM)
+        NetOps.linear(g, 0, HALF, T_IN, p2w, p2b, DIM, HALF, y, 0, DIM)
         // squeeze-excite on the time mean, then the residual
         for (c in 0 until DIM) { var s = 0f; for (t in 0 until T_IN) s += y[t * DIM + c]; sq[c] = s / T_IN }
         for (o in 0 until SE) { var s = s1b[o]; for (c in 0 until DIM) s += s1w[o * DIM + c] * sq[c]; se1[o] = if (s > 0f) s else 0f }
