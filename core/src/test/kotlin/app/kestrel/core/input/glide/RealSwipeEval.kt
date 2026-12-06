@@ -34,7 +34,7 @@ class RealSwipeEval {
         return Fit(ax.toFloat(), bx.toFloat(), ay.toFloat(), by.toFloat(), (Math.sqrt(rss / wt.sum()) / keys.pitch).toFloat())
     }
 
-    class Item(val word: String, val key: String, val prev: String?, val xs: FloatArray, val ys: FloatArray, val lexId: Int, val ts: FloatArray = FloatArray(0), val prev2: String? = null)
+    class Item(val word: String, val key: String, val prev: String?, val xs: FloatArray, val ys: FloatArray, val lexId: Int, val ts: FloatArray = FloatArray(0), val prev2: String? = null, val rawXs: FloatArray = FloatArray(0), val rawYs: FloatArray = FloatArray(0))
 
     private fun clean(w: String) = w.lowercase().trim { !it.isLetter() }
 
@@ -50,7 +50,7 @@ class RealSwipeEval {
             val prev = if (s.wordIdx > 0 && s.wordIdx - 1 < toks.size) clean(toks[s.wordIdx - 1]).ifEmpty { null } else null
             val prev2 = if (s.wordIdx > 1 && s.wordIdx - 2 < toks.size) clean(toks[s.wordIdx - 2]).ifEmpty { null } else null
             val xs = FloatArray(s.xs.size) { fit.ax * s.xs[it] + fit.bx }; val ys = FloatArray(s.xs.size) { fit.ay * s.ys[it] + fit.by }
-            out.add(Item(lex.text(id), String(GlideLetters.keyOf(lex.text(id))), prev?.takeIf { lex.idOf(it) >= 0 }, xs, ys, id, s.ts, if (prev != null && lex.idOf(prev) >= 0) prev2?.takeIf { lex.idOf(it) >= 0 } else null))
+            out.add(Item(lex.text(id), String(GlideLetters.keyOf(lex.text(id))), prev?.takeIf { lex.idOf(it) >= 0 }, xs, ys, id, s.ts, if (prev != null && lex.idOf(prev) >= 0) prev2?.takeIf { lex.idOf(it) >= 0 } else null, s.xs, s.ys))
         }
         return out
     }
