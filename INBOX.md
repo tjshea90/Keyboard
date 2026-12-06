@@ -854,3 +854,8 @@ input: keys 554, backspaces 286, enters 28, glides 524, picks 21, cursor moves 2
 touch: 524 glide strokes, avg 42 touch points in 628 ms (a point every 15.2 ms), first move after avg 89 ms (worst 181 ms); second thumb took over 0 times, a resting second finger was ignored 0 times; 0 strokes began on the padding above the top row; erase pressed during the other thumb's glide 0 times, a finger that landed during a glide and moved later was kept 0 times, 0 touches began in the margin beside a squeezed keyboard
 (numbers only: this text never contains anything you typed)
 ```
+
+## 2026-12-06T17:46:48Z
+```
+The glide prediction still makes ridiculous predictions sometimes. Think of every viable way to improve glide prediction, including but not limited to models i can download online, studies, datasets, smarter ai based keyboard learning with the help of claude, etc. Also, it still frequently types one letter when I'm trying to glide type. I want the sensitivity to be extremely high so it always registers glide. basically I am always glide typing, so it shouldn't stop on one letter except if i single tap a letter. I turned off the correcting the word before feature because sometimes it corrected a good word into a wrong one. An example of a ridiculous prediction is the word "the". I typed it and it predicted "thee". Thee is a very rare word that i would probably never use 
+```
