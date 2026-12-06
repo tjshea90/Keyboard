@@ -1011,3 +1011,8 @@ The models themselves are only half of the story when going from a swipe to word
 
 For this, we release swipe-library, a library written in C++ that handles the entire inference, decoding, and beam search part so you can easily go from swipe paths to word predictions.
 ```
+
+## 2026-12-06T19:14:24Z
+```
+When you build this, make sure to use its models and library in swoop and turn any old or outdated models in swoop off so they don't interfere or break anything or cause it to double work or be slow 
+```
