@@ -20,14 +20,14 @@ class GlideStats {
     private var previews = 0; private var previewMs = 0L; private var shown = 0; private var shownMs = 0L; private var shownMax = 0L
     private var retries = 0
     private var taught = 0; private var taughtWild = 0
-    private var shapeRuns = 0; private var shapeChanged = 0; private var shapeMs = 0L; private var shapeMsMax = 0L; private var shapeLoadMs = -1L; private var shapeSkipped = 0; private var shapeOffMs = -1L
+    private var shapeRuns = 0; private var shapeChanged = 0; private var shapeMs = 0L; private var shapeMsMax = 0L; private var shapeLoadMs = -1L; private var shapeRefines = false; private var shapeSkipped = 0; private var shapeOffMs = -1L
     private var suggested = 0; private var suggestMs = 0L; private var suggestMax = 0L; private var suggPicked = 0; private var typedLearned = 0; private var autoFixed = 0; private var autoUndone = 0; private var retyped = 0
 
     @Synchronized fun onDecoded(millis: Long, found: Boolean) { glides++; if (!found) noMatch++; ms += millis; if (millis > msMax) msMax = millis; if (found) pending = true }
     /** Whatever the person did next that was not a correction: the word stays. */
     /** R30: the trained shape network was asked about a glide ([ran]) or skipped because the shipped answer was clearly ahead; [changedFirst]: it put another word first; [millis]: its time. */
     @Synchronized fun onShapeModel(ran: Boolean, changedFirst: Boolean, millis: Long) { if (!ran) { shapeSkipped++; return }; shapeRuns++; if (changedFirst) shapeChanged++; shapeMs += millis; if (millis > shapeMsMax) shapeMsMax = millis }
-    @Synchronized fun onShapeLoaded(millis: Long) { shapeLoadMs = millis }
+    @Synchronized fun onShapeLoaded(millis: Long, refines: Boolean = false) { shapeLoadMs = millis; shapeRefines = refines }
     @Synchronized fun onShapeAutoOff(millis: Long) { shapeOffMs = millis }
     @Synchronized fun onKept() { if (pending) { kept++; pending = false } }
     @Synchronized fun onPicked() { if (pending) { picked++; pending = false } }
@@ -110,7 +110,7 @@ class GlideStats {
             if (noMatch > 0) sb.append(", no word fitted $noMatch")
             sb.append("; decode avg ${ms / glides} ms, worst $msMax ms")
         }
-        if (shapeLoadMs >= 0) sb.append("; shape model loaded in $shapeLoadMs ms, asked about $shapeRuns glides (avg ${if (shapeRuns > 0) shapeMs / shapeRuns else 0} ms, worst $shapeMsMax ms), skipped $shapeSkipped (shipped answer clearly ahead), changed the first word $shapeChanged times" + (if (shapeOffMs >= 0) "; SWITCHED ITSELF OFF for this run: three passes in a row were slower than 700 ms (the last took $shapeOffMs ms)" else ""))
+        if (shapeLoadMs >= 0) sb.append("; shape model loaded in $shapeLoadMs ms (FUTO Swipe: ${if (shapeRefines) "encoder + decoder" else "encoder only, decoder file missing or not for this layout"}), asked about $shapeRuns glides (avg ${if (shapeRuns > 0) shapeMs / shapeRuns else 0} ms, worst $shapeMsMax ms), skipped $shapeSkipped (shipped answer clearly ahead), changed the first word $shapeChanged times" + (if (shapeOffMs >= 0) "; SWITCHED ITSELF OFF for this run: three passes in a row were slower than 700 ms (the last took $shapeOffMs ms)" else ""))
         if (shown > 0) sb.append("; word shown ${shownMs / shown} ms after the lift (worst $shownMax ms)")
         if (previews > 0) sb.append("; live preview $previews times, avg ${previewMs / previews} ms")
         if (loadMs >= 0) sb.append("; word list $loadWords words ready after $loadMs ms")
@@ -521,7 +521,7 @@ class GlideTyping(
                 if (b == null) { shapeLoadFailed = true; return null }
                 val d = try { loadShapeDecoder()?.let { FutoDecoder.load(it) } } catch (e: Exception) { null }   // a missing or damaged decoder costs some accuracy, never the glide
                 net = FutoStack(FutoNet.load(b), d); shapeNet = net
-                stats.onShapeLoaded((System.nanoTime() - t0) / 1_000_000)
+                stats.onShapeLoaded((System.nanoTime() - t0) / 1_000_000, net.refines)
             }
             ShapeRescorer(net, k).also { shapeRescorer = it; shapeKeys = k }
         } catch (e: Exception) { shapeLoadFailed = true; null }
