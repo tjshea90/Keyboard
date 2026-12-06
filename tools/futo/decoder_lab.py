@@ -31,7 +31,7 @@ def read_rows(path):
 
     def utf():
         n = struct.unpack('>H', f.read(2))[0]
-        return f.read(n).decode('utf-8')
+        return f.read(n)                        # raw: Java's modified UTF-8 writes the key string's NUL characters as C0 80
 
     assert i32() == 0x52343602, 'cache from another version of the lab'
     n = i32()
