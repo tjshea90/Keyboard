@@ -199,6 +199,63 @@ class R46NetLab {
         }
     }
 
+    private fun slices(): LinkedHashMap<String, List<Row>> {
+        val sets = LinkedHashMap<String, List<Row>>()
+        sets["dev"] = rows(file("dev", RealSwipe.DEV_URL, 12, 0), "dev").filterNotNull()
+        sets["dev2"] = rows(file("dev2", RealSwipe.DEV_URL, 12, 100), "dev2").filterNotNull()
+        sets["test"] = rows(file("test", RealSwipe.DEV_URL.replace("dev.jsonl", "test.jsonl"), 12, 0), "test").filterNotNull()
+        return sets
+    }
+
+    class Acc(val first: DoubleArray, val third: DoubleArray, val all1: Double, val all3: Double) {
+        fun line() = first.indices.joinToString("  ") { "%.2f/%.2f".format(first[it], third[it]) } + "  | all %.2f/%.2f".format(all1, all3)
+    }
+
+    /** first choice / top 3 per slice and pooled for a scoring function f(row, candidate) (higher is better). */
+    private fun evaluate(sets: Map<String, List<Row>>, f: (Row, Int) -> Float): Acc {
+        val a1 = DoubleArray(sets.size); val a3 = DoubleArray(sets.size); var t1 = 0; var t3 = 0; var n = 0; var si = 0
+        for ((_, rs) in sets) {
+            var c1 = 0; var c3 = 0
+            for (r in rs) {
+                val m = r.score.size; var hs = -Float.MAX_VALUE; var any = false
+                val sc = FloatArray(m) { f(r, it) }
+                for (i in 0 until m) if (r.hit[i]) { any = true; if (sc[i] > hs) hs = sc[i] }
+                if (any) { var above = 0; for (i in 0 until m) if (sc[i] > hs) above++; if (above == 0) c1++; if (above < 3) c3++ }
+            }
+            a1[si] = 100.0 * c1 / rs.size; a3[si] = 100.0 * c3 / rs.size; si++; t1 += c1; t3 += c3; n += rs.size
+        }
+        return Acc(a1, a3, 100.0 * t1 / n, 100.0 * t3 / n)
+    }
+
+    /**
+     * FUTO's own word score (equation 3 of their paper): s = -CTC / L^gamma + lambda ln f + beta L, with CTC = -log P (the frequency term moves a score by ~0.1 and is left out). The network was trained with a ranking loss
+     * through THIS score, so raw log P (what the first lab used) is not what it was made for. Grid of gamma and beta, the network alone and in the hybrid shipped + w * s, for both networks, on all three slices.
+     */
+    @Test fun formula() {
+        assumeTrue("set REAL_SWIPES=1 R46=1", on)
+        val sets = slices()
+        println("R46 FORMULA slices: " + sets.entries.joinToString(", ") { "${it.key} n=${it.value.size}" } + "   (cells: first choice / top 3 per slice, then pooled)")
+        val gammas = floatArrayOf(0f, 0.1f, 0.2f, 0.3f, 0.4056f, 0.5f, 0.7f); val betas = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 0.9866f, 1.25f, 1.5f, 2f, 3f); val ws = floatArrayOf(0.25f, 0.35f, 0.5f, 0.7f, 1f, 1.4f)
+        fun pw(g: Float) = FloatArray(64) { if (it == 0) 1f else Math.pow(it.toDouble(), g.toDouble()).toFloat() }
+        for (net in listOf(1, 2)) {
+            val name = if (net == 1) "OPEN    " else "OFFICIAL"
+            fun lp(r: Row, i: Int) = if (net == 1) r.old[i] else r.neu[i]
+            val alone = ArrayList<Pair<String, Acc>>(); val hyb = ArrayList<Pair<String, Acc>>()
+            for (g in gammas) { val p = pw(g); for (b in betas) {
+                alone.add("gamma %.4f beta %.4f".format(g, b) to evaluate(sets) { r, i -> lp(r, i) / p[r.len[i].coerceAtMost(63)] + b * r.len[i] })
+                for (w in ws) hyb.add("gamma %.4f beta %.4f w %.2f".format(g, b, w) to evaluate(sets) { r, i -> r.score[i] + w * (lp(r, i) / p[r.len[i].coerceAtMost(63)] + b * r.len[i]) })
+            } }
+            println("R46 FORMULA $name ALONE, best 8 of ${alone.size} (pooled first choice):")
+            for ((k, a) in alone.sortedByDescending { it.second.all1 }.take(8)) println("   $k: ${a.line()}")
+            println("R46 FORMULA $name ALONE, raw log P (gamma 0 beta 0): ${alone.first { it.first.startsWith("gamma 0.0000 beta 0.0000") }.second.line()}")
+            println("R46 FORMULA $name ALONE, FUTO's published gamma 0.4056 beta 0.9866: ${alone.first { it.first == "gamma 0.4056 beta 0.9866" }.second.line()}")
+            println("R46 FORMULA $name HYBRID, best 12 of ${hyb.size} (pooled first choice):")
+            for ((k, a) in hyb.sortedByDescending { it.second.all1 }.take(12)) println("   $k: ${a.line()}")
+            println("R46 FORMULA $name HYBRID, best with gamma 0 (the length bonus alone): " + hyb.filter { it.first.startsWith("gamma 0.0000") }.maxByOrNull { it.second.all1 }!!.let { "${it.first}: ${it.second.line()}" })
+            println("R46 FORMULA $name HYBRID, shipped (b 0, w 0): ${evaluate(sets) { r, i -> r.score[i] }.line()}")
+        }
+    }
+
     @Test fun officialAgainstOpen() {
         assumeTrue("set REAL_SWIPES=1 R46=1", on)
         val slices = (System.getenv("R46_SLICES") ?: "dev,test,dev2").split(',')
