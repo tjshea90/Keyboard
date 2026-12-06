@@ -60,22 +60,43 @@ class HabitPathTest {
         for (i in a.indices) assertEquals(a[i].score, b[i].score, 0.05f)
     }
 
+    /** A timed glide straight through the key centres of [word] (the same helper as the rescorer test). */
+    private fun polyline(word: String, per: Int = 10, dt: Float = 9f): Triple<FloatArray, FloatArray, FloatArray> {
+        val xs = ArrayList<Float>(); val ys = ArrayList<Float>()
+        for (i in 0 until word.length - 1) {
+            val a = word[i] - 'a'; val b = word[i + 1] - 'a'
+            for (s in 0 until per) { val t = s / per.toFloat(); xs.add(keys.cx[a] + (keys.cx[b] - keys.cx[a]) * t); ys.add(keys.cy[a] + (keys.cy[b] - keys.cy[a]) * t) }
+        }
+        val z = word.last() - 'a'; xs.add(keys.cx[z]); ys.add(keys.cy[z])
+        return Triple(xs.toFloatArray(), ys.toFloatArray(), FloatArray(xs.size) { 1_000f + it * dt })
+    }
+
     @Test fun theEngineHandsTheNetworkTheCorrectedPath() {
-        val bytes = File("../ime/src/main/assets/glide/en.klx").readBytes()
+        val bytes = GlideEval.findAsset().readBytes()
         val e = GlideTyping({ bytes }, Executor { it.run() }, savePersonal = { }, loadShape = { asset("futo_encoder.bin") }, loadShapeDecoder = { asset("futo_decoder.bin") })
         e.prepare(keys, floatArrayOf(-0.35f, 0.10f), null)          // a saved habit: this thumb lands 0.35 key to the left and 0.10 below
         e.shapeModel = true
-        val gen = GestureSim(keys, Random(11))
         var seen = false
         for (w in listOf("hello", "there", "which", "would", "those", "about", "people", "because")) {
-            val p = gen.path(w, SimNoise.CALM) ?: continue
-            val xs = FloatArray(p.xs.size) { p.xs[it] - 0.35f * keys.pitch }; val ys = FloatArray(p.xs.size) { p.ys[it] + 0.10f * keys.pitch }
-            e.decode(xs, ys, xs.size, null, null, p.ts) { }
+            val (px, py, ts) = polyline(w)
+            val xs = FloatArray(px.size) { px[it] - 0.35f * keys.pitch }; val ys = FloatArray(px.size) { py[it] + 0.10f * keys.pitch }
+            e.decode(xs, ys, xs.size, null, null, ts) { }
             val s = e.lastShapeInput ?: continue
             seen = true
             assertEquals(xs.size, s.first.size)
             for (i in xs.indices) { assertEquals("x of point $i", xs[i] + 0.35f * keys.pitch, s.first[i], 0.05f * keys.pitch); assertEquals("y of point $i", ys[i] - 0.10f * keys.pitch, s.second[i], 0.05f * keys.pitch) }
         }
         assertTrue("the network was never handed a path", seen)
+    }
+
+    @Test fun withNothingLearnedTheNetworkGetsTheRawPath() {
+        val bytes = GlideEval.findAsset().readBytes()
+        val e = GlideTyping({ bytes }, Executor { it.run() }, savePersonal = { }, loadShape = { asset("futo_encoder.bin") }, loadShapeDecoder = { asset("futo_decoder.bin") })
+        e.prepare(keys, null, null); e.shapeModel = true
+        val (xs, ys, ts) = polyline("which")
+        e.decode(xs, ys, xs.size, null, null, ts) { }
+        val s = e.lastShapeInput
+        assertNotNull(s)
+        assertArrayEquals(xs, s!!.first, 1e-4f); assertArrayEquals(ys, s.second, 1e-4f)
     }
 }
