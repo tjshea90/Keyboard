@@ -23,6 +23,7 @@ class R46NetLab {
               /** the official network's log-emissions (32 x 27, letter-box frame), kept for the word-search lab */ val emN: FloatArray = FloatArray(0), /** the key sequence of the word meant */ val key: String = "",
               /** the official network's input path (2 x 64, letter-box frame) */ val xy: FloatArray = FloatArray(0)) {
         /** log P of each candidate under the official ENCODER + DECODER (filled by the decoder lab; not cached) */ var dec: FloatArray = FloatArray(0)
+        /** log P of each candidate under the official ENCODER as the REAL runtime computes it (decoder lab; not cached) */ var rt: FloatArray = FloatArray(0)
     }
 
     private class Ctx(val old: ShapeNet, val neu: FutoNet, val dec: GlideDecoder, val kk: FloatArray)
@@ -318,12 +319,14 @@ class R46NetLab {
             for ((ri, r) in rs.withIndex()) {
                 bb.position(ri * 864); bb.get(em); enc.position(ri * 864); enc.get(ee)
                 r.dec = FloatArray(r.texts.size) { val w = letters(r.texts[it]); if (w.isEmpty()) -1e9f else Ctc.logP(em, 26, w, 32) }
+                r.rt = FloatArray(r.texts.size) { val w = letters(r.texts[it]); if (w.isEmpty()) -1e9f else Ctc.logP(ee, 26, w, 32) }
                 // the runtime's encoder against our Kotlin encoder on the log P of the candidates (the same swipes, thousands of them)
                 for (i in r.texts.indices) { val w = letters(r.texts[i]); if (w.isNotEmpty() && r.neu[i] > -1e8f) worst = maxOf(worst, Math.abs(Ctc.logP(ee, 26, w, 32) - r.neu[i])) }
             }
         }
         println("R46 DEC the runtime's encoder against our Kotlin encoder, largest difference in any candidate's log P over all swipes: %.3f".format(worst))
-        gridReport(sets, "official ENCODER only", 0.4056f to 0.9866f) { r, i -> r.neu[i] }
+        gridReport(sets, "official ENCODER only (our Kotlin)", 0.4056f to 0.9866f) { r, i -> r.neu[i] }
+        gridReport(sets, "official ENCODER only (the REAL runtime)", 0.4056f to 0.9866f) { r, i -> r.rt[i] }
         gridReport(sets, "official ENCODER + DECODER", 0.5949f to 0.7271f) { r, i -> r.dec[i] }
         gridReport(sets, "OPEN network", 0.2f to 1.5f) { r, i -> r.old[i] }
     }
