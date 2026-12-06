@@ -261,7 +261,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     /** The shape of the last glide as [Fingerprint] numbers (null for a tap): what is remembered when the person confirms or corrects the word. */
     var lastPrint: FloatArray? = null; private set
     /** True while the decoder holds any learned finger habit (the single shift or the touch plane): [corrected] then differs from the touch points. */
-    val hasHabit: Boolean get() = biasX != 0f || biasY != 0f || (p.touchField && !field.isEmpty)
+    val hasHabit: Boolean get() = biasX != 0f || biasY != 0f || (p.touchField && !this.field.isEmpty)      // (`this.`: inside a getter a bare `field` is the property's own backing field)
 
     /**
      * R47: the touch points (view pixels) as THIS decoder judges them: the learned single shift and the touch plane taken off every point, exactly as [decodePass] does it. The trained shape network is handed these
