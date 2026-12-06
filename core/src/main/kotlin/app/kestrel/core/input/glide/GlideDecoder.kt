@@ -184,6 +184,13 @@ class GlideParams(
          */
         const val DEFAULT_RESCUE_BELOW = -11f
         /** R45: the bound on what learning may add to a word of the shipped list (see [learnCapBase]): 2 nats at once, 2.5 more per ln of the evidence (1 use: 3.7, 3 uses: 5.5, 10: 8.0, 30: 10.6, 100: 13.5). */
+        /**
+         * R45-3: the shortest stroke the decoder answers, in key widths. The touch layer calls a stroke a glide once it left its key (plus 8 dp) and went [MIN_GLIDE_DP] dp (KeysView.MIN_GLIDE_MAX_DP): on phone keys (29-35 dp) that is
+         * more than 0.45 key widths, so nothing changes; on the owner's tablet keys (55 dp portrait, about 90 dp landscape) 0.45 widths is 25-41 dp, so a short flick between two neighbouring keys was a glide to the touch layer and
+         * "no word" to the decoder (nothing typed). Now both agree: 16 dp.
+         */
+        const val DEFAULT_MIN_LENGTH = 0.45f
+        const val MIN_GLIDE_DP = 16f
         const val DEFAULT_LEARN_CAP_BASE = 2f
         const val DEFAULT_LEARN_CAP_PER_LN = 2.5f
 
@@ -191,7 +198,7 @@ class GlideParams(
             val t = ((pitchDp - SMALL_PITCH_DP) / (LARGE_PITCH_DP - SMALL_PITCH_DP)).coerceIn(0f, 1f)
             val d = GlideParams()
             val g = learnedReach(pitchDp)
-            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = lmMin, lmMax = lmMax, rareW = rareW, rareFloor = rareFloor, rareByUnigram = rareByUnigram, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g, rescueBelow = rescueBelow, learnCapBase = if (learnCap) DEFAULT_LEARN_CAP_BASE else -1f, learnCapPerLn = if (learnCap) DEFAULT_LEARN_CAP_PER_LN else 0f)      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
+            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = lmMin, lmMax = lmMax, rareW = rareW, rareFloor = rareFloor, rareByUnigram = rareByUnigram, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g, rescueBelow = rescueBelow, learnCapBase = if (learnCap) DEFAULT_LEARN_CAP_BASE else -1f, learnCapPerLn = if (learnCap) DEFAULT_LEARN_CAP_PER_LN else 0f, minLength = Math.min(DEFAULT_MIN_LENGTH, MIN_GLIDE_DP / Math.max(pitchDp, 1f)))      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
         }
     }
 }
