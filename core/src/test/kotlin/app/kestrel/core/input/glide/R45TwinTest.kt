@@ -90,6 +90,23 @@ class R45TwinTest {
         }
     }
 
+    /** Does the decoder itself ever answer a longer word with ONE letter ("a", "i", "u", "e")? Counts, on real swipes, first choices of one letter whose meant word is longer, and what they were. */
+    @Test fun oneLetterAnswers() {
+        assumeTrue("set R45=1 REAL_SWIPES=1", on && System.getenv("REAL_SWIPES") == "1")
+        val rr = R42RealTest()
+        val files = rr.fetched()
+        for ((label, v) in listOf("full" to Pair(true, true), "decoder alone" to Pair(false, false))) {
+            val rows = rr.run(files, withNet = v.first, guard = v.second)
+            val longer = rows.filter { it.word.length > 1 }
+            val one = longer.filter { it.c[0].text.length == 1 }
+            val byWord = HashMap<String, Int>(); for (r in one) byWord.merge(r.c[0].text, 1) { a, b -> a + b }
+            val two = longer.filter { it.word.length > 2 && it.c[0].text.length == 2 }
+            println("R45REAL1 [$label] ${rows.size} swipes: first choice is ONE letter while a longer word was meant: ${one.size} (%.2f%%); by letter ${byWord.entries.sortedByDescending { it.value }.take(10).joinToString { it.key + ":" + it.value }}".format(100.0 * one.size / maxOf(rows.size, 1)))
+            println("R45REAL1   examples: " + one.take(25).joinToString { "${it.word}->${it.c[0].text}" })
+            println("R45REAL1   a 3+ letter word answered with a 2-letter word: ${two.size}")
+        }
+    }
+
     @Test fun realTwins() {
         assumeTrue("set R45=1 REAL_SWIPES=1", on && System.getenv("REAL_SWIPES") == "1")
         val rr = R42RealTest()
