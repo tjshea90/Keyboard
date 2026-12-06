@@ -256,6 +256,33 @@ class R46NetLab {
         }
     }
 
+    /** Both networks together (what it would cost to run two) and a paired comparison of the best open and best official setting (McNemar: swipes only one of them gets right). */
+    @Test fun ensemble() {
+        assumeTrue("set REAL_SWIPES=1 R46=1", on)
+        val sets = slices()
+        fun pw(g: Float) = FloatArray(64) { if (it == 0) 1f else Math.pow(it.toDouble(), g.toDouble()).toFloat() }
+        val ws = floatArrayOf(0f, 0.25f, 0.35f, 0.5f, 0.7f, 1f, 1.4f)
+        for ((g, b) in listOf(0f to 1.5f, 0.2f to 1.5f, 0.3f to 1.25f, 0.4056f to 0.9866f)) {
+            val p = pw(g); val res = ArrayList<Pair<String, Acc>>()
+            for (w1 in ws) for (w2 in ws) res.add("gamma %.2f beta %.2f  w_open %.2f w_official %.2f".format(g, b, w1, w2) to evaluate(sets) { r, i ->
+                val f = p[r.len[i].coerceAtMost(63)]; r.score[i] + w1 * (r.old[i] / f + b * r.len[i]) + w2 * (r.neu[i] / f + b * r.len[i]) })
+            println("R46 ENSEMBLE best 6 of ${res.size} (gamma $g, beta $b):")
+            for ((k, a) in res.sortedByDescending { it.second.all1 }.take(6)) println("   $k: ${a.line()}")
+            println("R46 ENSEMBLE open alone best: " + res.filter { it.first.endsWith("w_official 0.00") }.maxByOrNull { it.second.all1 }!!.let { "${it.first}: ${it.second.line()}" })
+            println("R46 ENSEMBLE official alone best: " + res.filter { it.first.contains("w_open 0.00") }.maxByOrNull { it.second.all1 }!!.let { "${it.first}: ${it.second.line()}" })
+        }
+        // McNemar between the best single settings found by formula(): open gamma 0.2 beta 1.5 w 1.0, official gamma 0.4056 beta 1.25 w 1.4
+        val po = pw(0.2f); val pn = pw(0.4056f)
+        var onlyOpen = 0; var onlyOff = 0; var both = 0; var neither = 0
+        for ((_, rs) in sets) for (r in rs) {
+            fun first(f: (Int) -> Float): Boolean { var best = 0; var bs = f(0); for (i in 1 until r.score.size) { val v = f(i); if (v > bs) { bs = v; best = i } }; return r.hit[best] }
+            val a = first { r.score[it] + 1.0f * (r.old[it] / po[r.len[it].coerceAtMost(63)] + 1.5f * r.len[it]) }
+            val c = first { r.score[it] + 1.4f * (r.neu[it] / pn[r.len[it].coerceAtMost(63)] + 1.25f * r.len[it]) }
+            if (a && c) both++ else if (a) onlyOpen++ else if (c) onlyOff++ else neither++
+        }
+        println("R46 McNEMAR open(g0.2 b1.5 w1.0) vs official(g0.4056 b1.25 w1.4): both right $both, only open $onlyOpen, only official $onlyOff, neither $neither;  z = %.2f  (|z| < 2 means within chance)".format((onlyOpen - onlyOff) / Math.sqrt((onlyOpen + onlyOff).toDouble())))
+    }
+
     @Test fun officialAgainstOpen() {
         assumeTrue("set REAL_SWIPES=1 R46=1", on)
         val slices = (System.getenv("R46_SLICES") ?: "dev,test,dev2").split(',')
