@@ -21,7 +21,9 @@ class R46NetLab {
 
     class Row(val score: FloatArray, val hit: BooleanArray, val len: IntArray, val old: FloatArray, val neu: FloatArray, val meant: String, val texts: List<String>, val prev: String?, val nat: FloatArray = FloatArray(0),
               /** the official network's log-emissions (32 x 27, letter-box frame), kept for the word-search lab */ val emN: FloatArray = FloatArray(0), /** the key sequence of the word meant */ val key: String = "",
-              /** the official network's input path (2 x 64, letter-box frame) */ val xy: FloatArray = FloatArray(0))
+              /** the official network's input path (2 x 64, letter-box frame) */ val xy: FloatArray = FloatArray(0)) {
+        /** log P of each candidate under the official ENCODER + DECODER (filled by the decoder lab; not cached) */ var dec: FloatArray = FloatArray(0)
+    }
 
     private class Ctx(val old: ShapeNet, val neu: FutoNet, val dec: GlideDecoder, val kk: FloatArray)
 
@@ -67,6 +69,8 @@ class R46NetLab {
         if (cache.exists() && System.getenv("R46_FRESH") != "1") return loadRows(cache).also { println("R46 [$label] ${it.size} rows read back from ${cache.name}") }
         val out = rowsFresh(sw, label)
         saveRows(cache, out.filterNotNull())
+        val aL = keys.cx.min() - keys.keyW / 2; val aR = keys.cx.max() + keys.keyW / 2; val aT = keys.cy.min() - keys.keyH / 2; val aB = keys.cy.max() + keys.keyH / 2
+        File("build/r46-keys.txt").writeText((0 until 26).joinToString(" ") { "%.7f %.7f".format((keys.cx[it] - aL) / (aR - aL), (keys.cy[it] - aT) / (aB - aT)) })
         return out
     }
 
