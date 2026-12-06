@@ -38,6 +38,21 @@ Resampling contract (model card code): shift time to start at 0; if the swipe la
 
 Front end seen in the graph (delegates 0-5): Savitzky-Golay first-derivative depthwise convolutions with 7 taps on the x track and on the y track (edge-padded by 3 on each side), `atan2` heading, difference, wrap by +-2 pi, cumulative sum (an unwrapped heading). The open network's front end had 8 channels (position, velocity, acceleration, speed, curvature): the official one is NOT the same, so the official weights get their own forward pass (`FutoNet`), not the open `ShapeNet`.
 
+## 3b. The whole forward pass, decoded and VERIFIED against the real runtime (2026-12-06)
+
+`tools/futo/pte_xnn.py` reads the 49 XNNPACK pieces and the portable ops between them; `tools/futo/pte_to_swen.py` writes every weight (633 967 floats, bit for bit; the three Savitzky-Golay copies of the first derivative and the two of the second are identical, so one of each is kept); `tools/futo/ref_numpy.py` is the same network in numpy. **It matches the real ExecuTorch 1.6 runtime** (installed in a scratch venv with the CPU torch wheel and the small CUDA runtime library its extension wants to load; nothing of it is in the repo): on seven swipes the largest difference is 1.3e-3 in the coefficients, 4.8e-4 in the log-emissions, 1.9e-5 in the gate, and the first-choice letters agree; the model card's own swipe decodes to "computer". The real runtime needs 2 ms per swipe on this x86 machine (XNNPACK).
+
+Input: x, y of the swipe on the unit square of the letter area (64 points); key centres (x, y) on the same square. Steps, in order:
+
+1. Edge-pad x and y with 3 copies of the first / last value, correlate with the 7-tap filters: `dx, dy` (savgol d1), `d2x, d2y` (savgol d2). Heading `th = unwrap(atan2(dy, dx))` (the graph does atan2, diff, wrap by 2 pi, cumsum), edge-padded the same way, `dth = d1 * th`.
+2. Eight channels: `x, y, dx, dy, d2x, d2y, speed = sqrt(dx^2 + dy^2 + 1e-8), clamp(dth, -2, 2)`. (The open network used a smoothed position, the 3x7 Savitzky-Golay set and the wrapped first difference of the heading: close, NOT the same.)
+3. Stem: convolution 8 -> 128, 7 taps, zero padding 3, then **hardswish** (the open network had 5 taps and no activation).
+4. Five blocks, dilations 1 2 3 5 8, each: depthwise convolution (7 taps, dilation d, zero padding 3d, bias) -> 1x1 128 -> 512 -> split in two halves a, b of 256: `g = sigmoid(a) * b` (**the FIRST half is the gate**; the open network had it the other way round) -> global response norm over time: `Gx = sqrt(mean_t(g^2) + 1e-6)`, `Nx = Gx / (mean_c(Gx) + 1e-6)`, `g = gamma * (g * Nx) + beta + g` -> 1x1 256 -> 128 (`o`) -> squeeze-excite on the time mean of `o` (128 -> 32, relu, 32 -> 128, sigmoid, `s`) -> `h = h + o * s`. No normalisation layer in the file (batch norm was folded in when it was exported).
+5. Adapter: convolution 128 -> 256, 2 taps, stride 2 (64 -> 32 frames), no activation. From it: `gate = lambda.w . a + b` (one number per frame) and 64 coefficients `c = coeff.w a + b`.
+6. Key read-out: `phi[k][u*8+v] = cos(pi u x_k) cos(pi v y_k)`, `score[t][k] = c[t] . phi[k]`, `log_softmax` over the real keys, then `log_emission[t][k] = log_softmax + log sigmoid(gate)` and `blank = log(1 - sigmoid(gate))` (the last class), everything clamped at -100.
+
+Why the open weights could not simply be swapped: different front end, stem width and activation, gate order, so the official weights need their own class (`FutoNet`).
+
 ## 4. Plan and measurement rule
 
 1. Decode the whole graph (this file, section 3 grows), write `tools/futo/pte_to_swen.py` (every named weight and program constant into a plain weight file; values unchanged).

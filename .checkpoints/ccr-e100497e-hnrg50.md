@@ -1,21 +1,22 @@
-# CHECKPOINT 1615 — read me first, then TASKS.md
+# CHECKPOINT 1620 — read me first, then TASKS.md
 
-**Written:** 2026-12-06T19:16:00Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `ccr-e100497e-hnrg50` · **builds on:** `e11de8a` (this checkpoint is the commit after it)
+**Written:** 2026-12-06T19:23:37Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `ccr-e100497e-hnrg50` · **builds on:** `97895aa` (this checkpoint is the commit after it)
 
 ## Just done
-R46-7 written into TASKS (owner 19:14Z: use FUTO's models and library in Swoop, switch every old/outdated model off so nothing runs twice or slows down); still on R46-2 (decoding the official encoder graph)
+R46-2 DONE: the official FUTO encoder is fully decoded and my numpy copy (tools/futo/ref_numpy.py) matches the REAL ExecuTorch runtime (installed in scratch venv) on 7 swipes: max diff 1.3e-3 coefficients, 4.8e-4 log-emissions; card example decodes to 'computer'; weights converted bit for bit by tools/futo/pte_to_swen.py (633967 floats, 70 tensors, 2.54 MB); graph written in research/R46-futo-official-model.md section 3b; licence conditions in section 2
 
 ## Do this next
-next: read hf/LICENSE.md (conditions -> research/R46-futo-official-model.md), python3 -I tools/futo/pte_xnn.py <scratch>/futo/hf/honorable_sturgeon/model_fp32.pte 5 6 7 8 ... (stem input_conv, block ops, adapter, coeff/lambda heads, masked log_softmax), try pip install executorch+torch CPU into a scratch venv for golden vectors, then tools/futo/pte_to_swen.py and core FutoNet
+next: write core FutoNet.kt (pure Kotlin, same SWEN reader, official front end/stem hardswish/GLU first-half-gate/GRN rms/official 60Hz resample with round()), golden test vs the runtime (dump golden vectors with the scratch venv: LD_LIBRARY_PATH=<scratch>/futo/venv/lib/python3.13/site-packages/nvidia/cu13/lib <scratch>/futo/venv/bin/python <scratch>/futo/gold/compare.py is the pattern), then measure on the real swipes (R42RealTest) before touching the app
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
 ## Uncommitted right now
-    (nothing — the tree is clean as of this checkpoint)
+     M research/R46-futo-official-model.md
 
 ## Last ten checkpoints
 ```
+  21a6b27 ckpt 1615: R46-7 written into TASKS (owner 19:14Z: use FUTO's models and library in Swoo
   0feee33 ckpt 1612: R46-2 progress: tools/futo/pte_xnn.py opens every XNNPACK delegate of the off
   9ecd8e2 ckpt 1605: R46-6 written into TASKS (owner sent the official FUTO swipe-library link); R
   f857e85 ckpt 1602: R46 written into TASKS (owner 2026-12-06 19:04Z: 'yes, add the FUTO credit an
@@ -25,8 +26,7 @@ next: read hf/LICENSE.md (conditions -> research/R46-futo-official-model.md), py
   d5a8529 ckpt 1595: pre-ship: R45: learning can no longer turn a common word into a rare look-ali
   20b7713 ckpt 1585: R45-1 bounded learning DONE: GlideDecoder.prior caps what the person's own da
   d596b56 ckpt 1569: R45-3 code: KeysView lead glide (a stroke that starts on a digit/comma/full s
-  79d4365 ckpt 1549: R45 (owner 2026-12-06: ridiculous glide predictions the->thee, glide that typ
 ```
 
-(2 automatic checkpoint(s) since the last deliberate one — the
+(4 automatic checkpoint(s) since the last deliberate one — the
 session was still mid-step. `git diff` against it shows what changed.)
