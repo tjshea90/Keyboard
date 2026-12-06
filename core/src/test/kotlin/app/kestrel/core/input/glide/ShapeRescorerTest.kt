@@ -85,6 +85,7 @@ class ShapeRescorerTest {
         assertTrue(res!!.candidates.isNotEmpty())
         val line = e.stats.line()
         assertTrue(line, line.contains("shape model loaded"))
+        assertTrue("Diagnostics must say that the decoder half of the official stack is in use: $line", line.contains("FUTO Swipe: encoder + decoder"))
         assertFalse(line, line.contains("SWITCHED ITSELF OFF"))
     }
 
@@ -150,5 +151,6 @@ class ShapeRescorerTest {
         for (w in listOf("hello", "there", "which")) { val p = path(w); e.decode(p.first, p.second, p.first.size, null, null, p.third) { res = it } }
         assertTrue(res!!.candidates.isNotEmpty())
         assertTrue(e.stats.line(), e.stats.line().contains("shape model loaded"))
+        assertTrue("without the decoder file the line must say so: ${e.stats.line()}", e.stats.line().contains("encoder only"))
     }
 }
