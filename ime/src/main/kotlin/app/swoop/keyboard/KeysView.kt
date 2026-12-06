@@ -227,7 +227,7 @@ class KeysView(context: Context) : View(context) {
     }
     private val hold = Runnable { holdFired() }
     /** The space bar was held (and not slid): the keyboard picker opens (the globe key is gone by default). */
-    private val spaceHold = Runnable { if (spaceIsDown && !sliding) { spaceHeld = true; haptic(); dyn(); listener?.onKey(Key.NextKeyboard) } }
+    private val spaceHold = Runnable { if (spaceIsDown && !sliding) { if (lead) { lead = false; gn = 0 }; spaceHeld = true; haptic(); dyn(); listener?.onKey(Key.NextKeyboard) } }
 
     init {
         contentDescription = context.getString(R.string.app_name)
@@ -279,7 +279,7 @@ class KeysView(context: Context) : View(context) {
     fun reset() {
         handler.removeCallbacks(repeat); handler.removeCallbacks(unlight); handler.removeCallbacks(hold); handler.removeCallbacks(spaceHold); handler.removeCallbacks(stripHold); toolDown = -1; stripLong = false; confirmWord = null; popup = null; spaceIsDown = false; spaceHeld = false; handler.removeCallbacks(noWordOff); removeCallbacks(fadeStep)
         armed = false; gliding = false; gn = 0; fadeStart = 0L; cands = emptyList(); clipChip = false; noWordUntil = 0L; stripDown = -1
-        activeId = -1; waitId = -1; wtn = 0; down = null; pressedLetter = null; litKey = null; holdAlt = null; bubbleKey = null; spaceDown = false; sliding = false
+        activeId = -1; waitId = -1; wtn = 0; down = null; pressedLetter = null; litKey = null; holdAlt = null; bubbleKey = null; spaceDown = false; sliding = false; lead = false
         invalidate()
     }
 
@@ -635,7 +635,7 @@ class KeysView(context: Context) : View(context) {
     }
 
     private fun drawTrail(c: Canvas) {
-        if (gn < 2) return
+        if (gn < 2 || lead) return
         val alpha = if (gliding || fadeStart == 0L) 1f else (1f - (SystemClock.uptimeMillis() - fadeStart).toFloat() / TRAIL_FADE_MS).coerceIn(0f, 1f)
         if (alpha <= 0f) return
         trail.reset(); trail.moveTo(gx[0], gy[0])
@@ -779,6 +779,7 @@ class KeysView(context: Context) : View(context) {
     }
 
     private fun holdFired() {
+        if (lead) { lead = false; gn = 0 }                                                    // R45-3: a key held on purpose (its popup opens) is no glide
         val k0 = pressedLetter ?: down ?: return
         if (isSymbolKey(k0)) { openPopup(k0); return }
         if (isDigitKey(k0)) { openDigitPopup(k0, (k0.key as Key.Ch).text); return }          // R32b
@@ -1014,6 +1015,7 @@ class KeysView(context: Context) : View(context) {
     private fun pressUp(e: MotionEvent, i: Int) {
         val x = e.getX(i); val y = e.getY(i)
         handler.removeCallbacks(spaceHold)
+        if (lead) { lead = false; gn = 0 }                                                    // R45-3: it never reached the letters: the key under the finger is typed as before
         popup?.let { p ->                                  // the symbols grid is open: the cell under the finger is typed; lifting on the held key itself types that key; anywhere else types nothing
             val sel = popupSelect(p, x, y); popup = null; clearHold(); down = null; pressedLetter = null; litKey = null; spaceDown = false; dyn()
             if (sel >= 0) emit(Key.Ch(p.chars[sel])) else if (p.forgiving && p.own != null) emit(p.own) else if (keyAt(x, y) === p.owner) emit(p.owner.key!!)
@@ -1054,6 +1056,7 @@ class KeysView(context: Context) : View(context) {
 
     private fun pressCancel() {
         handler.removeCallbacks(stripHold); toolDown = -1; handler.removeCallbacks(repeat); handler.removeCallbacks(spaceHold); clearHold(); popup = null; spaceIsDown = false; spaceHeld = false; down = null; pressedLetter = null; armed = false; stripDown = -1; spaceDown = false; sliding = false; litKey = null; dyn()
+        if (lead) { lead = false; gn = 0 }
         pendingTap = null
         if (gliding) { gliding = false; fadeStart = SystemClock.uptimeMillis(); postOnAnimation(fadeStep) }
     }
@@ -1210,6 +1213,8 @@ class KeysView(context: Context) : View(context) {
         const val ERASE_GROW_Y = 0.5f
         const val ERASE_GROW_RIGHT = 0.7f
         const val GLIDE_START_DP = 2.5f
+        /** R45-3: a touch that began on a digit, the comma, the full stop or the space bar becomes a glide once its finger is over a letter and has travelled this far (dp; Android's own tap slop) from where it landed. */
+        const val LEAD_GLIDE_DP = 8f
         /** ... but a long press that already shows its digit needs this much, so the digit is not lost to a rolling thumb. */
         const val GLIDE_START_HELD_DP = 8f
         const val NOTE_STROKE = 1
@@ -1220,6 +1225,11 @@ class KeysView(context: Context) : View(context) {
         const val NOTE_SIDE_ERASE = 5
         const val NOTE_ADOPTED = 6
         const val NOTE_MARGIN = 7
+        /** R45-3 (Diagnostics only): a touch that began on a key that is not a letter became a glide / a letter press that moved but was still typed as a tap (a = how far it travelled, tenths of a dp) / a touch that began right after another one lifted close by (a = ms between, b = dp apart, c = 1 when the one before was a glide) / a touch the system cancelled (a = 1 while it was a glide). */
+        const val NOTE_LEAD_GLIDE = 8
+        const val NOTE_TAP_MOVED = 9
+        const val NOTE_RETOUCH = 10
+        const val NOTE_CANCEL = 11
         /** R34d: a finger that has stayed on a letter this long (ms) without moving when another finger lands is a thumb that holds the tablet, not a key press: it types nothing. A fast two-thumb tap overlaps by far less. */
         const val RESTING_MS = 300L
         /** A path shorter than this (in key pitches) is a tap that slid a little, not a glide. */
