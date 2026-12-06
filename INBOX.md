@@ -992,3 +992,8 @@ yes, add the FUTO credit and use their official model
 ```
 https://gitlab.futo.org/keyboard/swipe-library
 ```
+
+## 2026-12-06T19:09:39Z
+```
+@"/root/.claude/uploads/2d781d20-2263-5877-98e1-09239c6f4fbf/b8065834-swipe-library-master.zip" 
+```
