@@ -227,8 +227,10 @@ class GlideTyping(
     /** Reads / stores the person's dictionary (the text [UserDictionary.serialize] wrote). */
     private val loadDictionary: () -> String? = { null },
     private val saveDictionary: (String) -> Unit = {},
-    /** R30: the bytes of the trained shape network ([ShapeNet] weights file), read on the executor's thread when first needed; null = not shipped. */
+    /** R30 / R46: the bytes of the trained shape network's encoder (the official FUTO Swipe weights, [FutoNet] file), read on the executor's thread when first needed; null = not shipped. */
     private val loadShape: () -> ByteArray? = { null },
+    /** R46: the bytes of the FUTO decoder ([FutoDecoder] file) that refines the encoder's answer; null = not shipped or damaged: the encoder alone is used. */
+    private val loadShapeDecoder: () -> ByteArray? = { null },
     /** R42-5: the language model file ([ContextModelFile], "en.klm") as a stream, opened on the executor's thread right after the word list; null = not shipped (the Browser's copy, the tests): the earlier scoring. */
     private val loadContext: (() -> java.io.InputStream?)? = null,
     /** R42-5: the model is read only when at least this many bytes of heap are still free (it holds about 41 MB; the app must keep room to work). Tests pass [Long.MAX_VALUE] to see the refusal. */
@@ -504,7 +506,7 @@ class GlideTyping(
         return if (out.any { it.isNaN() }) null else out
     }
 
-    private var shapeNet: ShapeNet? = null
+    private var shapeNet: FutoStack? = null
 
     /** R30: the rescorer for [k] (built once per keyboard size; the weights are read and parsed on the first call: the executor's thread only). Null when the file is not shipped or damaged: glides then decode as before. */
     private fun shapeFor(k: GlideKeys): ShapeRescorer? {
@@ -517,7 +519,8 @@ class GlideTyping(
                 val t0 = System.nanoTime()
                 val b = loadShape()
                 if (b == null) { shapeLoadFailed = true; return null }
-                net = ShapeNet.load(b); shapeNet = net
+                val d = try { loadShapeDecoder()?.let { FutoDecoder.load(it) } } catch (e: Exception) { null }   // a missing or damaged decoder costs some accuracy, never the glide
+                net = FutoStack(FutoNet.load(b), d); shapeNet = net
                 stats.onShapeLoaded((System.nanoTime() - t0) / 1_000_000)
             }
             ShapeRescorer(net, k).also { shapeRescorer = it; shapeKeys = k }
