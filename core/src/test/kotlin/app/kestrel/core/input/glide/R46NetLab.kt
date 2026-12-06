@@ -19,7 +19,8 @@ class R46NetLab {
     private val cand = System.getenv("R46_CAND")?.toIntOrNull() ?: 40
     private val on get() = System.getenv("REAL_SWIPES") == "1" && System.getenv("R46") == "1"
 
-    class Row(val score: FloatArray, val hit: BooleanArray, val len: IntArray, val old: FloatArray, val neu: FloatArray, val meant: String, val texts: List<String>, val prev: String?, val nat: FloatArray = FloatArray(0))
+    class Row(val score: FloatArray, val hit: BooleanArray, val len: IntArray, val old: FloatArray, val neu: FloatArray, val meant: String, val texts: List<String>, val prev: String?, val nat: FloatArray = FloatArray(0),
+              /** the official network's log-emissions (32 x 27, letter-box frame), kept for the word-search lab */ val emN: FloatArray = FloatArray(0), /** the key sequence of the word meant */ val key: String = "")
 
     private class Ctx(val old: ShapeNet, val neu: FutoNet, val dec: GlideDecoder, val kk: FloatArray)
 
@@ -38,7 +39,37 @@ class R46NetLab {
     private fun weightsOld() = File("../ime/src/main/assets/glide/swipe_encoder.bin").readBytes()
     private fun weightsNew() = File("../ime/src/main/assets/glide/futo_encoder.bin").readBytes()
 
+    private fun saveRows(f: File, rs: List<Row>) {
+        java.io.DataOutputStream(java.io.BufferedOutputStream(java.io.FileOutputStream(f))).use { o ->
+            o.writeInt(0x52343601); o.writeInt(rs.size)
+            fun fl(a: FloatArray) { o.writeInt(a.size); for (x in a) o.writeFloat(x) }
+            for (r in rs) {
+                fl(r.score); o.writeInt(r.hit.size); for (b in r.hit) o.writeBoolean(b); o.writeInt(r.len.size); for (x in r.len) o.writeInt(x)
+                fl(r.old); fl(r.neu); fl(r.nat); fl(r.emN); o.writeUTF(r.meant); o.writeUTF(r.key); o.writeBoolean(r.prev != null); if (r.prev != null) o.writeUTF(r.prev)
+                o.writeInt(r.texts.size); for (t in r.texts) o.writeUTF(t)
+            }
+        }
+    }
+
+    private fun loadRows(f: File): List<Row> = java.io.DataInputStream(java.io.BufferedInputStream(java.io.FileInputStream(f))).use { i ->
+        check(i.readInt() == 0x52343601); val n = i.readInt()
+        fun fl() = FloatArray(i.readInt()) { i.readFloat() }
+        List(n) {
+            val sc = fl(); val hit = BooleanArray(i.readInt()) { i.readBoolean() }; val len = IntArray(i.readInt()) { i.readInt() }
+            val o = fl(); val nw = fl(); val nat = fl(); val em = fl(); val meant = i.readUTF(); val key = i.readUTF(); val prev = if (i.readBoolean()) i.readUTF() else null
+            Row(sc, hit, len, o, nw, meant, List(i.readInt()) { i.readUTF() }, prev, nat, em, key)
+        }
+    }
+
     private fun rows(sw: List<RealSwipe.Swipe>, label: String): List<Row?> {
+        val cache = File("build/r46-rows-$label-c$cand-n${System.getenv("R46_N") ?: "all"}.bin")
+        if (cache.exists() && System.getenv("R46_FRESH") != "1") return loadRows(cache).also { println("R46 [$label] ${it.size} rows read back from ${cache.name}") }
+        val out = rowsFresh(sw, label)
+        saveRows(cache, out.filterNotNull())
+        return out
+    }
+
+    private fun rowsFresh(sw: List<RealSwipe.Swipe>, label: String): List<Row?> {
         val fit = ev.calibrate(sw); val its = ev.items(sw, fit)
         val wo = weightsOld(); val wn = weightsNew()
         val threads = (System.getenv("REAL_THREADS")?.toIntOrNull() ?: Runtime.getRuntime().availableProcessors()).coerceAtLeast(1)
@@ -55,10 +86,11 @@ class R46NetLab {
             val xs = FloatArray(n) { i -> (item.xs[i] - aL) / (aR - aL) }; val ys = FloatArray(n) { i -> (item.ys[i] - aT) / (aB - aT) }
             val lo = FloatArray(cs.size) { -1e9f }; val ln = FloatArray(cs.size) { -1e9f }
             ShapeNet.trajectory(xs, ys, item.ts, n)?.let { tr -> val em = c.old.emissions(tr, c.kk, 26); for ((i, x) in cs.withIndex()) { val w = letters(x.text); if (w.isNotEmpty()) lo[i] = ShapeNet.ctcLogP(em, 26, w) } }
-            FutoNet.trajectoryOf(xs, ys, item.ts, n)?.let { tr -> val em = c.neu.emissions(tr, c.kk, 26); for ((i, x) in cs.withIndex()) { val w = letters(x.text); if (w.isNotEmpty()) ln[i] = Ctc.logP(em, 26, w, 32) } }
+            var emKeep = FloatArray(0)
+            FutoNet.trajectoryOf(xs, ys, item.ts, n)?.let { tr -> val em = c.neu.emissions(tr, c.kk, 26); emKeep = em.copyOf(); for ((i, x) in cs.withIndex()) { val w = letters(x.text); if (w.isNotEmpty()) ln[i] = Ctc.logP(em, 26, w, 32) } }
             val lnat = FloatArray(cs.size) { -1e9f }
             if (item.rawXs.size == n) FutoNet.trajectoryOf(item.rawXs, item.rawYs, item.ts, n)?.let { tr -> val em = c.neu.emissions(tr, OFFICIAL, 26); for ((i, x) in cs.withIndex()) { val w = letters(x.text); if (w.isNotEmpty()) lnat[i] = Ctc.logP(em, 26, w, 32) } }
-            Row(FloatArray(cs.size) { cs[it].score }, BooleanArray(cs.size) { String(GlideLetters.keyOf(cs[it].text)) == item.key }, IntArray(cs.size) { cs[it].text.length }, lo, ln, item.word, cs.map { it.text }, item.prev, lnat)
+            Row(FloatArray(cs.size) { cs[it].score }, BooleanArray(cs.size) { String(GlideLetters.keyOf(cs[it].text)) == item.key }, IntArray(cs.size) { cs[it].text.length }, lo, ln, item.word, cs.map { it.text }, item.prev, lnat, emKeep, item.key)
         }) }
         val out = jobs.map { it.get() }
         pool.shutdown()
