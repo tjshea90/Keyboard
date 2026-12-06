@@ -440,6 +440,7 @@ class GlideTyping(
                     // R47: the network reads the thumb the way the decoder has learned it (the single shift and the touch plane taken off every point); with nothing learned yet the raw path goes in unchanged
                     var nx = px; var ny = py
                     if (d.hasHabit) { nx = FloatArray(count); ny = FloatArray(count); d.corrected(px, py, count, nx, ny) }
+                    lastShapeInput = nx to ny
                     val o = net.rescore(nx, ny, pt!!, count, cands)
                     stats.onShapeModel(o.ran, o.changedFirst, o.millis)
                     if (o.ran) { if (o.millis > SHAPE_BUDGET_MS) shapeSlowStreak++ else shapeSlowStreak = 0; if (shapeSlowStreak >= 3) { shapeAutoOff = true; stats.onShapeAutoOff(o.millis) } }
@@ -511,6 +512,9 @@ class GlideTyping(
     }
 
     private var shapeNet: FutoStack? = null
+
+    /** For the tests (R47): the touch points the shape network was last handed (the habit-corrected path once a thumb habit is learned, else the raw one). */
+    @Volatile internal var lastShapeInput: Pair<FloatArray, FloatArray>? = null
 
     /** R30: the rescorer for [k] (built once per keyboard size; the weights are read and parsed on the first call: the executor's thread only). Null when the file is not shipped or damaged: glides then decode as before. */
     private fun shapeFor(k: GlideKeys): ShapeRescorer? {
