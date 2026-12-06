@@ -1125,6 +1125,12 @@ class KeysView(context: Context) : View(context) {
         for ((i, row) in rows.withIndex()) for ((j, k) in row.withIndex()) if (k.label == label && k.key != null) return rects[i][j].centerX to rects[i][j].centerY
         return null
     }
+    /** Tests: the centre of the first key that types [key] (the erase key, the shift key ...). */
+    fun centerOfKeyForTest(key: Key): Pair<Float, Float>? {
+        layoutKeys()
+        for ((i, row) in rows.withIndex()) for ((j, k) in row.withIndex()) if (k.key == key) return rects[i][j].centerX to rects[i][j].centerY
+        return null
+    }
     /** Tests: the drawn (and hit) box of the key labelled [label], in this view's pixels. */
     fun boxForTest(label: String): RectF? { layoutKeys(); for ((i, row) in rows.withIndex()) for ((j, k) in row.withIndex()) if (k.label == label && k.key != null) return rects[i][j].let { RectF(it.left, it.top, it.right, it.bottom) }; return null }
     fun bubbleTextForTest(): String? = if (bubbleKey != null) bubbleText else null
