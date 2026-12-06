@@ -356,6 +356,48 @@ class R46NetLab {
         println("R46 DEC McNEMAR open vs encoder+decoder: both right $both, only open $onlyOpen, only official $onlyDec, neither $neither;  z = %.2f".format((onlyDec - onlyOpen) / Math.sqrt((onlyOpen + onlyDec).toDouble())))
     }
 
+    /** The chosen setting (gamma, beta, w) against how often the network is asked: only where the shipped first choice is not ahead of the second by at least the gate. Needs the decoderLab's Kotlin chain (run it first in the same test run). */
+    @Test fun gateLab() {
+        assumeTrue("set REAL_SWIPES=1 R46=1", on)
+        val sets = slices()
+        val aL = keys.cx.min() - keys.keyW / 2; val aR = keys.cx.max() + keys.keyW / 2; val aT = keys.cy.min() - keys.keyH / 2; val aB = keys.cy.max() + keys.keyH / 2
+        val kk = FloatArray(52); for (k in 0 until 26) { kk[2 * k] = (keys.cx[k] - aL) / (aR - aL); kk[2 * k + 1] = (keys.cy[k] - aT) / (aB - aT) }
+        val enc = FutoNet.load(weightsNew()); val dec = FutoDecoder.load(File("../ime/src/main/assets/glide/futo_decoder.bin").readBytes())
+        for (rs in sets.values) for (r in rs) if (r.xy.size == 128) { val em = enc.emissions(r.xy, kk, 26); val ref = dec.refine(em, enc.coeff, enc.gate)
+            r.kdec = FloatArray(r.texts.size) { val w = letters(r.texts[it]); if (w.isEmpty()) -1e9f else Ctc.logP(ref, 26, w, 32) } }
+        for ((g, b, w) in listOf(Triple(0.5f, 1.0f, 2.0f), Triple(0.5f, 1.0f, 1.4f), Triple(0.4056f, 1.25f, 2.0f), Triple(0.7f, 0.7271f, 2.8f))) {
+            val p = FloatArray(64) { if (it == 0) 1f else Math.pow(it.toDouble(), g.toDouble()).toFloat() }
+            println("R46 GATE gamma $g beta $b w $w:")
+            for (gate in listOf(0.5f, 1f, 1.5f, 2f, 3f, 3.5f, 5f, 7f, 1e9f)) {
+                var asked = 0; var n = 0
+                val acc = evaluate(sets) { r, i ->
+                    val ask = r.score.size >= 2 && run { var a = -1e30f; var c = -1e30f; for (x in r.score) { if (x > a) { c = a; a = x } else if (x > c) c = x }; a - c < gate }
+                    if (i == 0) { n++; if (ask) asked++ }
+                    if (ask) r.score[i] + w * (r.kdec[i] / p[r.len[i].coerceAtMost(63)] + b * r.len[i]) else r.score[i]
+                }
+                println("   gate %7.1f: asked on %.1f%% of glides: ${acc.line()}".format(gate, 100.0 * asked / n))
+            }
+        }
+    }
+
+    /** Where does the time go on one glide (this x86 JVM, one thread, warm): encoder, decoder, and the CTC of 40 candidates. */
+    @Test fun costLab() {
+        assumeTrue("set REAL_SWIPES=1 R46=1", on)
+        val rs = slices()["dev"]!!.filter { it.xy.size == 128 }.take(150)
+        val aL = keys.cx.min() - keys.keyW / 2; val aR = keys.cx.max() + keys.keyW / 2; val aT = keys.cy.min() - keys.keyH / 2; val aB = keys.cy.max() + keys.keyH / 2
+        val kk = FloatArray(52); for (k in 0 until 26) { kk[2 * k] = (keys.cx[k] - aL) / (aR - aL); kk[2 * k + 1] = (keys.cy[k] - aT) / (aB - aT) }
+        val enc = FutoNet.load(weightsNew()); val dec = FutoDecoder.load(File("../ime/src/main/assets/glide/futo_decoder.bin").readBytes())
+        for (round in 0 until 3) {
+            var te = 0L; var td = 0L; var tc = 0L; var words = 0
+            for (r in rs) {
+                var t = System.nanoTime(); val em = enc.emissions(r.xy, kk, 26); te += System.nanoTime() - t
+                t = System.nanoTime(); val ref = dec.refine(em, enc.coeff, enc.gate); td += System.nanoTime() - t
+                t = System.nanoTime(); for (x in r.texts) { val w = letters(x); if (w.isNotEmpty()) { Ctc.logP(ref, 26, w, 32); words++ } }; tc += System.nanoTime() - t
+            }
+            println("R46 COST round $round: encoder %.2f ms, decoder %.2f ms, CTC of %.0f words %.2f ms per glide (this JVM, one thread)".format(te / 1e6 / rs.size, td / 1e6 / rs.size, words.toDouble() / rs.size, tc / 1e6 / rs.size))
+        }
+    }
+
     @Test fun officialAgainstOpen() {
         assumeTrue("set REAL_SWIPES=1 R46=1", on)
         val slices = (System.getenv("R46_SLICES") ?: "dev,test,dev2").split(',')
