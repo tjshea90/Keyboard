@@ -103,7 +103,7 @@ class StrokeStartTest {
 
     @Test fun aGlideThatStartsOnTheSpaceBarAndGoesUpOntoTheLettersIsAGlide() {
         val (v, r) = view(numberRow = false)
-        val (sx, sy) = at(v, " ")
+        val (sx, sy) = at(v, "space")
         stroke(v, sx - 60 * dp to sy, at(v, "b"), at(v, "u"), at(v, "t"))
         assertEquals("one glide", 1, r.glides.size)
         assertTrue("no space typed: ${r.keys}", r.keys.isEmpty())
@@ -111,14 +111,14 @@ class StrokeStartTest {
 
     @Test fun aSlideAlongTheSpaceBarStillMovesTheCursor() {
         val (v, r) = view(numberRow = false)
-        val (sx, sy) = at(v, " ")
+        val (sx, sy) = at(v, "space")
         stroke(v, sx to sy, sx + 40 * dp to sy, sx + 90 * dp to sy)
         assertTrue("the cursor moved: ${r.cursor}", r.cursor > 0); assertTrue(r.glides.isEmpty()); assertFalse(r.keys.contains(" "))
     }
 
     @Test fun aTapOnTheSpaceBarStillTypesASpace() {
         val (v, r) = view(numberRow = false)
-        val (x, y) = at(v, " "); down(v, x to y); up(v, x, y)
+        val (x, y) = at(v, "space"); down(v, x to y); up(v, x, y)
         assertEquals(listOf(" "), r.keys)
     }
 
