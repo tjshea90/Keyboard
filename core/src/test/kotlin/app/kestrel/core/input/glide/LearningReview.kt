@@ -68,7 +68,7 @@ object LearningReview {
         }
         for (line in lines) {
             if (line.isEmpty()) continue
-            if (line.startsWith("#") || line.startsWith("end ")) continue
+            if (line.startsWith("#") || line.startsWith("end ") || line.startsWith(LearnedExport.MAGIC)) continue
             val f = line.split(' ')
             var why: String? = null; var kind = ""
             when (f[0]) {
@@ -89,10 +89,8 @@ object LearningReview {
             if (why != null) { flags.add(Flag(line.take(120), kind, why)); dropped++ } else { out.append(line).append('\n'); kept++ }
         }
         val head = StringBuilder("${LearnedExport.MAGIC} ${LearnedExport.VERSION}\n# Cleaned by a review of the rare words learned from a few sightings; see research/R45-every-way-to-improve-glide.md section 5.2.\n")
-        // the original first line is the magic: the entry lines never contain it
-        val body = out.toString().lineSequence().filter { it.isNotEmpty() && !it.startsWith(LearnedExport.MAGIC) }.joinToString("\n")
-        val entries = body.lineSequence().count { it.isNotEmpty() }
-        return Result(flags, head.toString() + body + (if (body.isEmpty()) "" else "\n") + "end $entries\n", kept - 1.coerceAtLeast(0).let { 0 }, dropped)
+        val body = out.toString()
+        return Result(flags, head.toString() + body + "end $kept\n", kept, dropped)
     }
 
     private fun pairWhy(cx: Ctx, word: String, weight: Float): String? {
