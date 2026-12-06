@@ -1,0 +1,79 @@
+package app.kestrel.core.input.glide
+
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.util.Random
+
+/**
+ * R45 (owner 2026-12-06: "the word the ... it predicted thee. Thee is a very rare word"). TWIN words are words whose key path is the same once a doubled letter counts once ("the" / "thee", "to" / "too", "god" / "good", "of" /
+ * "off"): the finger draws ONE path for both (the decoder lays a repeated letter on one key, [GlideDecoder] loadLexicon), so the shape cost of the twins is IDENTICAL and only the language (frequency, the words before, what was learned)
+ * and the trained network can tell them apart. Probes, all skipped unless R45=1 (the real swipes also need REAL_SWIPES=1):
+ *  - [twinFamilies]: which twin groups the shipped list holds among its commonest words, with their frequencies;
+ *  - [simulatedThe]: simulated glides of "the" on three key sizes, after many words: which twin wins;
+ *  - [realTwins]: the whole shipped pipeline on real swipes: how often a rarer twin of the meant word comes first (with the network, without it, without the common-word guard).
+ */
+class R45TwinTest {
+    private val on = System.getenv("R45") == "1"
+    private val lex by lazy { GlideEval.loadLexicon() }
+
+    private fun collapsed(s: String): String { val k = GlideLetters.keyOf(s); val sb = StringBuilder(); var p = -1; for (b in k) { if (b.toInt() != p) sb.append(('a' + b.toInt())); p = b.toInt() }; return sb.toString() }
+    private fun ln(w: String): Float { val id = lex.idOf(w); return if (id < 0) -20f else lex.logProb(id) }
+
+    @Test fun twinFamilies() {
+        assumeTrue("set R45=1", on)
+        val groups = HashMap<String, MutableList<String>>()
+        for (id in 0 until lex.size) { val t = lex.text(id); if (t.length < 2 || !t.all { it in 'a'..'z' }) continue; groups.getOrPut(collapsed(t)) { ArrayList() }.add(t) }
+        val twins = groups.values.filter { it.size >= 2 }.map { g -> g.sortedByDescending { ln(it) } }
+        println("R45 twin groups in the list: ${twins.size} (words in them: ${twins.sumOf { it.size }})")
+        val important = twins.filter { ln(it[0]) > -9f }.sortedByDescending { ln(it[0]) }
+        println("R45 groups whose commonest member is above ln -9: ${important.size}")
+        for (g in important.take(120)) println("R45   " + g.take(5).joinToString("  ") { "${it}(%.1f)".format(ln(it)) })
+        // the rarer twin of a common word that is itself rare: the suspects
+        val sus = ArrayList<Triple<String, String, Float>>()
+        for (g in twins) { val a = g[0]; for (b in g.drop(1)) { val d = ln(a) - ln(b); if (ln(a) > -9f && d > 5f) sus.add(Triple(a, b, d)) } }
+        println("R45 pairs where a common word (ln > -9) has a twin at least 5 nats rarer: ${sus.size}")
+        println("R45   " + sus.sortedByDescending { it.third }.take(80).joinToString("  ") { "${it.first}/${it.second}(%.1f)".format(it.third) })
+    }
+
+    @Test fun simulatedThe() {
+        assumeTrue("set R45=1", on)
+        val geos = listOf("phone" to (292f to 161f), "tablet portrait" to (564f to 272f), "tablet landscape" to (916f to 272f))
+        val prevs = listOf<String?>(null, "of", "in", "to", "and", "is", "at", "on", "for", "with", "by", "from", "all", "was", "love", "i", "you", "see", "thank", "o", "unto", "hath", "art", "that", "what")
+        for ((name, wh) in geos) for (aim in listOf(6f, 10f, 14f)) {
+            val keys = GlideEval.keysFor(wh.first, wh.second)
+            val dec = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitch))
+            val sim = GestureSim(keys, Random(3L + wh.first.toLong() + aim.toLong()))
+            val noise = SimNoise.aim(aim)
+            var n = 0; var thee = 0; var other = 0
+            val wrong = HashMap<String, Int>()
+            for (prev in prevs) for (i in 0 until 60) {
+                val path = sim.path("the", noise) ?: continue
+                val c = dec.decode(path.xs, path.ys, path.xs.size, listOf<GlideLexicon>(lex), prev, 3)
+                n++; val f = c.firstOrNull()?.text ?: continue
+                if (f == "thee") thee++ else if (f != "the") { other++; wrong.merge(f, 1) { a, b -> a + b } }
+            }
+            println("R45 simulated 'the' on $name aim ${aim.toInt()} dp: n=$n thee=$thee other wrong=$other (${wrong.entries.sortedByDescending { it.value }.take(6).joinToString { it.key + ":" + it.value }})")
+        }
+    }
+
+    @Test fun realTwins() {
+        assumeTrue("set R45=1 REAL_SWIPES=1", on && System.getenv("REAL_SWIPES") == "1")
+        val rr = R42RealTest()
+        val files = rr.fetched()
+        val variants = listOf("full (decoder + network + guard)" to Pair(true, true), "no network" to Pair(false, true), "decoder alone (no network, no guard)" to Pair(false, false))
+        for ((label, v) in variants) {
+            val rows = rr.run(files, withNet = v.first, guard = v.second)
+            var twinWrong = 0; val pairs = HashMap<String, Int>()
+            var theN = 0; var theThee = 0; var theOther = HashMap<String, Int>()
+            for (r in rows) {
+                val got = r.c[0].text
+                val right = String(GlideLetters.keyOf(got)) == r.key
+                if (r.key == "the") { theN++; if (got == "thee") theThee++ else if (!right) theOther.merge(got, 1) { a, b -> a + b } }
+                if (!right && collapsed(got) == collapsed(r.word)) { twinWrong++; pairs.merge("${r.word}->$got", 1) { a, b -> a + b } }
+            }
+            println("R45REAL [$label] ${rows.size} swipes: first ${"%.2f".format(100.0 * rows.count { String(GlideLetters.keyOf(it.c[0].text)) == it.key } / rows.size)}%; wrong first choice that is a TWIN of the meant word: $twinWrong")
+            println("R45REAL   the twin slips: " + pairs.entries.sortedByDescending { it.value }.take(40).joinToString { "${it.key}:${it.value}" })
+            println("R45REAL   swipes meant 'the': $theN, answered 'thee': $theThee, other wrong: ${theOther.entries.sortedByDescending { it.value }.take(8).joinToString { it.key + ":" + it.value }}")
+        }
+    }
+}
