@@ -185,6 +185,13 @@ class KeysView(context: Context) : View(context) {
     private var glideEnabled = false
     private var suggestionsEnabled = false
     private var armed = false                   // the finger went down on a letter: it may turn into a glide
+    /**
+     * R45-3 (owner 2026-12-06: "it still frequently types one letter when I'm trying to glide type ... I am always glide typing"): the finger went down on a key that is NOT a letter (a digit of the number row, the comma, the full stop,
+     * the space bar) while glide is on. Such a touch used to follow the finger from key to key and type the key under it at the lift: for a word's glide that was its LAST letter. Now its points are recorded from the first moment, and when the
+     * finger reaches the letters (and has travelled at least [LEAD_GLIDE_DP]) the touch becomes a glide that starts at the first point on the letters. A press that never reaches the letters, a cursor slide on the space bar, a held key
+     * and the erase/shift/enter keys behave as before.
+     */
+    private var lead = false
     private var gliding = false
     private var glideDown: KeySpec? = null
     private var gx = FloatArray(256); private var gy = FloatArray(256); private var gt = LongArray(256); private var gn = 0       // (gt: when each point was touched, uptime ms: the shape network reads the timing of a glide)
@@ -931,7 +938,7 @@ class KeysView(context: Context) : View(context) {
 
     private fun pressDown(x: Float, y: Float, quiet: Boolean = false, at: Long = SystemClock.uptimeMillis(), noTap: Boolean = false) {
         handler.removeCallbacks(repeat); clearHold()
-        armed = false; gliding = false; stripDown = -1; pendingTap = null; this.noTap = noTap
+        armed = false; gliding = false; lead = false; stripDown = -1; pendingTap = null; this.noTap = noTap
         if (inStrip(y)) {                                             // the strip was touched: a toolbar icon or a guess
             toolDown = toolAt(x, y); stripDown = if (toolDown >= 0) -1 else chipAt(x, y); stripLong = false
             if (toolDown >= 0) haptic()
@@ -951,7 +958,31 @@ class KeysView(context: Context) : View(context) {
         if (glideEnabled && page == Page.LETTERS && pressedLetter != null) {
             armed = true; glideDown = k; addPoint(x, y, at)
             if (y < stripPx() + pad) listener?.onTouchNote(NOTE_PADDING_START)       // (a touch that used to hit the strip's padding and do nothing)
+        } else if (glideEnabled && page == Page.LETTERS && numberPad == Pad.NONE && k?.key is Key.Ch) {
+            lead = true; addPoint(x, y, at)                      // R45-3: not a letter, but a stroke that goes on to the letters is a glide (see [lead])
         }
+    }
+
+    /**
+     * R45-3: a touch that began on a digit, the comma, the full stop or the space bar has moved. Its points are kept; as soon as the finger is over a letter, has travelled [LEAD_GLIDE_DP] from where it landed and is not sliding the
+     * text cursor along the space bar, it is a glide that begins at its first point on the letters (what came before is the thumb landing high, on the number row or the gap above the top row). Returns true when the move is dealt with.
+     */
+    private fun leadMove(e: MotionEvent, i: Int, x: Float, y: Float): Boolean {
+        for (h in 0 until e.historySize) addPoint(e.getHistoricalX(i, h), e.getHistoricalY(i, h), e.getHistoricalEventTime(h))
+        addPoint(x, y, e.eventTime)
+        if (sliding) { lead = false; gn = 0; return false }                                  // the cursor slide goes on as before
+        if (!isLetter(keyAt(x, y))) return false
+        val dx = x - downX; val dy = y - downY; val lim = dp(LEAD_GLIDE_DP)
+        if (dx * dx + dy * dy < lim * lim) return false
+        var s = 0
+        while (s < gn && !isLetter(keyAt(gx[s], gy[s]))) s++                                  // the first point on the letters (the finger is on one now, so there is one)
+        if (s >= gn) return false
+        if (s > 0) { System.arraycopy(gx, s, gx, 0, gn - s); System.arraycopy(gy, s, gy, 0, gn - s); System.arraycopy(gt, s, gt, 0, gn - s); gn -= s }
+        lead = false; armed = true; glideDown = keyAt(gx[0], gy[0])
+        handler.removeCallbacks(spaceHold); handler.removeCallbacks(hold); spaceIsDown = false; spaceDown = false; sliding = false; spaceHeld = false
+        beginGlide(); dyn(); maybePreview()
+        listener?.onTouchNote(NOTE_LEAD_GLIDE)
+        return true
     }
 
     private fun pressMove(e: MotionEvent, i: Int) {
@@ -965,9 +996,11 @@ class KeysView(context: Context) : View(context) {
             if (gliding) { dyn(); maybePreview() }
             return
         }
+        if (lead && leadMove(e, i, x, y)) return
         if (pressedLetter != null) return                // (glide off) a letter: a tap types the letter it went down on
         if (spaceDown) {                                 // press the space key and slide sideways: the text cursor follows the finger
-            if (!sliding && Math.abs(x - slideStartX) > dp(SLIDE_START_DP)) { sliding = true; handler.removeCallbacks(spaceHold); slideAnchorX = x; litKey = down; dyn() }
+            // R45-3: a stroke that leaves the space bar upwards (towards the letters) is no cursor slide: it needs to be mostly sideways
+            if (!sliding && Math.abs(x - slideStartX) > dp(SLIDE_START_DP) && (!lead || Math.abs(x - slideStartX) > 1.5f * Math.abs(y - downY))) { sliding = true; handler.removeCallbacks(spaceHold); slideAnchorX = x; litKey = down; dyn() }
             if (sliding) {
                 val steps = ((x - slideAnchorX) / dp(SLIDE_STEP_DP)).toInt()
                 if (steps != 0) { slideAnchorX += steps * dp(SLIDE_STEP_DP); haptic(); listener?.onCursor(steps) }
