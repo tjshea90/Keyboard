@@ -19,9 +19,13 @@ class R46NetLab {
     private val cand = System.getenv("R46_CAND")?.toIntOrNull() ?: 40
     private val on get() = System.getenv("REAL_SWIPES") == "1" && System.getenv("R46") == "1"
 
-    class Row(val score: FloatArray, val hit: BooleanArray, val len: IntArray, val old: FloatArray, val neu: FloatArray, val meant: String, val texts: List<String>, val prev: String?)
+    class Row(val score: FloatArray, val hit: BooleanArray, val len: IntArray, val old: FloatArray, val neu: FloatArray, val meant: String, val texts: List<String>, val prev: String?, val nat: FloatArray = FloatArray(0))
 
     private class Ctx(val old: ShapeNet, val neu: FutoNet, val dec: GlideDecoder, val kk: FloatArray)
+
+    /** FUTO's own key centres for a..z on the unit square (the model card's table): the frame the official network was trained in. */
+    private val OFFICIAL = floatArrayOf(0.10f, 0.500f, 0.60f, 0.833f, 0.40f, 0.833f, 0.30f, 0.500f, 0.25f, 0.167f, 0.40f, 0.500f, 0.50f, 0.500f, 0.60f, 0.500f, 0.75f, 0.167f, 0.70f, 0.500f, 0.80f, 0.500f, 0.90f, 0.500f, 0.80f, 0.833f,
+        0.70f, 0.833f, 0.85f, 0.167f, 0.95f, 0.167f, 0.05f, 0.167f, 0.35f, 0.167f, 0.20f, 0.500f, 0.45f, 0.167f, 0.65f, 0.167f, 0.50f, 0.833f, 0.15f, 0.167f, 0.30f, 0.833f, 0.55f, 0.167f, 0.20f, 0.833f)
 
     private fun letters(t: String) = IntArray(t.count { it in 'a'..'z' }).also { var i = 0; for (c in t) if (c in 'a'..'z') it[i++] = c - 'a' }
 
@@ -52,7 +56,9 @@ class R46NetLab {
             val lo = FloatArray(cs.size) { -1e9f }; val ln = FloatArray(cs.size) { -1e9f }
             ShapeNet.trajectory(xs, ys, item.ts, n)?.let { tr -> val em = c.old.emissions(tr, c.kk, 26); for ((i, x) in cs.withIndex()) { val w = letters(x.text); if (w.isNotEmpty()) lo[i] = ShapeNet.ctcLogP(em, 26, w) } }
             FutoNet.trajectoryOf(xs, ys, item.ts, n)?.let { tr -> val em = c.neu.emissions(tr, c.kk, 26); for ((i, x) in cs.withIndex()) { val w = letters(x.text); if (w.isNotEmpty()) ln[i] = Ctc.logP(em, 26, w, 32) } }
-            Row(FloatArray(cs.size) { cs[it].score }, BooleanArray(cs.size) { String(GlideLetters.keyOf(cs[it].text)) == item.key }, IntArray(cs.size) { cs[it].text.length }, lo, ln, item.word, cs.map { it.text }, item.prev)
+            val lnat = FloatArray(cs.size) { -1e9f }
+            if (item.rawXs.size == n) FutoNet.trajectoryOf(item.rawXs, item.rawYs, item.ts, n)?.let { tr -> val em = c.neu.emissions(tr, OFFICIAL, 26); for ((i, x) in cs.withIndex()) { val w = letters(x.text); if (w.isNotEmpty()) lnat[i] = Ctc.logP(em, 26, w, 32) } }
+            Row(FloatArray(cs.size) { cs[it].score }, BooleanArray(cs.size) { String(GlideLetters.keyOf(cs[it].text)) == item.key }, IntArray(cs.size) { cs[it].text.length }, lo, ln, item.word, cs.map { it.text }, item.prev, lnat)
         }) }
         val out = jobs.map { it.get() }
         pool.shutdown()
@@ -77,7 +83,7 @@ class R46NetLab {
 
     private fun order(r: Row, net: Int, w: Float?): List<Int> {
         val m = r.score.size
-        val s = FloatArray(m) { i -> val l = if (net == 1) r.old[i] else if (net == 2) r.neu[i] else 0f; if (net == 0) r.score[i] else if (w == null) l else r.score[i] + w * l }
+        val s = FloatArray(m) { i -> val l = if (net == 1) r.old[i] else if (net == 2) r.neu[i] else if (net == 3) r.nat[i] else 0f; if (net == 0) r.score[i] else if (w == null) l else r.score[i] + w * l }
         return (0 until m).sortedByDescending { s[it] }
     }
 
@@ -89,6 +95,8 @@ class R46NetLab {
         println("R46 [$label] shipped decoder alone        ${rank(rs, 0, null)}")
         println("R46 [$label] OPEN network alone           ${rank(rs, 1, null)}")
         println("R46 [$label] OFFICIAL network alone       ${rank(rs, 2, null)}")
+        println("R46 [$label] OFFICIAL, its own frame      ${rank(rs, 3, null)}   (the corpus' canvas and FUTO's key table: no calibration, no letter box)")
+        for (w in listOf(0.35f, 0.5f, 0.7f, 1f)) println("R46 [$label] hybrid w=%.2f   official in its own frame: %s".format(w, rank(rs, 3, w)))
         for (w in listOf(0.25f, 0.35f, 0.5f, 0.7f, 1f, 1.4f, 2f)) println("R46 [$label] hybrid w=%.2f   open: %s | official: %s".format(w, rank(rs, 1, w), rank(rs, 2, w)))
         // short words: a short word (<= 4 letters) meant and a word 2+ letters longer chosen
         fun s2l(net: Int, w: Float?): Int = ok.count { r -> r.meant.length <= 4 && order(r, net, w)[0].let { b -> !r.hit[b] && r.len[b] - r.meant.length >= 2 } }
