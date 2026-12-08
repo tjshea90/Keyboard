@@ -39,6 +39,16 @@ class DiagnosticsTest {
         assertTrue(t, t.contains("erase pressed during the other thumb's glide 5 times") && t.contains("was kept 6 times") && t.contains("7 touches began in the margin"))
     }
 
+    @Test fun theTouchLineCountsTheOneLetterSuspectsAsNumbersOnly() {
+        val s = InputStats()
+        s.leadGlides = 3; s.noteTapMoved(20); s.noteTapMoved(45); s.noteTapMoved(60); s.noteTapMoved(100); s.noteTapMoved(250); s.retouches = 4; s.retouchesAfterGlide = 1; s.cancels = 2; s.cancelsWhileGliding = 1; s.noWordGlides = 7
+        val t = Diagnostics.text(app, s, "", false)
+        assertTrue(t, t.contains("3 strokes began on a digit, comma, full stop or the space bar and were turned into glides"))
+        assertTrue(t, t.contains("5 letter presses moved a little but were typed as that one letter (moved under 3 dp: 1, 3-5 dp: 1, 5-8 dp: 1, 8-12 dp: 1, 12 dp or more: 1)"))
+        assertTrue(t, t.contains("4 times the screen dropped a finger and found it again at once (1 of them right after a glide)") && t.contains("2 touches were cancelled by the system (1 of them during a glide)"))
+        assertTrue(t, t.contains("7 glides got no word at all"))
+    }
+
     @Test fun beforeAnyGlideItSaysSo() { assertTrue(Diagnostics.text(app, InputStats(), "", false).contains("glide: no glide yet")) }
 
     @Test fun nothingTypedCanReachTheText() {
