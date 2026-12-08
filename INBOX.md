@@ -1024,3 +1024,26 @@ When you build this, make sure to use its models and library in swoop and turn a
 ```
 Is it possible to improve the new futo engine even further, such as by constantly learning from my use as i type or uploading to ai
 ```
+
+## 2026-12-08T06:48:50Z
+```
+The following came from gemini. Do not assume it is correct. See if any claims have merit.
+
+I checked your Keyboard repo (branch ccr-c57dc9d3-149psl, last updated Nov 17). Good news first: the touch capture already grabs full high-rate swipe points, so that part is solid. Also, your earlier zip got blocked because the repo includes a dev signing file (swoop-dev.p12) — I didn't open it.
+
+Here is what will improve glide accuracy most, from quick fixes to bigger upgrades (all 100% offline, no internet permission needed):
+
+1. Fix the bug that scrambles what Swoop learns. When you swipe two words in a row without tapping space, the app decodes the new word first — overwriting the saved swipe path and shape — and only afterward confirms the previous word. So the old word learns the new word's swipe shape, weakens the new word's real shape, and pulls your thumb-offset habit toward the wrong keys. Picking a word from the suggestion strip also updates the thumb offset twice. That's a big reason fixing words like "fir" to "for" hasn't stuck well. Once Claude fixes this (confirm the previous word before running decode, and skip the duplicate thumb update on strip picks), tap "Forget what the keyboard learned" in Settings once to clear out the mixed-up shapes.
+
+2. Let common words win close ties. When a swipe looks neat, the decoder turns word-frequency help almost all the way down (the floor is 0.12), so rare neighbor-key words like "fir" still beat everyday words like "for". Raising that floor helps right away.
+
+3. Match keyboard height separately from width. The remembered-shape code already scales vertical distance by row height, but the main decoder uses horizontal key width for both directions. If you resize the keyboard's height, up-and-down accuracy gets skewed.
+
+4. A few quick math and word-list fixes. Two-word pair odds divide only by the listed pairs instead of a word's total count (over-boosting random pairs after uncommon words), and newly added personal words get weighted way too high. Adding slightly more wiggle room at the start and end of a swipe for thumb lift-off hooks (right now it only allows 1 of 48 points), saving touch timestamps so pauses and sharp corners count more, checking for double-letter pauses ("to"/"too" and "of"/"off" currently look identical), and checking letter order in the top-200 first pass will cut down misses on sloppy or longer words.
+
+5. Biggest jump overall (already outlined in your repo's PREDICTION-SOURCES.md). Right now Swoop is only tuned on fake simulated swipes and uses a book-English word list with no 3-word context. Tuning it offline against the free FUTO 1M real-swipe dataset, swapping in casual texting word frequencies plus 3-word phrases, and later adding a tiny (~1 MB) offline trained swipe model in Kotlin will beat hand-tweaked math rules by a wide margin.
+
+I can only read a copy from here, so Claude will need to make the changes. Tell Claude to fix #1 first — the bug is in KeyboardPresenter.kt (onGlideEnd), GlideSession.kt (onDecoded and pick), and GlideSupport.kt (decode). The other quick fixes are in GlideDecoder.kt, Lexicon.kt (LexiconFile.build), and GlideSupport.kt (UserWords).
+
+(Gemini 4 Neon, xhigh)
+```
