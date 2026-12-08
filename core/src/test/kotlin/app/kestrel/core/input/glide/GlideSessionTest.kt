@@ -56,8 +56,8 @@ class GlideSessionTest {
 
     @Test fun aWordPickedFromTheStripMovesTheThumbHabitOnceNotAgainWhenItStays() {          // R48
         val e = Env(); e.glide("for")
-        val other = e.ui.words.drop(1).firstOrNull() ?: return          // (a strip with one word has nothing to pick)
-        assertTrue(e.s.pick(other))
+        val other = e.ui.words.drop(1).firstOrNull(); assertNotNull("the strip offers a second word: ${e.ui.words}", other)
+        assertTrue(e.s.pick(other!!))
         val afterPick = e.habits.size
         assertTrue("the pick moved the habit", afterPick >= 1)
         e.key(Key.Ch(" "))                                              // the picked word stays in the text
