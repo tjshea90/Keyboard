@@ -2306,3 +2306,24 @@
 >   - Say if you want the 400 MB language model (I'd leave it out).
 >   - I'll delete the old leftover browser keyboard code next. You won't see any change.
 <!-- sha:ccff3e3263f5 -->
+
+## 2026-12-08T07:06:03Z
+> Gemini's first point is real and I've fixed it. I checked the other claims against the current code, and the rest are stale, unproven or already done. The change is saved and pushed, but it is not in a release yet. I haven't tried it on the tablet or the phone. Tests only: all 800 core tests and all 392 phone-side tests pass.
+>
+> **What was real and is now fixed**
+> - **Swiping two words in a row:** the keyboard read the new swipe before it finished learning from the old one. So the old word was taught the new word's thumb position and shape. In my test, the thumb offset learned for the first word came out ten times too large (0.42 key widths instead of 0.004). The remembered shape was also lost. The keyboard now learns each swipe from that swipe's own path.
+> - **Picking a word from the strip moved the thumb offset twice.** It now moves once.
+> - **Why the old tests missed it:** the test helper pressed a key between swipes, which hid the problem. Real swipes have no key in between.
+> - **Old mixed-up learning:** that stays until it fades or you tap "Forget what the keyboard learned" in Settings. That button erases everything good it learned too, so I'd only use it if you want a clean start.
+>
+> **What wasn't right or wasn't needed**
+> - **The "0.12 floor" is stale.** The keyboard uses 0.45, plus guards that stop rare words beating everyday ones. So "fir" beating "for" is not caused by that floor.
+> - **Height versus width is true but not shown to be a bug.** The keyboard measures distance the same in both directions, which matches how a thumb actually scatters. I changed nothing without measurements on real swipes.
+> - **Pair odds and personal-word weight:** the pair maths is as Gemini described, but the language model file now covers it. The personal-word weight has no evidence behind it. I changed neither, because that would mean committing a new big word-list file for a guess.
+> - **Timestamps, double letters, the FUTO data and a trained swipe model are already done.** Those were earlier work.
+> - **Gemini's repo review was of a 17 November copy** and has fallen behind your current version (alpha23).
+>
+> **What I need from you:** do you want this fix released as a new version? I haven't released it or bumped the version.
+>
+> The claim-by-claim notes are in `research/R48-second-opinion-check.md`.
+<!-- sha:0516fc970d62 -->
