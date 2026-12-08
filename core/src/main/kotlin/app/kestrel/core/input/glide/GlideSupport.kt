@@ -320,6 +320,16 @@ class GlideTyping(
     }
     private var personalDirty = false
     private var lastSaveAt = 0L
+    /**
+     * R48: the last few real glides (path and shape), newest last. Glide B is decoded on the engine's thread BEFORE the keyboard confirms glide A (nothing was typed between them), and the decoder's working state
+     * and [lastPrint] are B's by then: what A teaches (thumb habit, touch plane, remembered shape) must be measured on A's own path. Executor thread.
+     */
+    private class Past(val serial: Int, val xs: FloatArray, val ys: FloatArray, val count: Int, val print: FloatArray?)
+    private val past = ArrayList<Past>()
+    private fun remember(serial: Int, xs: FloatArray, ys: FloatArray, count: Int, print: FloatArray?) {
+        past.add(Past(serial, xs, ys, count, print)); if (past.size > PAST_KEPT) past.removeAt(0)
+    }
+    private fun pastOf(serial: Int): Past? = if (serial <= 0) null else past.firstOrNull { it.serial == serial }
     private var lastPrint: FloatArray? = null     // the shape of the last real glide (executor thread): what a kept, picked or corrected word is remembered with
     private var deletedPrint: FloatArray? = null  // the shape of the glide whose word was just deleted: what the word typed in its place may have been meant by
     private var deletedGuess: String? = null
@@ -458,6 +468,7 @@ class GlideTyping(
             stats.onDecoded(ms, r.isNotEmpty())
             if (r.isNotEmpty() && personal.weightOf(r[0].text) > 0f) stats.onLearnedTop()
             lastPrint = d.lastPrint
+            remember(my, px, py, count, d.lastPrint)
             if (d.lastPatternLifted) stats.onShape(d.lastPatternFlipped)
             done(GlideResult(r, ms, true, lm, ordered.drop(3), my))
             // R27a: AFTER the answer is out (no added delay), the same glide through a decoder that has learned nothing: how often does learning change the first word?
@@ -699,7 +710,7 @@ class GlideTyping(
             if (dictionary.isBlocked(word)) return@execute
             personal.add(prev, word, weight, prev2)
             if (guessed != null) personal.addConfusion(guessed, word, guessedWeight) // the keyboard guessed [guessed] and the person meant [word]: a correction
-            if (fromGlide) learnShape(word, weight, guessed != null, afterUndo)
+            if (fromGlide) learnShape(word, weight, guessed != null, afterUndo, pastOf(serial)?.print ?: lastPrint)
             personalDirty = true
             stats.onLearned(personal.wordCount, personal.pairCount, personal.confusionCount, personal.tripleCount, personal.patterns.patternCount, personal.patterns.wordCount)
             val now = System.nanoTime() / 1_000_000
@@ -712,8 +723,7 @@ class GlideTyping(
      * drawn like this before less sure; after a deletion the shape of the DELETED glide is remembered for [word] too when it could have been meant for it (the first try was just sloppier).
      * Runs on the executor's thread.
      */
-    private fun learnShape(word: String, weight: Float, corrected: Boolean, afterUndo: Boolean) {
-        val pr = lastPrint
+    private fun learnShape(word: String, weight: Float, corrected: Boolean, afterUndo: Boolean, pr: FloatArray?) {
         if (pr != null) { personal.patterns.add(word, pr, weight); personal.patterns.contradict(word, pr, if (corrected) 2f else 0.7f) }
         if (afterUndo) shapeOfDeleted(word)
     }
@@ -827,7 +837,11 @@ class GlideTyping(
             val lex: GlideLexicon; val id: Int
             val mi = m.idOf(word)
             if (mi >= 0) { lex = m; id = mi } else { val ui = u?.idOf(word) ?: -1; if (ui < 0 || u == null) return@execute; lex = u; id = ui }
+            // R48: measured on the path of the glide that gave this word (a later glide may have been decoded since). The habit as it is NOW is taken off that path, so a second lesson from the same glide only adds what is left.
+            val own = pastOf(serial)
+            if (own != null && !d.restorePath(own.xs, own.ys, own.count)) return@execute
             d.learnFrom(lex, id)
+            if (own != null) past.lastOrNull()?.let { d.restorePath(it.xs, it.ys, it.count) }          // the working state is the newest glide's again (the glide training's teach() relies on that)
             thumbMoved(d, habit)
         }
     }
@@ -883,6 +897,8 @@ class GlideTyping(
         const val KEEP_HIGH = -8.5f
         const val KEEP_MIN = 0.1f
         private const val SAVE_EVERY_MS = 10_000L
+        /** R48: how many recent glides keep their path and shape for a late lesson. */
+        private const val PAST_KEPT = 4
         /** The engine is asked for this many more guesses than are shown, so that removing the words the person blocked still leaves a full strip. */
         private const val EXTRA_FOR_BLOCKED = 4
         /** R30: how many of the shipped decoder's words the shape network may re-rank (measured with 40: the right word is among them in 97 % of real swipes). */
