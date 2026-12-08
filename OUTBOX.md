@@ -2327,3 +2327,24 @@
 >
 > The claim-by-claim notes are in `research/R48-second-opinion-check.md`.
 <!-- sha:0516fc970d62 -->
+
+## 2026-12-08T07:39:31Z
+> The fix is released as version 0.7.0-alpha24. GitHub's checks, full test run and signed build all passed, and the APK is about 21 MB.
+>
+> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha24
+>
+> **What changed for you**
+> - When you swipe two words in a row without pressing space, the keyboard now learns each word from that word's own swipe. Before, the first word was taught the second swipe's finger path.
+> - Picking a word from the suggestion strip now adjusts where it thinks your thumb lands once, not twice.
+>
+> **What this means in use:** the keyboard's learning about your thumb and your swipe shapes should get cleaner from now on. Mistakes it already learned stay until they fade. "Forget what the keyboard learned" in Settings would clear them, but it also erases everything good it learned, so I'd only use it if you want a clean start.
+>
+> **What was not run:** I haven't tried this version on the tablet or the phone. It passed the automated tests on GitHub only.
+>
+> I've written down your rule that every finished change goes out as a new version, so future sessions will follow it.
+>
+> **Still waiting on you:**
+> - A longer glide-training file from the tablet (500 or more swipes, from Settings → Help → Glide training). I'd use it to test the keyboard on your own hand.
+> - A yes or no on whether you want a "Save my glide mistakes" button.
+> - The Diagnostics screen after about a day on this version. Include the average and worst glide time on the tablet. If the average is over about 300 ms, the next job is speed.
+<!-- sha:2224ce181d69 -->
