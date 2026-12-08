@@ -343,4 +343,4 @@
 
 ## Owner batch R49 (2026-12-08): release R48 + standing rule
 - [~] R49 OWNER 2026-12-08, his words: "Yes, always release updates as new versions" = (a) release the R48 fix now as swoop-v0.7.0-alpha24 (code 35); (b) STANDING RULE: every finished code change reaches him as a NEW version through the release order (bump, ship.sh, android.yml, record-release), never left unreleased on a branch.
-  - [ ] R49-1 release alpha24: ship.sh, dispatch android.yml, wait for green, record-release, give him the Release link in plain words (what changed in his terms, what was NOT run on the tablet/phone)
+  - [x] R49-1 release alpha24: ship.sh, dispatch android.yml, wait for green, record-release, give him the Release link in plain words (what changed in his terms, what was NOT run on the tablet/phone) - Actions run 48010184065 green (check, test-jvm, build), release swoop-v0.7.0-alpha24 code 35 recorded in BUILDLOG.md
