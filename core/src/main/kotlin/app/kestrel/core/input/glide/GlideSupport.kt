@@ -306,6 +306,7 @@ class GlideTyping(
     private var loading = false
     private var lastUserWords = 0
     @Volatile private var personal = PersonalModel()
+    internal fun personalForTest() = personal
     private var personalLoaded = false
     private var ownRef: UserWords? = null
     private val suggestSeq = java.util.concurrent.atomic.AtomicInteger()
@@ -692,7 +693,7 @@ class GlideTyping(
      * The person's own choice: [word] was meant (after [prev] when known). [weight] 1 = it was kept or typed, 3 = the person CHOSE it over the keyboard's first guess (or replaced a deleted word by it). The next
      * glides lean towards it; the table is saved now and then, and at [saveLearned].
      */
-    fun learn(prev: String?, word: String, weight: Float, prev2: String? = null, guessed: String? = null, guessedWeight: Float = 1f, fromGlide: Boolean = false, afterUndo: Boolean = false) {
+    fun learn(prev: String?, word: String, weight: Float, prev2: String? = null, guessed: String? = null, guessedWeight: Float = 1f, fromGlide: Boolean = false, afterUndo: Boolean = false, serial: Int = 0) {
         executor.execute {
             ensurePersonal(); ensureDictionary()
             if (dictionary.isBlocked(word)) return@execute
@@ -818,7 +819,7 @@ class GlideTyping(
     }
 
     /** The person kept [word] (the best candidate: the decoder learns where their finger lands. [habit] gets the new habit in pitches. */
-    fun accepted(word: String, habit: (FloatArray) -> Unit) {
+    fun accepted(word: String, serial: Int = 0, habit: (FloatArray) -> Unit) {
         executor.execute {
             val d = decoder ?: return@execute
             val m = main ?: return@execute
