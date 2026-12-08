@@ -734,3 +734,123 @@ This session's worker process was restarted. If your previous turn was already c
 ```
 Try again
 ```
+
+## 2026-12-01T16:53:46Z
+```
+Research online if there is anything else that can be done to improve prediction for glide typing. Are there glide studies or models or word studies on which words commonly come after other words? Sometimes the keyboard corrects a word before the latest word incorrectly which didn't need correction in the first place. Sometimes it predicts rare strange words that make no sense, for example i just typed the word in and it typed iv.
+
+(Vigilant Lite message 138f. When you have completely finished and written your final answer, end it with the line [done 138f].)
+```
+
+## 2026-12-01T20:52:12Z
+```
+What should i send you from this site for the best keyboard improvements
+
+(Vigilant Lite message 05d4. 3 file(s) are attached to this message. Before answering, download each with its command below and read it. Never commit them to the repository or repeat their address.
+curl -fsS --create-dirs -o /tmp/attachments/1-Screenshot_20261201-155038.png [attachment address removed: it was a private drop link]
+curl -fsS --create-dirs -o /tmp/attachments/2-Screenshot_20261201-155033.png [attachment address removed: it was a private drop link]
+curl -fsS --create-dirs -o /tmp/attachments/3-Screenshot_20261201-155026.png [attachment address removed: it was a private drop link]
+When you have completely finished and written your final answer, end it with the line [done 05d4].)
+```
+
+## 2026-12-01T21:24:08Z
+```
+Can i upload it to the vps and then you download it there
+
+(Vigilant Lite message 7850. When you have completely finished and written your final answer, end it with the line [done 7850].)
+```
+
+## 2026-12-01T22:30:08Z
+```
+I put the file in the to claude section of the vps
+```
+
+## 2026-12-01T22:59:11Z
+```
+[REDACTED-KEY]
+```
+
+## 2026-12-01T23:02:29Z
+```
+File size doesn't matter. Make the apk big if it improves prediction 
+```
+
+## 2026-12-02T02:20:02Z
+```
+Is there a way you can implement this even on the lightweight 2gb ram tablet 
+
+the "64k words, 3-gram, large" row (400 MB) would improve prediction further, but it needs a different loading approach because memory, not APK size, is the limit. Say so if you want it.
+```
+
+## 2026-12-02T03:08:40Z
+```
+Is there a way i can command the server itself to download it instead of me downloading it then uploading it to the server 
+```
+
+## 2026-12-02T04:37:07Z
+```
+How do i send the 400mb file to my server. The vigilant lite says it's too big 
+```
+
+## 2026-12-02T04:38:52Z
+```
+Can't i send it using termux
+```
+
+## 2026-12-02T04:47:02Z
+```
+I put the file here but i don't know where it is
+```
+
+## 2026-12-02T04:50:05Z
+```
+How can i upload it from my phone while logged in ssh as root on the vps 
+```
+
+## 2026-12-02T04:52:58Z
+```
+This is so stupid. I'm just trying to have claude get the file. Why is it so hard 
+```
+
+## 2026-12-02T04:59:30Z
+```
+Stop talking to me like this:
+
+Your yes or no on R41.
+
+I speak English. What the fuck is r41
+```
+
+## 2026-12-02T05:02:39Z
+```
+I told you a million times i want swoop and the browser keyboard to be identical at all times. Identical mirrors. The same app. The same keyboard 
+```
+
+## 2026-12-02T05:34:33Z
+```
+Just make the browser adopt swoop. There shouldn't  be two different keyboards at all. The browser always uses swoop 
+```
+
+## 2026-12-02T05:41:47Z
+```
+The 400mb file is on the server. Fetch it and study if it can improve the keyboard 
+```
+
+## 2026-12-02T05:48:53Z
+```
+[REDACTED-KEY]
+```
+
+## 2026-12-02T06:09:29Z
+```
+Swoop 0.7.0-alpha20 (code 31)
+Android 10 (API 29), 711
+keyboard switched on: true, chosen now: true
+memory: process 83 MB, java heap 58 of 128 MB
+safe layout (crash-loop guard): off
+glide engine ready: true
+glide: Glide typing: 524 glides: best word kept 388 (95 %), another candidate picked 3, deleted right away 17, word before fixed by the next word 1 times; learning changed the first guess 56 times (you kept the learned word 28 times, you picked the plain decoder's word 4 times), strip taps after a glide: replaced the glided word 11 times (2 of them because the tapped word looked like it and was far likelier, 0 after the keyboard lost the glide), added a next word 1 times, kept glides of rare words learned only lightly 69 times, a much commoner word put before a rare first guess 3 times, a rare answer replaced by a commoner word the first look had dropped 4 times, a rare word came first 16 times (your own use had lifted 12 of them), kept glides learned lightly because only learning put a rarer word first 8 times; decode avg 190 ms, worst 613 ms; shape model loaded in 81 ms, asked about 202 glides (avg 270 ms, worst 454 ms), skipped 322 (shipped answer clearly ahead), changed the first word 38 times; word shown 195 ms after the lift (worst 615 ms); live preview 1991 times, avg 76 ms; word list 140494 words ready after 395 ms, language model with 1901 thousand word pairs and 2271 thousand word triples ready after 804 ms, first decode (warm-up) 283 ms; thumb habit x -30.3 y -8.6 dp, touch plane up to 17.2 dp; own words 79; learned 2027 words and 8095 word pairs from your typing, a learned word was the first guess 475 times; 1610 corrections and 9600 three-word phrases remembered; 1391 glide shapes of 777 words remembered, a remembered shape helped 268 times and changed the first guess 6 times; tap typing: 44 words learned, suggestions made 1386 times (avg 36 ms, worst 941 ms), 9 picked from the strip, 0 erased and retyped; automatic fixes 1, taken back 1; a deleted word came up first again and went to second place 3 times
+input: keys 554, backspaces 286, enters 28, glides 524, picks 21, cursor moves 25, foreign changes 43, resyncs 1
+touch: 524 glide strokes, avg 42 touch points in 628 ms (a point every 15.2 ms), first move after avg 89 ms (worst 181 ms); second thumb took over 0 times, a resting second finger was ignored 0 times; 0 strokes began on the padding above the top row; erase pressed during the other thumb's glide 0 times, a finger that landed during a glide and moved later was kept 0 times, 0 touches began in the margin beside a squeezed keyboard
+(numbers only: this text never contains anything you typed)
+```
