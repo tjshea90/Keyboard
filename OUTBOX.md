@@ -2388,3 +2388,7 @@
 ## 2026-12-10T04:55:11Z
 > Waiting on the full core suite. It's the last check before the Android tests, lint and the release.
 <!-- sha:b9fd8832dbd3 -->
+
+## 2026-12-10T05:05:35Z
+> The Android tests and lint are running. When they finish I'll check the results and go ahead with the release if they're clean.
+<!-- sha:d55ee546d504 -->
