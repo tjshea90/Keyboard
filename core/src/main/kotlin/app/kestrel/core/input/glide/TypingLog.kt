@@ -228,7 +228,7 @@ class TypingLog(
         }
 
         /** Reads a saved list; anything that does not parse is skipped (a damaged line never loses the rest). */
-        fun parse(text: String?, clock: () -> Long = { System.currentTimeMillis() }): List<Entry> {
+        fun parse(text: String?): List<Entry> {
             if (text.isNullOrEmpty()) return emptyList()
             val out = ArrayList<Entry>()
             var first = true
