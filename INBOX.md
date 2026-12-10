@@ -1072,3 +1072,8 @@ Is it done
 ```
 Is it done yet
 ```
+
+## 2026-12-10T06:15:30Z
+```
+The new typing check which keeps  a private list of words so far works well. I would like for it to keep all typed words and numbers for context, even when i use private mode in my kestrel browser, because i am building the browser and want to diagnose both regular and private tabs. Keep the words list up to 5000 words. I am not worried about privacy because this is my personal device that only i use at any time. Also, sometimes if i type fast a strange glitch happens that enters  the second word before the first word  that i typed in 
+```
