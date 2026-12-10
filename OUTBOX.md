@@ -2396,3 +2396,14 @@
 ## 2026-12-10T05:13:02Z
 > The release build is running on GitHub. When it finishes green, I'll record it and send you the download link.
 <!-- sha:25dc35898cd3 -->
+
+## 2026-12-10T05:22:57Z
+> Not yet. The GitHub build is still running: the quick check passed and the test stage is in progress. The APK build and signing come after that.
+>
+> The code is finished and tested here. These passed:
+> - 826 core tests.
+> - The Android tests, after I fixed one real bug the tests caught.
+> - Lint.
+>
+> The release link will only work once the build is green, so I won't give it to you before then. As soon as it finishes I'll record the release and send you the link in plain text.
+<!-- sha:71c909a67f7d -->
