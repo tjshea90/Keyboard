@@ -1,21 +1,22 @@
-# CHECKPOINT 1785 — read me first, then TASKS.md
+# CHECKPOINT 1805 — read me first, then TASKS.md
 
-**Written:** 2026-12-10T05:12:50Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `ccr-baedc48a-h2ccws` · **builds on:** `e7184da` (this checkpoint is the commit after it)
+**Written:** 2026-12-10T06:16:29Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `ccr-1aea65d8-lrmn24` · **builds on:** `78a42c1` (this checkpoint is the commit after it)
 
 ## Just done
-dispatched android.yml for swoop-v0.7.0-alpha25 (code 36): run id 48477760069
+R51 written into TASKS (owner: typing check keeps private-tab words+numbers, 5000, fast-typing order glitch)
 
 ## Do this next
-wait until run 48477760069 is success (gh api repos/tjshea90/Keyboard/actions/runs/48477760069 --jq .conclusion), then bash tools/record-release.sh swoop-v0.7.0-alpha25 'Typing check: private list of typed words in order with ticks/crosses, press and hold removes a word', then give the owner https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha25 in plain words
+R51-1/2: edit TypingLog.kt clean()/max, FieldInfo learningAllowed gating in GlideSession/TypingLearner; R51-3: investigate word-order glitch in KeysService/GlideSession commit paths
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
 ## Uncommitted right now
-    (nothing — the tree is clean as of this checkpoint)
+     M TASKS.md
 
 ## Last ten checkpoints
 ```
+  e1a45e5 ckpt 1785: dispatched android.yml for swoop-v0.7.0-alpha25 (code 36): run id 48477760069
   e7184da ckpt 1784: gated swoop-v0.7.0-alpha25 (ime code 36) and pushed it: handoff self-test, un
   9849978 ckpt 1783: R50-1..6 DONE and green: :core 826 tests 0 failures, :ime 401 tests (1 real b
   0f8998b ckpt 1778: R50-6 coded (not yet compiled): TypingLog.blocks/context + 2 core tests, Typi
@@ -25,5 +26,7 @@ wait until run 48477760069 is success (gh api repos/tjshea90/Keyboard/actions/ru
   4f27030 ckpt 1743: R49 DONE AND RELEASED: swoop-v0.7.0-alpha24 (code 35), Actions run 4801018406
   13450c3 ckpt 1739: dispatched android.yml for swoop-v0.7.0-alpha24 (code 35): run id 48010184065
   3aba01c ckpt 1738: gated swoop-v0.7.0-alpha24 (ime code 35) and pushed it: handoff self-test, un
-  3f1e89d ckpt 1737: R49 written (owner: release R48 as alpha24, always release updates as new ver
 ```
+
+(8 automatic checkpoint(s) since the last deliberate one — the
+session was still mid-step. `git diff` against it shows what changed.)
