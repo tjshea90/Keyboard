@@ -1,13 +1,13 @@
-# CHECKPOINT 1755 — read me first, then TASKS.md
+# CHECKPOINT 1769 — read me first, then TASKS.md
 
-**Written:** 2026-12-10T04:35:40Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `ccr-baedc48a-h2ccws` · **builds on:** `f6d4261` (this checkpoint is the commit after it)
+**Written:** 2026-12-10T04:47:49Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `ccr-baedc48a-h2ccws` · **builds on:** `21c2da6` (this checkpoint is the commit after it)
 
 ## Just done
-R50 written into TASKS (typing check feature, owner 2026-12-10)
+R50-1..4 coded: core TypingLog + hooks (GlideSession, TypingLearner), host typingLog(on)/closeTypingLog, pref typing_check (default OFF), TypingCheckActivity, Settings switch+row; TypingLogTest 22 green, TypingCheckScreenTest 5 green, KeyboardPresenterTest typing-check tests added
 
 ## Do this next
-R50-1: write core/src/main/kotlin/app/kestrel/core/input/glide/TypingLog.kt + TypingLogTest, then hooks in GlideSession/TypingLearner, host+settings, TypingCheckActivity (design in my head: see TASKS R50 boxes)
+full :core:test is running in background (task brz1jbplg), then ./gradlew :ime:testDebugUnitTest and :ime:lintDebug; then R50-5: bump ime/build.gradle.kts to alpha25 (code 36), bash ship.sh, dispatch android.yml, record-release; docs note in research/R50-typing-check.md; plain-words reply
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
@@ -16,6 +16,7 @@ R50-1: write core/src/main/kotlin/app/kestrel/core/input/glide/TypingLog.kt + Ty
 
 ## Last ten checkpoints
 ```
+  5c2896b ckpt 1755: R50 written into TASKS (typing check feature, owner 2026-12-10)
   4f27030 ckpt 1743: R49 DONE AND RELEASED: swoop-v0.7.0-alpha24 (code 35), Actions run 4801018406
   13450c3 ckpt 1739: dispatched android.yml for swoop-v0.7.0-alpha24 (code 35): run id 48010184065
   3aba01c ckpt 1738: gated swoop-v0.7.0-alpha24 (ime code 35) and pushed it: handoff self-test, un
@@ -25,8 +26,7 @@ R50-1: write core/src/main/kotlin/app/kestrel/core/input/glide/TypingLog.kt + Ty
   0c00199 ckpt 1721: R48 written into TASKS (Gemini review claims checked: 1 real, 2 stale)
   0578f0a ckpt 1710: R47 DONE AND RELEASED: swoop-v0.7.0-alpha23 (code 34), Actions run 4770576391
   e893ca5 ckpt 1705: dispatched android.yml for swoop-v0.7.0-alpha23 (code 34): run id 47705763917
-  8b4295e ckpt 1704: gated swoop-v0.7.0-alpha23 (ime code 34) and pushed it: handoff self-test, un
 ```
 
-(2 automatic checkpoint(s) since the last deliberate one — the
+(13 automatic checkpoint(s) since the last deliberate one — the
 session was still mid-step. `git diff` against it shows what changed.)
