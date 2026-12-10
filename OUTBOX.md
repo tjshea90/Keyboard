@@ -2392,3 +2392,7 @@
 ## 2026-12-10T05:05:35Z
 > The Android tests and lint are running. When they finish I'll check the results and go ahead with the release if they're clean.
 <!-- sha:d55ee546d504 -->
+
+## 2026-12-10T05:13:02Z
+> The release build is running on GitHub. When it finishes green, I'll record it and send you the download link.
+<!-- sha:25dc35898cd3 -->
