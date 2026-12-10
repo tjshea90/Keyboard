@@ -2407,3 +2407,7 @@
 >
 > The release link will only work once the build is green, so I won't give it to you before then. As soon as it finishes I'll record the release and send you the link in plain text.
 <!-- sha:71c909a67f7d -->
+
+## 2026-12-10T05:26:02Z
+> The last stage is running, and I'm watching it. I'll message you the moment it finishes.
+<!-- sha:12201f88b44b -->
