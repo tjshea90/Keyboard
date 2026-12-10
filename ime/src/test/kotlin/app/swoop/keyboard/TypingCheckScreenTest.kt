@@ -73,9 +73,8 @@ class TypingCheckScreenTest {
         val a = Robolectric.buildActivity(TypingCheckActivity::class.java).setup().get(); settle()
         val root = a.window.decorView
         assertNotNull(find(root, "3 words saved: 2 guessed right, 1 wrong."))
-        for (w in listOf("and", "the", "hello")) assertNotNull("'$w' is listed", find(root, w))
-        assertNotNull("a cross and ticks", find(root, "✗")); assertNotNull(find(root, "✓"))
-        assertTrue(rowOf(find(root, "and")!!).performClick())
+        for (w in listOf("✗ and", "the", "hello")) assertNotNull("'$w' is listed", find(root, w))
+        assertTrue(rowOf(find(root, "✗ and")!!).performClick())
         val d = ShadowAlertDialog.getLatestAlertDialog()
         val msg = d.findViewById<TextView>(android.R.id.message).text.toString()
         assertTrue("says what the keyboard guessed: $msg", msg.contains("“ave”") && msg.contains("wrong"))
@@ -86,7 +85,7 @@ class TypingCheckScreenTest {
         val l = Engine.host(app).typingLog(true)!!
         l.record("and", How.GLIDE, Kind.GLIDE_PICKED, "ave")
         val a = Robolectric.buildActivity(TypingCheckActivity::class.java).setup().get(); settle()
-        val row = rowOf(find(a.window.decorView, "and")!!)
+        val row = rowOf(find(a.window.decorView, "✗ and")!!)
         assertTrue("press and hold works on the row", row.performLongClick())
         val d = ShadowAlertDialog.getLatestAlertDialog() as AlertDialog
         val items = (0 until d.listView.adapter.count).map { d.listView.adapter.getItem(it).toString() }
@@ -96,6 +95,24 @@ class TypingCheckScreenTest {
         waitFor("'ave' is on the dictionary's removed list") { Engine.host(app).engine.dictionarySnapshot { _, b -> blocked = b }; Thread.sleep(50); "ave" in blocked }
         assertFalse("'and' stays", "and" in blocked)
         assertTrue("the same list My dictionary shows (so it can be put back there)", File(app.filesDir, "user_dictionary.txt").let { it.isFile && it.readText().contains("ave") })
+    }
+
+    @Test fun theWordsRunInTheOrderTypedWithATimeEveryTwentyWordsAndPressShowsTheWordsAround() {
+        fresh(); prefs().edit().putBoolean(Prefs.TYPING_CHECK, true).commit()
+        val l = Engine.host(app).typingLog(true)!!
+        val words = (0 until 25).map { "w" + "abcdefghijklmnopqrstuvwxy"[it] }                 // wa wb wc ... : letters only
+        for (w in words) l.record(w, How.TAP, Kind.TAP_KNOWN)
+        val a = Robolectric.buildActivity(TypingCheckActivity::class.java).setup().get(); settle()
+        val texts = ArrayList<String>()
+        fun walk(v: View) { if (v is TextView) texts.add(v.text.toString()); if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i)) }
+        walk(a.window.decorView)
+        val markers = texts.filter { it.startsWith("About ") }
+        assertEquals("a time before the first word and one after twenty: $markers", 2, markers.size)
+        assertTrue(markers[0].endsWith("20 words")); assertTrue(markers[1].endsWith("5 words"))
+        assertEquals("every word, in the order typed", words, texts.filter { it in words })
+        assertTrue(rowOf(find(a.window.decorView, "wh")!!).performClick())
+        val msg = ShadowAlertDialog.getLatestAlertDialog().findViewById<TextView>(android.R.id.message).text.toString()
+        assertTrue("the words around it: $msg", msg.contains("In context: \u201Cwc wd we wf wg [wh] wi wj wk\u201D"))
     }
 
     @Test fun theScreenClosesAtOnceWhenTheSwitchIsOffAndHoldsNothing() {
