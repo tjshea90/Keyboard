@@ -2448,3 +2448,23 @@
 >
 > The download link is the one in my last message. I'm waiting on your Diagnostics numbers, the longer glide-training file and your yes or no on "Save my glide mistakes".
 <!-- sha:81b37bd94480 -->
+
+## 2026-12-10T06:57:16Z
+> I've built and released all three changes as a new version. Nothing has been run on your tablet or phone, because there's no emulator here. The tests pass and GitHub built and signed the APK.
+>
+> Download it here:
+>
+> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha26
+>
+> **What changed**
+> - **Private browser tabs:** the typing check now records in your Kestrel private tabs as well as normal ones. The keyboard still learns nothing from private tabs, so only your own list changes.
+> - **Never recorded:** password boxes, plus e-mail and web-address boxes, where typed text isn't ordinary words. Say if you want those included too.
+> - **Numbers and the limit:** numbers you tap in now appear in the list, shown in grey because there's nothing to guess. The list keeps your last 5000 entries (it was 2000). Settings and the typing check screen say so.
+> - **Word-order glitch:** I found the likely cause by reading the code, but I haven't seen it happen on a device. After you glide a word, the keyboard needs a moment to work out which word you meant. If you tapped the next word or pressed Backspace in that moment, it went in first and the glided word landed after it. For example, "wo" and then "hello" came out as "wohello". The keyboard now holds anything you type or tap until the glided word is in, which should take a few tens of milliseconds. If a glide never gets an answer, it gives up after 1.5 seconds so typing can't freeze. The new tests fail when I switch this off, which confirms they cover the bug.
+>
+> **What I couldn't check**
+> - The wait may be longer on the tablet, so letters could appear a touch later after a glide. They won't be lost.
+> - Please tell me if you still see words swap after this version. If you do, the cause is something else.
+>
+> Because the earlier typing check release (the previous version) was already out, this one sits on top of it.
+<!-- sha:6cac14e96060 -->
