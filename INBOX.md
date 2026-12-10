@@ -1057,3 +1057,8 @@ Yes, always release updates as new versions
 ```
 Build a feature into the settings of swoop which keeps a local only diagnostic of my typing by saving the words i type, whether glide type or not, and i can go back to the settings and press each word and whether it was predicted correctly or not. This will help determine accuracy and which words are problematic for predictions. Allow a feature where when i go back to the typing diagnostic and it shows my typed words, i can long press a word and remove it from the keyboard dictionary so it no longer suggests it. Let me toggle this feature on and off inside the settings. Ifi toggle it off, the feature should be completely shut down as though it never existed 
 ```
+
+## 2026-12-10T04:48:48Z
+```
+Keep the logged typed words in the sequence i typed them and the approximate time after every 20 or so words so i can see context and whether it can predict correctly in context 
+```
