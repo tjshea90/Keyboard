@@ -14,7 +14,8 @@ import java.net.URL
 object RealSwipe {
     const val DEV_URL = "https://huggingface.co/datasets/futo-org/swipe.futo.org/resolve/main/dev.jsonl"
 
-    class Swipe(val word: String, val sentence: String, val wordIdx: Int, val canvasW: Float, val canvasH: Float, val orientation: String, val xs: FloatArray, val ys: FloatArray, val ts: FloatArray)
+    class Swipe(val word: String, val sentence: String, val wordIdx: Int, val canvasW: Float, val canvasH: Float, val orientation: String, val xs: FloatArray, val ys: FloatArray, val ts: FloatArray,
+                /** R47: the donor session the swipe came from (one person, one sitting) and when it was made (epoch ms): for "learn from the first part of one person's swipes" studies */ val session: String = "", val time: Long = 0L)
 
     /** Downloads about [bytes] from the start of [url] into [to] (whole lines only). Returns the number of bytes kept. */
     fun fetch(url: String, bytes: Long, to: File, offset: Long = 0L): Long {
@@ -53,7 +54,8 @@ object RealSwipe {
                 for ((i, p) in data.withIndex()) { val m = p as Map<String, Any?>; xs[i] = (m["x"] as Number).toFloat(); ys[i] = (m["y"] as Number).toFloat(); ts[i] = ((m["t"] as Number).toDouble() - t0).toFloat() }
                 out.add(Swipe(
                     (o["word"] as? String) ?: continue, (o["sentence"] as? String) ?: "", (o["word_idx"] as? Number)?.toInt() ?: -1,
-                    (o["canvas_width"] as? Number)?.toFloat() ?: 0f, (o["canvas_height"] as? Number)?.toFloat() ?: 0f, (o["orientation"] as? String) ?: "", xs, ys, ts
+                    (o["canvas_width"] as? Number)?.toFloat() ?: 0f, (o["canvas_height"] as? Number)?.toFloat() ?: 0f, (o["orientation"] as? String) ?: "", xs, ys, ts,
+                    (o["session"] as? String) ?: "", (o["timestamp"] as? Number)?.toLong() ?: 0L
                 ))
             }
         }

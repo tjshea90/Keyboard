@@ -27,6 +27,8 @@ interface GlideLexicon {
     fun totalCount(): Double
     /** R42-5: the language model over THIS list's word ids (two words of context, back-off), or null (a list of the person's own words, the tests, a copy without the model file). */
     val context: ContextModel? get() = null
+    /** R45: true for the shipped word list (the one every person starts with): what this person has learned may lift one of ITS words only as far as the evidence allows ([GlideParams.learnCapBase]). A list of the person's own words is false. */
+    val isShipped: Boolean get() = false
 }
 
 object GlideLetters {
@@ -175,6 +177,8 @@ class BinaryLexicon internal constructor(
 
     /** R42-5: set once after the list is loaded (the engine's thread); read by the decoder and the strip. */
     @Volatile override var context: ContextModel? = null
+
+    override val isShipped: Boolean get() = true
 
     val bigramCount: Int get() = biId.size
 
