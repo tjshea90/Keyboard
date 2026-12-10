@@ -33,3 +33,14 @@ tasks.register<JavaExec>("glideLexicon") {
     workingDir = rootProject.projectDir // paths in --args are relative to the repository root
     mainClass.set("app.kestrel.tools.GlideLexiconCompilerKt")
 }
+
+// R42-5: build the context language model (en.klm) from an ARPA text model and the compiled word list:
+//   ./gradlew :tools:glideContext --args="--arpa /tmp/x/lm_mobile_word_3gram_small.arpa.gz --base ime/src/main/assets/glide/en.klx --out ime/src/main/assets/glide/en.klm"
+tasks.register<JavaExec>("glideContext") {
+    group = "swoop"
+    description = "Build the context language model (en.klm) from an ARPA file"
+    classpath = sourceSets["main"].runtimeClasspath
+    workingDir = rootProject.projectDir
+    maxHeapSize = "6g"      // the 400 MB "large" model (13 M bigrams, 32 M trigrams) needs it; the 40 MB one runs in 2 GB
+    mainClass.set("app.kestrel.tools.GlideContextCompilerKt")
+}
