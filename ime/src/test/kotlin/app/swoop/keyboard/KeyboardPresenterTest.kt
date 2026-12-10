@@ -1160,6 +1160,14 @@ class KeyboardPresenterTest {
         assertTrue(f.readText().startsWith(TypingLog.MAGIC))
     }
 
+    @Test fun aPrivateTabIsListedToo_wordsAndNumbers_butTheKeyboardLearnsNothingThere() {      // R51
+        val r = Rig(suggest = true, imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING, extra = { it.putBoolean(Prefs.TYPING_CHECK, true) })
+        r.glide("hello"); r.tap("space"); r.tap("w"); r.tap("o"); r.tap("r"); r.tap("l"); r.tap("d"); r.tap("space")
+        r.view.showSymbolsForTest(); r.tap("4"); r.tap("2"); r.tap("space")
+        assertEquals(listOf("hello", "world", "42"), r.host.typingLog(true)!!.snapshot().map { it.word })
+        assertEquals("nothing was learned from the private tab", "", r.memory().lines().filter { it.isNotBlank() && !it.startsWith("#") }.joinToString().takeIf { "hello" in it || "world" in it } ?: "")
+    }
+
     @Test fun withTheTypingCheckOffThereIsNoListNoFileAndNothingIsRecorded() {
         File(app.filesDir, "typing_log.txt").writeText("SWOOP-TYPING-CHECK 1\n1\t0\t1\tstale\t\n")                  // (a file left over from before it was switched off)
         val r = Rig(suggest = true)
