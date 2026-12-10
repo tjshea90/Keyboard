@@ -2207,3 +2207,102 @@
 > - Your call on the large model: "build the big one", "try the middle one" (trim it to 80–120 MB first and measure), or leave it. If you don't answer, I leave it.
 > - Deleting the old browser keyboard's leftover code. I'll do it next, and it doesn't change anything you see.
 <!-- sha:106834965dea -->
+
+## 2026-12-06T18:59:52Z
+> The new version is ready to install. Every automatic test passed, but none of it has run on your tablet or phone, because I can't do that from here.
+>
+> Update from this page. It installs over the old one, so you keep your settings:
+>
+> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha21
+>
+> **Why "the" became "thee"**
+> - The glide reader wasn't the cause. In my tests it never turned "the" into "thee" (0 of 456 real glides, 0 of 9,000 simulated ones).
+> - The two words are drawn with the same finger path, because the double "e" adds no movement. So only how common each word is, and what the keyboard has learned from you, can tell them apart.
+> - One saved "of thee" taught the keyboard that "thee" follows "of". After that, every glide of "the" after "of" came out as "thee". I reproduced that every time.
+> - Learning now has a ceiling. A rare word needs roughly 10 to 20 real uses before it can beat a common look-alike, while a word you really write still wins as before. Two uncommon words that are close in frequency can still swap after a couple of uses, which is meant. Picking the right one from the strip puts it back.
+> - What the keyboard already learned wrongly is still stored, but it can no longer win. If you attach the learning export, I'll clean it out.
+>
+> **Why it types one letter**
+> - The word reader never answers a longer word with one letter (0 of 6,053 real glides), so the problem is in how a touch is judged.
+> - A stroke that started on the number row, comma, full stop or space bar used to type only the key under your finger at the end. Your thumb lands high, so this was easy to hit. Those strokes now become glides once they reach the letters. Sliding the cursor along the space bar still works.
+> - On the tablet, a short flick between two neighbouring keys was accepted as a glide but then read as "too short", so nothing was typed. It now always gets a word.
+> - A true single tap is still a tap.
+> - I can't see a finger that moves a little but counts as a tap, the screen dropping a finger mid-glide, or Android cancelling a touch. The keyboard now counts each of those. After a day of use, paste the Diagnostics screen and I'll see which cause is left.
+>
+> **Ideas for better predictions**
+> - The best download is FUTO's official swipe model. It's free to use but needs a visible "powered by FUTO Swipe" credit, and I'd guess it adds one to two points.
+> - The 1 million real swipes the model was trained on could be used to retrain it for your tablet's bigger keys. That's a larger job for a rented graphics card, so it comes later.
+> - A longer glide-training file from you lets me measure your true accuracy and tune the keyboard to your hand.
+> - A small next-word model like Gboard's would add maybe half a point to one point, so it's a later idea.
+> - I ruled out cloud AI calls from the keyboard (they break the no-network rule), Google's models, and a large language model on the tablet (too slow for 2 GB).
+> - The full list, with the numbers behind each idea, is in the project notes.
+>
+> "Fix the word before" stays off for you, and nothing turns it back on. I changed nothing about permissions or translation.
+>
+> **Still open**
+> - Paste the Diagnostics screen after a day of use.
+> - Attach the learning export from Settings under Help, so I can clean old rare words out of it.
+> - Attach a longer glide-training file (500+ strokes of full sentences).
+> - Tell me if I may add the visible "powered by FUTO Swipe" credit, so I can put in their official model.
+> - Decide on the 400 MB language model. I'd leave it, and I will unless you say otherwise.
+> - I'll delete the old leftover browser keyboard code next. You won't see any change from it.
+<!-- sha:0cc9a8f2419f -->
+
+## 2026-12-06T20:40:42Z
+> Swoop now reads glides with FUTO's official models and nothing else, and it's built, signed and published. I haven't run it on your tablet or phone. Open this link on either one and install the newest app file under "Assets":
+>
+> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha22
+>
+> **Your FUTO messages, one by one**
+> 1. **"Add the credit and use their official model."** Done. Glide reading runs FUTO's two models: one that reads your finger's path, and their English second stage that sharpens it. It ranks candidate words with FUTO's own scoring rule. Settings shows "Swoop is powered by "FUTO Swipe" technology" directly under the "Smarter glide reading" switch. It stays visible even if you turn that switch off. FUTO's licence text is inside the app and on the project's GitHub front page. The notice also says Swoop is not made by FUTO.
+> 2. **The library link, the zip, the model page.** I read all three. The zip was identical to the copy on their site, so it added nothing. Their library is C++ under a licence that doesn't allow copying it into Swoop. It also has no build for your tablet's 32-bit processor, so it couldn't go in as is. I rebuilt its steps in Swoop's own code and checked them against FUTO's real runtime. They gave the same answers on the test cases and the same accuracy on thousands of real swipes.
+> 3. **"It's only half the story without the dictionary search."** Swoop already searches its own word list, and FUTO's models now rank what that finds. I checked whether adding FUTO's exact search would find extra words. The right word is already among the candidates 97 to 98 times in 100, so the remaining mistakes are about ranking, not missing words. I didn't add a second search that would only cost time.
+> 4. **"Turn the old models off so nothing runs twice."** Done by deleting them. The earlier glide network is gone from the app, so exactly one network runs per glide. There is no second file in memory or at start-up. The build now fails if the old network comes back or if FUTO's files or licence go missing. The next-word language model is a different job and stays.
+>
+> **How well it works.** I measured this here on 6,036 real swipes from FUTO's swipe collection, not on your devices.
+> - The right word comes first about 94.7 times in 100. The previous version's network got about 94.0, and no network at all gets 90.2.
+> - The right word is in the top three about 97 times in 100.
+> - That is a modest gain, roughly 7 more right words per 1,000 glides, not a dramatic one.
+> - FUTO's model alone was slightly worse than the old network. It wins only together with their second stage and scoring rule.
+> - The release page quotes 94.9, which is the best setting I tried in the lab. The setting that ships measures 94.7.
+>
+> **What I could not check.** I haven't run it on your tablet or phone. On this computer the new network is a bit faster per glide than the old one, about 12 against 15 thousandths of a second. It uses about 1 MB more memory. Your tablet is much slower than this computer. Scaling from the old network's tablet times, I'd guess about the same as before, 0.15 to 0.2 seconds, but that is a guess. If it is ever too slow, the keyboard switches the network off by itself, and Diagnostics says so.
+>
+> **Still open, and what I need from you**
+> - Use it for a day or so, then paste the Diagnostics screen. It shows how long the network takes on your tablet, which is the one number I couldn't measure.
+> - When you can, attach the learning export from Settings under Help, so I can clean rare words out of it. The cleaning tool is ready.
+> - Optionally, attach a longer glide-training file (500+ strokes of full sentences).
+> - Tell me if you want the huge 400 MB language model. I advise leaving it out, and I will unless you say otherwise.
+> - Next I'll delete the old leftover browser keyboard code. You won't see any change from it.
+<!-- sha:fdf798100f24 -->
+
+## 2026-12-06T21:57:36Z
+> Yes, and checking what the keyboard already learns from you turned up a real gap, which I've fixed in a new version. I haven't run it on your tablet or phone, and the gain below is estimated from other people's swipes rather than measured on you.
+>
+> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha23
+>
+> **The gap and the fix.** The keyboard already learns where your thumb lands. On your tablet that is about a third of a key to the left and a little high. The older word search used that, but FUTO's network read your raw finger path, so on your hand it read every glide about a key off. Now it gets the corrected path.
+>
+> **How much it helps.** I replayed real people's swipes in the order they were made, with the keyboard learning as it went, and shifted them to mimic a thumb like yours. The right word came first 95.4% of the time, against 94.0% before, so about 1 or 2 more right words per 100 glides. For people whose thumbs land close to the keys it changes nothing and does no harm.
+>
+> **Other learning ideas I checked.**
+> - **Fine-tuning FUTO's model on your typing:** the right word is already among the keyboard's guesses 97.5% of the time and first 95.4%. So even a perfect personal re-ranker could gain 2 points at most, and a realistic one maybe 0.1 to 0.3. That isn't worth the risk and tablet slowdown, so I didn't build it. With your own recorded glides I can measure it properly and revisit.
+> - **Tuning the scoring numbers per person:** they sit on a flat optimum, so there is nothing to gain.
+> - **Showing the network more candidate words (100 instead of 40):** no gain.
+>
+> **Uploading to an AI.** Live upload of what you type isn't possible as the keyboard is built, and I wouldn't recommend it.
+> - Its only internet use is translate.
+> - The project's code lives in a public repository, so personal data or a personal model can never go there.
+> - Everything you type would leave your device, passwords included, over a hotspot that comes and goes.
+>
+> What works, and what I've been doing all along: you attach a file here, I analyse it in this session, and the improvement ships as a normal release.
+>
+> **What I need from you**
+> - Install the new version and use it for a day, then paste the Diagnostics screen. It shows how fast the network runs on your tablet, which is the one number I still can't measure.
+> - Do the longer glide training in Settings under Help (500+ strokes) and attach the file. It would be the first test on your actual hand.
+> - Tell me yes or no on a "Save my glide mistakes" button. It would keep your last ~200 glides that you deleted or replaced (the path, the wrong word and the word you meant) on the device until you tap Save and attach the file. That breaks the keyboard's "never log typed text" rule, so it's your call. I'd say yes, since it stays local and I could fix exactly what goes wrong for you.
+> - Still open from before:
+>   - Attach your learning export so I can clean rare words out of it.
+>   - Say if you want the 400 MB language model (I'd leave it out).
+>   - I'll delete the old leftover browser keyboard code next. You won't see any change.
+<!-- sha:ccff3e3263f5 -->

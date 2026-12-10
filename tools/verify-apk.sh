@@ -79,6 +79,16 @@ KB=$(( $(stat -c %s "$APK") / 1024 ))
 BUDGET="${SWOOP_APK_BUDGET_KB:-70000}"      # R42-5 (owner 2026-12-01: "File size doesn't matter. Make the apk big if it improves prediction"): was 6000; the language model asset is about 37 MB (about 25 MB in the APK). RAM and start-up still matter, the size does not
 [ "$KB" -le "$BUDGET" ] && ok "size ${KB} KB (budget ${BUDGET} KB)" || bad "size ${KB} KB exceeds the budget ${BUDGET} KB"
 
+# R46 (owner 2026-12-06): ONE glide network per glide, the official FUTO Swipe stack. The old open network must not come back in the APK (it would be dead weight and a second code path), and the files the
+# FUTO Model Weights License 1.0 needs (the weights, and its own text next to them) must be inside the app.
+LIST="$(unzip -l "$APK" 2>/dev/null)"
+OLDNET="$(printf '%s\n' "$LIST" | grep -c 'swipe_encoder' || true)"
+[ "${OLDNET:-0}" -eq 0 ] && ok "the old open glide network is not in the APK" || bad "the old glide network (swipe_encoder) is in the APK: only the official FUTO stack may ship"
+for f in futo_encoder.bin futo_decoder.bin futo-swipe-LICENSE.md; do
+  HAVE="$(printf '%s\n' "$LIST" | grep -c "assets/glide/$f" || true)"
+  [ "${HAVE:-0}" -ge 1 ] && ok "assets/glide/$f is in the APK" || bad "assets/glide/$f is missing from the APK (the FUTO licence requires its text to ship with the weights)"
+done
+
 [ "$FAILS" -eq 0 ] && { echo "  OK    $(basename "$APK") passed all checks"; exit 0; }
 echo "  $FAILS check(s) failed - do not publish or install $(basename "$APK")."
 exit 1
