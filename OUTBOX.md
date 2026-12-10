@@ -2352,3 +2352,35 @@
 ## 2026-12-10T04:48:45Z
 > The feature is coded and its new tests pass, but it isn't released yet. The full test suite is still running, and after it I need to run the Android tests and lint, then release the new version. I'll carry on as soon as the suite reports.
 <!-- sha:49733d905f39 -->
+
+## 2026-12-10T04:51:48Z
+> The typing check is built and its new tests pass, but I haven't released it yet. The full suites, lint and release are still ahead.
+>
+> **What's in Settings now**
+> - **Typing check switch.** It's under Learning and is off until you turn it on.
+> - **Typed words list.** While it's on, a "See my typed words" row opens the list. Turn the switch off and the list is deleted, the row disappears and nothing more is recorded.
+> - **Your latest request.** The new default view, "In order", shows your words as running text in the order you typed them. It opens at the newest words. Each word is tinted green when the keyboard guessed it right, red with a cross when wrong, and grey when it couldn't be judged.
+> - **Times.** An approximate time (rounded to 5 minutes) appears before the first word and after every 20 words. A new one also starts after a pause of 5 minutes or more.
+> - **Press a word.** You see what happened to it, plus the words around it, for example "In context: so i went [to] the store today".
+> - **Press and hold a word.** You can remove it from the keyboard. If the keyboard guessed wrong, it offers both the word and its wrong guess. A removed word goes in the same list as My dictionary, where you can put it back.
+> - **Other views.** "Wrong ones" and "By word" (your worst words first) are still there.
+>
+> **How "predicted right" is judged**
+> - **Glided words:** right if the first guess stayed. Wrong if you picked a different word above the keys, deleted the word, or the keyboard changed its own guess after your next glide.
+> - **Typed words:** right if the keyboard knew the word, fixed a typo and you kept it, or you used a suggestion. Wrong if it didn't know the word, or if you pressed Backspace to undo its fix.
+>
+> **Privacy**
+> - **Where it lives:** the list stays inside the app on this device. It isn't in the export or in Diagnostics, and it's never sent anywhere.
+> - **What it never records:** password boxes, boxes that ask for private typing, address, e-mail or number boxes, pasted words, or anything with digits.
+> - **Where it's kept:** it holds about 2,000 words, and the oldest are dropped first.
+> - **Why it's an exception:** this deliberately breaks the repo rule against logging typed text. That's because you asked for it, and the privacy checks now also refuse any pasted or committed copy of this list.
+>
+> **Tested and not tested**
+> - **Passed:** the new tests for the log and the screens, plus the new presenter tests that check typing is recorded when the switch is on and nothing remains when it's off.
+> - **Not run yet:** the full core suite is still running, and I haven't run the full Android suite or lint. The "In order" view hasn't been compiled or tested yet.
+> - **Not run on the tablet or phone:** no emulator here, so the real look of the screen and the feel of press-and-hold are untested.
+>
+> Next I'll finish the full test runs, then release it as a new version (0.7.0-alpha25, already bumped) and send you the download link.
+>
+> Nothing needed from you right now. Still open from before: a longer glide-training file from the tablet, your yes or no on a "Save my glide mistakes" button, and your Diagnostics after a day on the latest version.
+<!-- sha:a656aa5b6d97 -->
