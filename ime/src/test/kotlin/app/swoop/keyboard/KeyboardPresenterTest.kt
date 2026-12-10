@@ -12,6 +12,7 @@ import android.widget.EditText
 import app.kestrel.core.input.Key
 import app.kestrel.core.input.glide.EmojiMap
 import app.kestrel.core.input.glide.LexiconFile
+import app.kestrel.core.input.glide.TypingLog
 import app.kestrel.core.input.glide.GlideSession
 import app.kestrel.core.input.glide.SpellingNear
 import org.junit.Assert.assertEquals
@@ -1109,11 +1110,11 @@ class KeyboardPresenterTest {
         val log = r.host.typingLog(true)!!
         val e = log.snapshot()
         assertEquals("a glided word and a typed one: " + e.map { it.word + "/" + it.kind }, listOf("hello", "world"), e.map { it.word })
-        assertEquals(app.kestrel.core.input.glide.TypingLog.How.GLIDE, e[0].how); assertEquals(app.kestrel.core.input.glide.TypingLog.How.TAP, e[1].how)
+        assertEquals(TypingLog.How.GLIDE, e[0].how); assertEquals(TypingLog.How.TAP, e[1].how)
         r.presenter.finishInput()
         val f = File(app.filesDir, "typing_log.txt")
         waitFor("the list is saved in the app's private folder") { f.isFile && f.readText().contains("world") }
-        assertTrue(f.readText().startsWith(app.kestrel.core.input.glide.TypingLog.MAGIC))
+        assertTrue(f.readText().startsWith(TypingLog.MAGIC))
     }
 
     @Test fun withTheTypingCheckOffThereIsNoListNoFileAndNothingIsRecorded() {
@@ -1134,7 +1135,7 @@ class KeyboardPresenterTest {
         app.getSharedPreferences(Prefs.FILE, 0).edit().putBoolean(Prefs.TYPING_CHECK, false).commit()
         assertNull(r.host.typingLog(false))
         assertTrue(old.isClosed); assertEquals(0, old.size)
-        old.record("late", app.kestrel.core.input.glide.TypingLog.How.TAP, app.kestrel.core.input.glide.TypingLog.Kind.TAP_KNOWN); assertEquals("a late write to the closed list does nothing", 0, old.size)
+        old.record("late", TypingLog.How.TAP, TypingLog.Kind.TAP_KNOWN); assertEquals("a late write to the closed list does nothing", 0, old.size)
         waitFor("the file is gone") { !f.exists() }
         r.presenter.startInput(r.info); r.glide("world"); r.tap("space"); r.presenter.finishInput()          // the keyboard opens again with the switch off
         assertNull(r.host.typingLog(false)); Thread.sleep(200); assertFalse("nothing was written again", f.exists())
