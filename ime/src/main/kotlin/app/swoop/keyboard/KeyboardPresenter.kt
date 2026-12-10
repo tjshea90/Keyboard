@@ -43,7 +43,7 @@ class KeyboardPresenter(
      * then landed behind it. Now the glide takes its place in this queue when the finger lifts, and every key and strip tap behind it waits until its word is in (a few tens of milliseconds); with nothing waiting, an event is
      * handled at once, as before. A glide whose answer never comes is given up after [LANE_STALL_MS] so typing can never freeze. UI thread only.
      */
-    private class Step(var run: () -> Unit, var ready: Boolean, val at: Long) { var cancelled = false }
+    private class Step(var action: () -> Unit, var ready: Boolean, val at: Long) { var cancelled = false }
     private val lane = ArrayDeque<Step>()
 
     private fun inOrder(run: () -> Unit) { if (lane.isEmpty()) run() else lane.addLast(Step(run, true, clock())) }
@@ -54,7 +54,7 @@ class KeyboardPresenter(
             val s = lane.firstOrNull() ?: return
             if (!s.ready) return
             lane.removeFirst()
-            if (!s.cancelled) s.run()
+            if (!s.cancelled) s.action()
         }
     }
 
@@ -281,6 +281,7 @@ class KeyboardPresenter(
         translateBox = box; viewLeft = false; autoOffNotice = false
         if (Diag.enabled) Diag.d("startInput kind=${field.kind} noLearn=${field.noPersonalizedLearning} noSuggest=${field.noSuggestions} caps=${field.capsFlags} action=${field.imeAction} pkgIsKestrel=${info.packageName?.startsWith("app.kestrel.browser") == true} omnibox=${FieldInfos.hasOmniboxOption(info.privateImeOptions)}")     // (debug builds: facts only, never text)
         session.settle(); learner.settle()
+        if (!restarting) dropLane()
         val st = Settings(context)
         typingLog = if (safeMode) null else glide.typingLog(st.typingCheck); session.log = typingLog
         controller.autoCapsOn = st.autoCaps; controller.sentenceCaps = st.autoCaps          // (before the field starts: its first Shift state already depends on them)
@@ -631,7 +632,7 @@ class KeyboardPresenter(
         postLater(Runnable { unstick(step) }, LANE_STALL_MS)
         glide.engine.decode(xs, ys, count, p1, p2, ts) { res: GlideResult -> post(Runnable {
             if (step.cancelled) return@Runnable                                                                       // the field changed or the answer took too long: nothing is put in now
-            step.run = {
+            step.action = {
                 session.onDecoded(res, p1, p2); view?.setShift(controller.shift)
                 if (practice) {                                                                                      // (R34a2: the prompted word's glide, nothing else)
                     val offered = res.candidates.take(3).map { it.text }
@@ -740,6 +741,8 @@ class KeyboardPresenter(
         const val MAX_FIELD = 6000
         /** A second space this soon after the first makes a full stop. */
         const val DOUBLE_SPACE_MS = 600L
+        /** R51: a glide whose answer has not come back after this long is given up, and what waits behind it goes on. */
+        const val LANE_STALL_MS = 1500L
         /** The keys after which an automatic fix may happen: the space and the punctuation that ends a sentence or a clause. */
         val FIX_AT = setOf(" ", ".", ",", "!", "?", ";", ":")
     }
