@@ -13,6 +13,7 @@ import app.kestrel.core.input.glide.GlideResult
 import app.kestrel.core.input.glide.GlideSession
 import app.kestrel.core.input.glide.Suggestions
 import app.kestrel.core.input.glide.TypingLearner
+import app.kestrel.core.input.glide.TypingLog
 
 /**
  * How long a copy stays the first box of the strip (owner R20a). HeliBoard, the one keyboard whose rule is public, uses 3 minutes; Gboard's own chip time is not documented (its one hour is for the clipboard history). Five minutes is
@@ -61,7 +62,12 @@ class KeyboardPresenter(
     /** R18b: names, days and months typed or glided in small letters are written with their capital (the auto-capitals setting). */
     private var properOn = false
     private var lastSpaceAt = Long.MIN_VALUE / 2
-    private val learner = TypingLearner(controller, { if (learnOn && !safeMode) glide.engine else null }, now)
+    /** R50: the typing check's list while it is switched on (null = off: nothing is recorded and no list exists). */
+    private var typingLog: TypingLog? = null
+    private val learner = TypingLearner(controller, { if (learnOn && !safeMode) glide.engine else null }, now).also { l ->
+        l.log = { typingLog?.takeIf { !it.isClosed } }
+        l.wordKnown = { w -> latest?.takeIf { it.typed.equals(w, ignoreCase = true) }?.typedKnown }
+    }
     // ---- R32c: the e-mail addresses typed are remembered and offered in e-mail boxes
     private var emailOn = false
     private val emailLearner = app.kestrel.core.input.glide.EmailLearner(controller) { if (emailOn && !safeMode) glide.emails else null }
@@ -242,6 +248,7 @@ class KeyboardPresenter(
         if (Diag.enabled) Diag.d("startInput kind=${field.kind} noLearn=${field.noPersonalizedLearning} noSuggest=${field.noSuggestions} caps=${field.capsFlags} action=${field.imeAction} pkgIsKestrel=${info.packageName?.startsWith("app.kestrel.browser") == true} omnibox=${FieldInfos.hasOmniboxOption(info.privateImeOptions)}")     // (debug builds: facts only, never text)
         session.settle(); learner.settle()
         val st = Settings(context)
+        typingLog = if (safeMode) null else glide.typingLog(st.typingCheck); session.log = typingLog
         controller.autoCapsOn = st.autoCaps; controller.sentenceCaps = st.autoCaps          // (before the field starts: its first Shift state already depends on them)
         controller.startInput(field)
         glideOn = !safeMode && st.glide && field.kind != FieldKind.PASSWORD
@@ -280,14 +287,14 @@ class KeyboardPresenter(
         if (offNotice && !safeMode) onTranslateMessage(context.getString(R.string.translate_auto_off))
     }
 
-    fun finishInput() { translateLeft(); session.settle(); learner.settle(); suggestSeq++; emailLearner.finishField(); saveEmailsIfChanged(); controller.finishInput(); if (!safeMode) glide.engine.saveLearned() }
+    fun finishInput() { translateLeft(); session.settle(); learner.settle(); suggestSeq++; emailLearner.finishField(); saveEmailsIfChanged(); controller.finishInput(); typingLog?.flush(); if (!safeMode) glide.engine.saveLearned() }
 
     /** The keyboard went off the screen (Back, another app or tab, the screen turned off, a rotation): R34e, translating that was on is over; the strip says so the next time the keyboard shows. */
     fun inputViewFinished() { translateLeft(); viewLeft = true }
     private fun translateLeft() { if (flow.isOn()) { turnTranslateOff(); autoOffNotice = true } }
 
     /** Writes what was learned (cheap when nothing changed). */
-    fun saveLearned() { if (!safeMode) try { glide.engine.saveLearned() } catch (_: Exception) { } }
+    fun saveLearned() { if (!safeMode) try { typingLog?.flush(); glide.engine.saveLearned() } catch (_: Exception) { } }
 
     fun onUpdateSelection(newSelStart: Int, newSelEnd: Int, candStart: Int, candEnd: Int) {
         val ours = controller.onSelectionUpdate(newSelStart, newSelEnd, candStart, candEnd)
