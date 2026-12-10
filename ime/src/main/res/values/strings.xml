@@ -105,7 +105,7 @@
     <string name="tc_meta_tap_unjudged">Typed</string>
     <string name="tc_say_glide_kept">You glided \u201C%1$s\u201D. The keyboard\u2019s first guess was right.</string>
     <string name="tc_say_glide_picked">You glided \u201C%1$s\u201D. The keyboard\u2019s first guess was \u201C%2$s\u201D, which was wrong. You picked \u201C%1$s\u201D from the words above the keys.</string>
-    <string name="tc_say_glide_deleted_guess">The keyboard guessed \u201C%2$s\u201D for a glide and you deleted it. The word you wanted next was \u201C%1$s\u201D.</string>
+    <string name="tc_say_glide_deleted_guess">The keyboard guessed \u201C%2$s\u201D for a glide and you deleted it. You then wrote \u201C%1$s\u201D instead.</string>
     <string name="tc_say_glide_deleted">The keyboard guessed \u201C%1$s\u201D for a glide and you deleted it.</string>
     <string name="tc_say_glide_revised">You glided \u201C%1$s\u201D. The keyboard first put in \u201C%2$s\u201D, then changed it to \u201C%1$s\u201D when you glided the next word.</string>
     <string name="tc_say_tap_known">You typed \u201C%1$s\u201D letter by letter. The keyboard knew the word, so it left it alone.</string>

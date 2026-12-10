@@ -160,7 +160,7 @@ class TypingLog(
     fun close() { synchronized(this) { closed = true; entries.clear(); pendingDeleted = null; unsaved = 0 } }
 
     /** Forget the words but keep running (Settings > Forget what it learned). */
-    fun clear() { synchronized(this) { entries.clear(); pendingDeleted = null; unsaved = 0 } }
+    fun clear() { synchronized(this) { entries.clear(); pendingDeleted = null; if (!closed) unsaved = 1 } }
 
     /** A copy of the entries, oldest first. */
     fun snapshot(): List<Entry> = synchronized(this) { ArrayList(entries) }

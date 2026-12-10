@@ -99,7 +99,7 @@ class GlideHost(
 
     /** Settings > Forget: the learned words, pairs, corrections, own words, e-mail addresses and thumb habit are gone (any thread). */
     fun forgetEverything(done: () -> Unit = {}) {
-        typingLog?.let { it.clear(); Io.exec { writeAtomically(typingFile, "") } }
+        typingLog?.let { it.clear(); it.flush() }
         engine.forgetAll { own.clear(); forgetEmails(); try { ownFile.delete(); habitFile.delete() } catch (_: Exception) { }; done() }
     }
 
