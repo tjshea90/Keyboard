@@ -21,6 +21,11 @@ class TypingLearner(
     private val engine: () -> GlideTyping?,
     private val now: () -> Long,
 ) {
+    /** R50: the typing check (null = switched off, and then nothing here does any work for it). Read each time, so switching it off closes it at once. */
+    var log: () -> TypingLog? = { null }
+    /** R50: whether the keyboard knows the word that was just typed (the answer of the suggestion the strip last asked for); null when that answer is not there (suggestions off, or the engine still busy). */
+    var wordKnown: (String) -> Boolean? = { null }
+
     private class Done(val word: String, val prev: String?, val prev2: String?, val weight: Float)
 
     private var last: Done? = null          // the word finished most recently (already learned)
@@ -38,8 +43,12 @@ class TypingLearner(
 
     /** Call BEFORE a key reaches the controller. [fix] is the word an automatic correction is about to put in the place of the one typed (null = none). */
     fun beforeKey(key: Key, fix: String? = null) {
-        val g = engine() ?: return
+        val g = engine()
         if (!active()) return
+        if (g == null) {                                         // learning is off: the typing check (R50) still looks at the finished word
+            if ((key is Key.Ch && !isWordChar(key.text)) || key == Key.Go) logTypedWord(fix)
+            return
+        }
         when (key) {
             is Key.Ch -> if (isWordChar(key.text)) { if (erased != null) retypeLetters++ } else finishWord(g, fix)
             Key.Go -> finishWord(g, fix)
@@ -51,6 +60,7 @@ class TypingLearner(
     /** Call AFTER the controller handled the key: a Backspace may just have taken an automatic fix back. */
     fun afterKey() {
         val fix = controller.revertedCorrection ?: return
+        if (active()) log()?.fixUndone(fix.word, fix.typed)
         val g = engine() ?: return
         if (!active()) return
         if (fix.typed.equals(fix.word, ignoreCase = true)) {                                                    // only a capital was put in (a name, a day): the person writes it small
@@ -72,6 +82,11 @@ class TypingLearner(
         val atStart = typed == null && InputController.startsSentence(controller.before, controller.selStart)
         val mine = typed != null && controller.typedWord() == typed                                                // (R23b: asked before the pick, which ends the typed text)
         if (!controller.pickWord(word)) return false
+        if (active()) log()?.let { l ->                                                                              // R50: a word of the strip was used: right, unless it is the typed word itself kept (a word the keyboard did not know)
+            val lw = word.lowercase()
+            if (typed != null && mine && lw == typed.lowercase()) l.record(lw, TypingLog.How.TAP, TypingLog.Kind.TAP_UNKNOWN)
+            else l.record(lw, TypingLog.How.TAP, TypingLog.Kind.TAP_PICKED, if (typed != null && mine && !lw.startsWith(typed.lowercase())) typed else null)
+        }
         if (g == null || !active()) return true
         if (atStart) g.learnStart(word)
         g.stats.onSuggestionPicked()
@@ -92,6 +107,7 @@ class TypingLearner(
         if (!active()) return
         val o = old.lowercase(); val n = new.lowercase()
         if (o == n) return
+        log()?.record(n, TypingLog.How.TAP, TypingLog.Kind.TAP_PICKED, o)
         g.stats.onSuggestionPicked()
         val slip = similar(o, n)
         if (slip) g.unlearnWord(prev, o, 1f, prev2)
@@ -108,6 +124,7 @@ class TypingLearner(
         if (controller.typedWord() != typed) return
         val (p2, p1) = controller.contextBefore(typed)
         val realFix = fix?.takeIf { !it.equals(typed, ignoreCase = true) }      // ("i" -> "I" only changes the capital: not a correction)
+        logTyped(typed, realFix)
         var word = (realFix ?: typed).lowercase()
         var weight = 1f
         var guessed: String? = null
@@ -122,6 +139,22 @@ class TypingLearner(
         val head = controller.before.takeIf { it.endsWith(typed) }?.dropLast(typed.length)
         if (head != null && InputController.startsSentence(head, controller.selStart - typed.length)) g.learnStart(word)      // (R18d: what this person begins sentences with)
         learnCaseOf(g, typed, fix)
+    }
+
+    /** R50, learning off: the same word checks as [finishWord] (a word typed here, not pasted), but only for the typing check. */
+    private fun logTypedWord(fix: String?) {
+        if (log() == null) return
+        val typed = controller.wordBeforeCursor() ?: return
+        if (controller.typedWord() != typed) return
+        logTyped(typed, fix?.takeIf { !it.equals(typed, ignoreCase = true) })
+    }
+
+    /** R50: one finished word for the typing check: fixed by the keyboard, or typed by hand (and then known to it, unknown, or not judged). */
+    private fun logTyped(typed: String, realFix: String?) {
+        val l = log() ?: return
+        if (realFix != null) { l.record(realFix, TypingLog.How.TAP, TypingLog.Kind.TAP_FIX_KEPT, typed); return }
+        val kind = when (wordKnown(typed)) { true -> TypingLog.Kind.TAP_KNOWN; false -> TypingLog.Kind.TAP_UNKNOWN; null -> TypingLog.Kind.TAP_UNJUDGED }
+        l.record(typed, TypingLog.How.TAP, kind)
     }
 
     /**
