@@ -1062,3 +1062,8 @@ Build a feature into the settings of swoop which keeps a local only diagnostic o
 ```
 Keep the logged typed words in the sequence i typed them and the approximate time after every 20 or so words so i can see context and whether it can predict correctly in context 
 ```
+
+## 2026-12-10T05:22:49Z
+```
+Is it done 
+```
