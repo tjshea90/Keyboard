@@ -27,7 +27,9 @@ class TypingCheckActivity : Activity() {
     private lateinit var st: Settings
     private lateinit var u: Ui
     private lateinit var body: LinearLayout
-    private var view = 0                      // 0 newest, 1 wrong ones, 2 by word
+    private var view = 0                      // 0 in order (as typed), 1 wrong ones (newest first), 2 by word
+    private var scroll: ScrollView? = null
+    private var toBottom = true               // the in-order view opens at the newest words
     private var limit = PAGE
     private var blocked: Set<String> = emptySet()
 
@@ -44,6 +46,7 @@ class TypingCheckActivity : Activity() {
             val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             v.setPadding(b.left, b.top, b.right, b.bottom); insets
         }
+        scroll = sv
         setContentView(sv)
         window.statusBarColor = u.bg; window.navigationBarColor = u.bg
         sv.systemUiVisibility = if (u.dark) 0 else (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or (if (Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0))
@@ -68,11 +71,28 @@ class TypingCheckActivity : Activity() {
         body.addView(u.label(getString(R.string.tc_summary, sum.total, sum.right, sum.wrong), 15f, u.accent, true).apply { setPadding(u.dp(4f), 0, u.dp(4f), u.dp(2f)) })
         body.addView(u.label(getString(R.string.tc_summary2, sum.glidesRight, sum.glides, sum.tapsRight, sum.taps), 13f, u.muted).apply { setPadding(u.dp(4f), 0, u.dp(4f), u.dp(10f)) })
         val tabs = u.card()
-        tabs.addView(u.choiceRow("Show", null, listOf(getString(R.string.tc_view_newest), getString(R.string.tc_view_wrong), getString(R.string.tc_view_words)), view) { view = it; limit = PAGE; render() })
+        tabs.addView(u.choiceRow("Show", null, listOf(getString(R.string.tc_view_order), getString(R.string.tc_view_wrong), getString(R.string.tc_view_words)), view) { view = it; limit = PAGE; toBottom = it == 0; render() })
         body.addView(tabs)
 
         val card = u.card()
         var shown = 0; var total = 0
+        if (view == 0) {
+            val all = l.snapshot(); total = all.size
+            val from = maxOf(0, total - limit); shown = total - from
+            if (from > 0) card.rowOf(u.actionRow(getString(R.string.tc_earlier), null) { limit += PAGE; render() })
+            if (total > 0) card.rowOf(u.note(getString(R.string.tc_legend)))
+            for (block in TypingLog.blocks(all.subList(from, total))) {
+                card.rowOf(u.label(getString(R.string.tc_time_marker, approxTime(block[0].time), block.size), 13f, u.accent, true).apply { setPadding(u.dp(16f), u.dp(14f), u.dp(16f), u.dp(2f)) })
+                val flow = FlowLayout(this, u.dp(6f)).apply { setPadding(u.dp(12f), u.dp(4f), u.dp(12f), u.dp(8f)) }
+                for (e in block) { flow.addView(chip(e, all)) }
+                card.rowOf(flow)
+            }
+            if (total == 0) card.rowOf(u.note(getString(R.string.tc_empty)))
+            body.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = u.dp(12f) })
+            renderTools(l)
+            if (toBottom) { toBottom = false; scroll?.post { scroll?.fullScroll(View.FOCUS_DOWN) } }
+            return
+        }
         if (view == 2) {
             val words = l.perWord(); total = words.size
             for (w in words.take(limit)) { card.rowOf(wordRow(l, w)); shown++ }
@@ -84,12 +104,38 @@ class TypingCheckActivity : Activity() {
         if (total > shown) card.rowOf(u.actionRow(getString(R.string.tc_more), null) { limit += PAGE; render() })
         body.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = u.dp(12f) })
 
+        renderTools(l)
+    }
+
+    private fun renderTools(l: TypingLog) {
         val tools = u.card()
         tools.rowOf(u.actionRow(getString(R.string.tc_clear), getString(R.string.tc_clear_sum), danger = true) {
             l.clear(); l.flush(); Toast.makeText(this, R.string.tc_cleared, Toast.LENGTH_SHORT).show(); render()
         })
         body.addView(tools, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = u.dp(12f) })
         body.addView(u.label(getString(R.string.tc_private), 13f, u.muted).apply { setPadding(u.dp(8f), u.dp(12f), u.dp(8f), 0) })
+    }
+
+    /** "3:40 PM", or with the day when it was not today: rounded to five minutes, because the time of a stretch of typing is only approximate. */
+    private fun approxTime(t: Long): String {
+        val r = (t + 150_000L) / 300_000L * 300_000L
+        val flags = DateUtils.FORMAT_SHOW_TIME or (if (DateUtils.isToday(r)) 0 else (DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH))
+        return DateUtils.formatDateTime(this, r, flags)
+    }
+
+    /** One typed word in the running text: tinted green when the guess was right, red with a cross when wrong, grey when not judged. */
+    private fun chip(e: TypingLog.Entry, all: List<TypingLog.Entry>): View {
+        val tint = when (e.verdict) { TypingLog.VERDICT_RIGHT -> (RIGHT and 0x00FFFFFF) or 0x40000000; TypingLog.VERDICT_WRONG -> (u.danger and 0x00FFFFFF) or 0x55000000; else -> u.chipBg }
+        val shownWord = if (e.wrong) "\u2717 " + e.word else e.word
+        return u.label(shownWord, 16f, if (e.word in blocked) u.muted else u.text).apply {
+            if (e.word in blocked) paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+            setPadding(u.dp(10f), u.dp(6f), u.dp(10f), u.dp(6f)); minHeight = u.dp(36f); gravity = Gravity.CENTER_VERTICAL
+            background = u.ripple(u.shape(tint, 10f), 10f)
+            isClickable = true; isFocusable = true; isLongClickable = true
+            contentDescription = "${e.word}, ${verdictName(e.verdict)}"
+            setOnClickListener { say(e, all.indexOf(e).let { i -> if (i < 0) null else TypingLog.context(all, i) }) }
+            setOnLongClickListener { removeDialog(e.word, e.guess); true }
+        }
     }
 
     private fun LinearLayout.rowOf(v: View) { with(u) { row(v) } }
@@ -162,9 +208,10 @@ class TypingCheckActivity : Activity() {
         return getString(id, e.word, g)
     }
 
-    private fun say(e: TypingLog.Entry) {
+    private fun say(e: TypingLog.Entry, ctx: Triple<List<String>, String, List<String>>? = null) {
         val verdict = verdictName(e.verdict)
-        AlertDialog.Builder(this).setTitle("“${e.word}” · $verdict").setMessage(sentence(e)).setPositiveButton(R.string.tc_close, null)
+        val around = if (ctx == null || (ctx.first.isEmpty() && ctx.third.isEmpty())) "" else "\n\n" + getString(R.string.tc_context, (ctx.first + "[" + ctx.second + "]" + ctx.third).joinToString(" "))
+        AlertDialog.Builder(this).setTitle("“${e.word}” · $verdict").setMessage(sentence(e) + around).setPositiveButton(R.string.tc_close, null)
             .setNeutralButton(getString(R.string.tc_remove_word, e.word)) { _, _ -> remove(e.word) }.show()
     }
 
@@ -183,6 +230,31 @@ class TypingCheckActivity : Activity() {
         if (w in blocked) { Toast.makeText(this, getString(R.string.tc_already_removed, w), Toast.LENGTH_SHORT).show(); return }
         Engine.host(this).engine.blockWord(w) {
             Engine.host(this).engine.dictionarySnapshot { _, b -> Io.ui { blocked = b.toSet(); Toast.makeText(this, getString(R.string.dict_removed, w), Toast.LENGTH_SHORT).show(); render() } }
+        }
+    }
+
+    /** Lays its children out like words in a paragraph: left to right, a new line when one does not fit. */
+    private class FlowLayout(context: android.content.Context, private val gap: Int) : ViewGroup(context) {
+        override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+            val avail = MeasureSpec.getSize(widthSpec) - paddingLeft - paddingRight
+            var x = 0; var y = 0; var rowH = 0
+            for (i in 0 until childCount) {
+                val c = getChildAt(i); if (c.visibility == GONE) continue
+                c.measure(MeasureSpec.makeMeasureSpec(avail, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+                if (x > 0 && x + c.measuredWidth > avail) { x = 0; y += rowH + gap; rowH = 0 }
+                x += c.measuredWidth + gap; rowH = maxOf(rowH, c.measuredHeight)
+            }
+            setMeasuredDimension(MeasureSpec.getSize(widthSpec), y + rowH + paddingTop + paddingBottom)
+        }
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            val avail = r - l - paddingLeft - paddingRight
+            var x = 0; var y = 0; var rowH = 0
+            for (i in 0 until childCount) {
+                val c = getChildAt(i); if (c.visibility == GONE) continue
+                if (x > 0 && x + c.measuredWidth > avail) { x = 0; y += rowH + gap; rowH = 0 }
+                c.layout(paddingLeft + x, paddingTop + y, paddingLeft + x + c.measuredWidth, paddingTop + y + c.measuredHeight)
+                x += c.measuredWidth + gap; rowH = maxOf(rowH, c.measuredHeight)
+            }
         }
     }
 
