@@ -75,6 +75,25 @@ class TypingLogTest {
         val s = l.summary(); assertEquals(8, s.total); assertEquals(5, s.right); assertEquals(3, s.wrong); assertEquals(4, s.glides); assertEquals(3, s.glidesRight); assertEquals(4, s.taps); assertEquals(2, s.tapsRight)
     }
 
+    @Test fun wordsAreCutIntoStretchesOfTwentyOrAtAPause() {
+        fun e(t: Long, w: String) = TypingLog.Entry(t, w, How.TAP, Kind.TAP_KNOWN, null)
+        val list = (0 until 45).map { e(1_000L + it * 1000L, "w$it") }
+        assertEquals(listOf(20, 20, 5), TypingLog.blocks(list).map { it.size })
+        assertEquals("w0", TypingLog.blocks(list)[0][0].word); assertEquals("w20", TypingLog.blocks(list)[1][0].word)
+        val gap = listOf(e(0, "a"), e(1000, "b"), e(1000 + TypingLog.PAUSE_MS, "c"), e(2000 + TypingLog.PAUSE_MS, "d"))
+        assertEquals(listOf(2, 2), TypingLog.blocks(gap).map { it.size })
+        assertTrue(TypingLog.blocks(emptyList()).isEmpty())
+    }
+
+    @Test fun contextIsTheWordsAroundItInTheSameStretch() {
+        fun e(t: Long, w: String) = TypingLog.Entry(t, w, How.TAP, Kind.TAP_KNOWN, null)
+        val list = listOf(e(0, "old"), e(TypingLog.PAUSE_MS * 2, "so"), e(TypingLog.PAUSE_MS * 2 + 10, "i"), e(TypingLog.PAUSE_MS * 2 + 20, "went"), e(TypingLog.PAUSE_MS * 2 + 30, "to"), e(TypingLog.PAUSE_MS * 2 + 40, "the"), e(TypingLog.PAUSE_MS * 2 + 50, "store"), e(TypingLog.PAUSE_MS * 2 + 60, "today"), e(TypingLog.PAUSE_MS * 2 + 70, "ok"))
+        val (b, w, a) = TypingLog.context(list, 4)
+        assertEquals(listOf("so", "i", "went"), b); assertEquals("to", w); assertEquals(listOf("the", "store", "today"), a)
+        assertEquals("a pause ends the context", emptyList<String>(), TypingLog.context(list, 1).first)
+        assertEquals(Triple(emptyList<String>(), "", emptyList<String>()), TypingLog.context(list, 99))
+    }
+
     // ---------------------------------------------------------------- the file
 
     @Test fun theSavedTextReadsBackAndASavedListIsNeverReplacedBeforeItWasRead() {

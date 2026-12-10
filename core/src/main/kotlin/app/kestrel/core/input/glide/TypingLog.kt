@@ -214,6 +214,35 @@ class TypingLog(
         const val RESOLVE_MS = 60_000L
         const val MAX_WORD = 40
 
+        /** R50-6: a pause this long between two words starts a new stretch of typing (another chat, another time of day). */
+        const val PAUSE_MS = 5 * 60_000L
+        /** R50-6: a time marker stands before this many words at most. */
+        const val BLOCK_WORDS = 20
+
+        /**
+         * The words in the order typed, cut into stretches for the "in order" view: a new stretch begins after [every] words or after a pause of [gapMs]; its first entry's time is the stretch's approximate time.
+         * Entries that are not in time order (a clock change) never start a stretch by themselves.
+         */
+        fun blocks(list: List<Entry>, every: Int = BLOCK_WORDS, gapMs: Long = PAUSE_MS): List<List<Entry>> {
+            val out = ArrayList<List<Entry>>(); var cur = ArrayList<Entry>()
+            for (e in list) {
+                if (cur.isNotEmpty() && (cur.size >= every || e.time - cur.last().time >= gapMs)) { out.add(cur); cur = ArrayList() }
+                cur.add(e)
+            }
+            if (cur.isNotEmpty()) out.add(cur)
+            return out
+        }
+
+        /** The words around entry [index] of [list] that were typed in the same stretch (no pause of [gapMs] between them): up to [before] before it and [after] after it, the word itself in the middle. Empty when [index] is out of range. */
+        fun context(list: List<Entry>, index: Int, before: Int = 5, after: Int = 3, gapMs: Long = PAUSE_MS): Triple<List<String>, String, List<String>> {
+            if (index !in list.indices) return Triple(emptyList(), "", emptyList())
+            val b = ArrayList<String>(); var i = index - 1
+            while (i >= 0 && b.size < before && list[i + 1].time - list[i].time < gapMs) { b.add(0, list[i].word); i-- }
+            val a = ArrayList<String>(); var j = index + 1
+            while (j < list.size && a.size < after && list[j].time - list[j - 1].time < gapMs) { a.add(list[j].word); j++ }
+            return Triple(b, list[index].word, a)
+        }
+
         /** The lower-cased word when it is a plain word (letters and inner apostrophes or hyphens, 1..40 long), else null. */
         fun clean(word: String): String? {
             val w = word.trim().lowercase().replace('’', '\'')
