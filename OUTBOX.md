@@ -2348,3 +2348,7 @@
 > - A yes or no on whether you want a "Save my glide mistakes" button.
 > - The Diagnostics screen after about a day on this version. Include the average and worst glide time on the tablet. If the average is over about 300 ms, the next job is speed.
 <!-- sha:2224ce181d69 -->
+
+## 2026-12-10T04:48:45Z
+> The feature is coded and its new tests pass, but it isn't released yet. The full test suite is still running, and after it I need to run the Android tests and lint, then release the new version. I'll carry on as soon as the suite reports.
+<!-- sha:49733d905f39 -->
