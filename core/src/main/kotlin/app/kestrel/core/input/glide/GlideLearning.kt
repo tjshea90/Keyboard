@@ -17,6 +17,8 @@ class KeptGlide(
     val serial: Int = 0,
     val shown: String? = null,
     val startsSentence: Boolean = false,
+    /** R48: the thumb habit was already moved by this word when it was picked from the strip: staying in the text does not move it a second time. */
+    val habitDone: Boolean = false,
 )
 
 /**
@@ -46,14 +48,14 @@ object GlideLearning {
         val trust = if (trusted) 1f else g.keepTrust(w)
         val gentle = trust < 0.5f
         if (gentle) g.stats.onRareKept()
-        if (verdict.habit && !gentle && learnAllowed) g.accepted(w) { h -> habitChanged(h) }
+        if (verdict.habit && !gentle && learnAllowed && !k.habitDone) g.accepted(w, k.serial) { h -> habitChanged(h) }
         if (learnAllowed) {
             k.shown?.let { g.learnCase(it) }
             if (k.startsSentence) g.learnStart(w)
             // kept: the keyboard hears it (a word the person chose, or one that replaced a deleted one, counts more); a correction remembers what it was picked over (a pick) or put in the place of (a deletion)
             val guessed = k.pickedOver ?: if (k.afterUndo) k.deleted else null
             k.pickedOver?.let { wrong -> if (!wrong.equals(w, ignoreCase = true)) g.unlearnWord(k.prev, wrong, UNLEARN_WRONG, k.prev2) }
-            g.learn(k.prev, w, verdict.weight * trust, k.prev2, guessed?.takeIf { it != w }, if (k.pickedOver != null) 1f else 0.5f, fromGlide = verdict.shape && !gentle, afterUndo = k.afterUndo)
+            g.learn(k.prev, w, verdict.weight * trust, k.prev2, guessed?.takeIf { it != w }, if (k.pickedOver != null) 1f else 0.5f, fromGlide = verdict.shape && !gentle, afterUndo = k.afterUndo, serial = k.serial)
         }
     }
 }

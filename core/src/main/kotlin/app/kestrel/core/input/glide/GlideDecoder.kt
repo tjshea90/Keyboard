@@ -306,6 +306,22 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     /** The squared distance (pitches) a letter may be from the whole path before the word is dropped: [GlideParams.missLimit2], or no limit in the relaxed pass. */
     private var missLimit2 = 0f
 
+    /** The resampled path in [qx]/[qy] moved by the learned habit (the single shift, then R20d: where this thumb lands on this part of the keyboard). */
+    private fun applyHabit() {
+        for (i in 0 until n) { qx[i] -= biasX; qy[i] -= biasY }
+        if (p.touchField && !field.isEmpty) for (i in 0 until n) { field.at(fu(qx[i]), fv(qy[i]), fo); qx[i] -= fo[0]; qy[i] -= fo[1] }
+    }
+
+    /**
+     * R48: lay the path of an EARLIER glide back into the decoder's working state (as [decode] would leave it, with the habit as it is now), so [offsetFor] / [learnFrom] measure THAT glide, not whichever one was decoded
+     * last. False when the path is too short to be a glide. Not for another thread than the one that decodes.
+     */
+    fun restorePath(xs: FloatArray, ys: FloatArray, count: Int): Boolean {
+        if (count < 2 || !resample(xs, ys, count)) return false
+        applyHabit()
+        return true
+    }
+
     private fun decodePass(xs: FloatArray, ys: FloatArray, count: Int, lexicons: List<GlideLexicon>, prev: String?, max: Int, prev2: String?, relaxed: Boolean): List<GlideCandidate> {
         lastCandidates = 0; lastPatternLifted = false; lastPatternFlipped = false; injected.clear(); lastRelaxed = relaxed
         missLimit2 = if (relaxed) Float.MAX_VALUE else p.missLimit2
@@ -313,8 +329,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         lastPrint = if (p.patGain > 0f) Fingerprint.of(xs, ys, count, keys) else null
         if (count < 2 || !resample(xs, ys, count)) return emptyList()
         // the path moved by the learned habit; everything after judges this one
-        for (i in 0 until n) { qx[i] -= biasX; qy[i] -= biasY }
-        if (p.touchField && !field.isEmpty) for (i in 0 until n) { field.at(fu(qx[i]), fv(qy[i]), fo); qx[i] -= fo[0]; qy[i] -= fo[1] }       // R20d: where this thumb lands on this part of the keyboard
+        applyHabit()
         // how close does the path come to each key
         for (k in 0 until 26) {
             var best = Float.MAX_VALUE

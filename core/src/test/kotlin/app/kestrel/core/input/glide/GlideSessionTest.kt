@@ -54,6 +54,22 @@ class GlideSessionTest {
         fun learned(): String { engine.saveLearned(); return saved.lastOrNull() ?: "" }
     }
 
+    @Test fun aWordPickedFromTheStripMovesTheThumbHabitOnceNotAgainWhenItStays() {          // R48
+        val e = Env(); e.glide("for")
+        val other = e.ui.words.drop(1).firstOrNull(); assertNotNull("the strip offers a second word: ${e.ui.words}", other)
+        assertTrue(e.s.pick(other!!))
+        val afterPick = e.habits.size
+        assertTrue("the pick moved the habit", afterPick >= 1)
+        e.key(Key.Ch(" "))                                              // the picked word stays in the text
+        assertEquals("staying must not move the habit a second time", afterPick, e.habits.size)
+    }
+
+    @Test fun aGlideThatIsOnlyKeptStillMovesTheThumbHabitOnce() {
+        val e = Env(); e.glide("hello"); assertEquals(0, e.habits.size)
+        e.key(Key.Ch(" "))
+        assertEquals(1, e.habits.size)
+    }
+
     @Test fun aGlideTypesTheBestWordAndShowsTheOthersInTheStrip() {
         val e = Env(); e.glide("hello")
         assertEquals("hello ", e.rig.text); assertEquals("hello", e.ui.words.first()); assertTrue(e.ui.words.size >= 1)
