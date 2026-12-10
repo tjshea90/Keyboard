@@ -2468,3 +2468,9 @@
 >
 > Because the earlier typing check release (the previous version) was already out, this one sits on top of it.
 <!-- sha:6cac14e96060 -->
+
+## 2026-12-10T06:57:21Z
+> That notification is only the background wait finishing. The release is already built, recorded and linked above, so there's nothing more to do on it.
+>
+> I have no open items for you.
+<!-- sha:7267d1728cf9 -->
