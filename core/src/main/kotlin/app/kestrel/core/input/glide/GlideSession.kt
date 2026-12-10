@@ -24,6 +24,9 @@ class GlideSession(
         fun showNotReady() { showNoWord() }
     }
     var ui: Ui? = null
+    /** R50: the typing check (null while the person has it switched off: nothing below does any work then). */
+    var log: TypingLog? = null
+    private var pendingFirst: String? = null     // the keyboard's own first guess for the glide that is pending, whatever a pick or a revision made of it afterwards (R50)
 
     private var pendingWord: String? = null
     private var pendingWeight = 1f
@@ -100,6 +103,7 @@ class GlideSession(
         pendingStart = startsHere
         pendingShown = if (inSentence && !keyboardsForm) controller.lastGlide?.word else null
         pendingWord = best.text; pendingWeight = 1f; pendingGuessed = null; pendingHabitDone = false
+        pendingFirst = best.text
         topGuess = best.text
         pendingPrev = prev; pendingPrev2 = prev2
         prevAll = cands + res.more; prevLm = res.lm; prevCtx = prev; pendingSerial = res.serial; pendingRevised = false
@@ -181,7 +185,7 @@ class GlideSession(
             g.learn(pendingPrev, word, 3f, pendingPrev2, old, 1f)
         }
         g?.stats?.onPicked(); g?.stats?.onStripReplaced(fix = !viaGuess, rescued = true)
-        if (learnAllowed()) g?.accepted(word, pendingSerial) { h -> habitChanged(h) }
+        if (learnAllowed()) { g?.accepted(word, pendingSerial) { h -> habitChanged(h) }; log?.record(word, TypingLog.How.GLIDE, TypingLog.Kind.GLIDE_PICKED, old) }
         glidedNow = word; glidedAt = now()
         return true
     }
@@ -212,7 +216,7 @@ class GlideSession(
             Key.Backspace -> if (controller.lastGlide != null) {        // right after a glide: the word was wrong
                 lastDeleted = pendingWord ?: topGuess; deletedAt = now(); pendingWord = null; pendingGuessed = null; afterUndo = true
                 engine()?.stats?.onUndone()
-                if (learnAllowed()) { engine()?.glideDeleted(lastDeleted); retypeWatch = true; retypeLetters = 0; retypeAt = deletedAt }
+                if (learnAllowed()) { engine()?.glideDeleted(lastDeleted); retypeWatch = true; retypeLetters = 0; retypeAt = deletedAt; lastDeleted?.let { log?.deletedGlide(it) } }
             }
             Key.Shift, Key.ToLetters -> {}                                // the text does not change
             else -> { confirmPrevious(); if (key is Key.Ch) afterUndo = false }   // typing on, the symbols page or Go: the glided word stays
@@ -234,6 +238,7 @@ class GlideSession(
         val w = pendingWord ?: return
         pendingWord = null
         val g = engine() ?: return
+        logKept(w)
         // R40-6: the rule lives in GlideLearning, shared with the Kestrel browser's keyboard (R29 LearnGuard, R33 keepTrust and the unlearning of a wrong first guess are in there)
         GlideLearning.confirm(g, KeptGlide(w, pendingPrev, pendingPrev2, pendingWeight, pendingGuessed, afterUndo, lastDeleted, pendingRevised, pendingSerial, pendingShown, pendingStart, pendingHabitDone), learnAllowed()) { h -> habitChanged(h) }
         pendingWeight = 1f; pendingGuessed = null; pendingShown = null; pendingStart = false; pendingHabitDone = false
@@ -248,7 +253,22 @@ class GlideSession(
         if (!retypeWatch) return
         retypeWatch = false
         if (retypeLetters < 2 || now() - retypeAt > RETYPE_MS || !learnAllowed()) return
-        controller.previousWord()?.let { engine()?.retyped(it) }
+        controller.previousWord()?.let { engine()?.retyped(it); log?.resolveDeleted(it) }
+    }
+
+    /** R50: a glided word that stayed in the text, for the typing check: kept as the first guess, picked over it, swapped by the next word, or the retry of a deleted glide (that deleted entry then says what was meant). */
+    private fun logKept(w: String) {
+        val l = log ?: return
+        if (!learnAllowed()) return
+        val first = pendingFirst
+        if (afterUndo && l.resolveDeleted(w)) return
+        val kind = when {
+            first == null || w.equals(first, ignoreCase = true) -> TypingLog.Kind.GLIDE_KEPT
+            pendingWeight > 1f -> TypingLog.Kind.GLIDE_PICKED
+            pendingRevised -> TypingLog.Kind.GLIDE_REVISED
+            else -> TypingLog.Kind.GLIDE_KEPT
+        }
+        l.record(w, TypingLog.How.GLIDE, kind, first)
     }
 
     companion object {
