@@ -3,6 +3,7 @@ package app.swoop.keyboard
 import android.content.Context
 import app.kestrel.core.input.glide.GlideKeys
 import app.kestrel.core.input.glide.GlideTyping
+import app.kestrel.core.input.glide.TypingLog
 import app.kestrel.core.input.glide.UserWords
 import java.io.File
 import java.util.concurrent.Executor
@@ -27,6 +28,7 @@ class GlideHost(
     private val ownFile = File(context.filesDir, "own_words.txt")
     private val dictFile = File(context.filesDir, "user_dictionary.txt")
     private val emailFile = File(context.filesDir, "email_addresses.txt")
+    private val typingFile = File(context.filesDir, "typing_log.txt")
 
     val engine: GlideTyping = GlideTyping(
         loadMain = loadMain ?: { try { context.assets.open("glide/en.klx").use { it.readBytes() } } catch (e: Exception) { null } },
@@ -65,8 +67,39 @@ class GlideHost(
     /** Settings > Forget my e-mail addresses (any thread). */
     fun forgetEmails() { emails.clear(); emails.serialize(); Io.exec { writeAtomically(emailFile, "") } }
 
+    @Volatile private var typingLog: TypingLog? = null
+    private var typingCleaned = false
+
+    /**
+     * R50: the typing check. [on] is the setting. While it is OFF this returns null and no log object exists; the first call with it off in a process, and the call that turns it off, delete the saved file
+     * (and its .bak and .tmp), so a switch that is off never leaves a trace. While it is ON the one log of the process is returned (its saved list is read back in off the UI thread; nothing is written before that).
+     */
+    fun typingLog(on: Boolean): TypingLog? {
+        if (!on) { closeTypingLog(); return null }
+        typingLog?.let { if (!it.isClosed) return it }
+        synchronized(this) {
+            typingLog?.let { if (!it.isClosed) return it }
+            val l = TypingLog(saver = { text -> Io.exec { writeAtomically(typingFile, text) } })
+            l.awaitPreload()
+            typingLog = l
+            Io.exec { l.preload(TypingLog.parse(readWithBackup(typingFile))) }
+            return l
+        }
+    }
+
+    /** The typing check is over: the list in memory is thrown away, later writes to it do nothing, and the saved file is deleted (any thread). */
+    fun closeTypingLog() {
+        val l = synchronized(this) { typingLog.also { typingLog = null } }
+        l?.close()
+        if (l != null || !typingCleaned) {
+            typingCleaned = true
+            Io.exec { for (n in listOf("typing_log.txt", "typing_log.txt.bak", "typing_log.txt.tmp")) try { File(typingFile.parentFile, n).delete() } catch (_: Exception) { } }
+        }
+    }
+
     /** Settings > Forget: the learned words, pairs, corrections, own words, e-mail addresses and thumb habit are gone (any thread). */
     fun forgetEverything(done: () -> Unit = {}) {
+        typingLog?.let { it.clear(); Io.exec { writeAtomically(typingFile, "") } }
         engine.forgetAll { own.clear(); forgetEmails(); try { ownFile.delete(); habitFile.delete() } catch (_: Exception) { }; done() }
     }
 
