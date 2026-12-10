@@ -13,6 +13,7 @@ import app.kestrel.core.input.glide.GlideResult
 import app.kestrel.core.input.glide.GlideSession
 import app.kestrel.core.input.glide.Suggestions
 import app.kestrel.core.input.glide.TypingLearner
+import app.kestrel.core.input.glide.TypingLog
 
 /**
  * How long a copy stays the first box of the strip (owner R20a). HeliBoard, the one keyboard whose rule is public, uses 3 minutes; Gboard's own chip time is not documented (its one hour is for the clipboard history). Five minutes is
