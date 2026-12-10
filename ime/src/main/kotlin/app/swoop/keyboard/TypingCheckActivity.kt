@@ -210,7 +210,7 @@ class TypingCheckActivity : Activity() {
 
     private fun say(e: TypingLog.Entry, ctx: Triple<List<String>, String, List<String>>? = null) {
         val verdict = verdictName(e.verdict)
-        val around = if (ctx == null || (ctx.first.isEmpty() && ctx.third.isEmpty())) "" else "\n\n" + getString(R.string.tc_context, (ctx.first + "[" + ctx.second + "]" + ctx.third).joinToString(" "))
+        val around = if (ctx == null || (ctx.first.isEmpty() && ctx.third.isEmpty())) "" else "\n\n" + getString(R.string.tc_context, (ctx.first + listOf("[" + ctx.second + "]") + ctx.third).joinToString(" "))
         AlertDialog.Builder(this).setTitle("“${e.word}” · $verdict").setMessage(sentence(e) + around).setPositiveButton(R.string.tc_close, null)
             .setNeutralButton(getString(R.string.tc_remove_word, e.word)) { _, _ -> remove(e.word) }.show()
     }
