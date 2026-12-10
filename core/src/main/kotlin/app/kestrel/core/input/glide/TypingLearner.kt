@@ -120,7 +120,7 @@ class TypingLearner(
     }
 
     /** The cursor moved, the field changed or the keyboard closed: nothing here may still refer to the old text. */
-    fun settle() { last = null; erased = null; numberRun.setLength(0) }
+    fun settle() { last = null; erased = null; numberRun.setLength(0); numberSkip = false }
 
     private fun finishWord(g: GlideTyping, fix: String?) {
         val typed = controller.wordBeforeCursor() ?: run { return }
@@ -150,13 +150,15 @@ class TypingLearner(
      * are only ever for the diary: the keyboard learns nothing from them. A digit that continues a word ("abc123") or follows a letter starts no number. Single-threaded (UI thread); allocation-free until a digit is typed.
      */
     private val numberRun = StringBuilder()
+    private var numberSkip = false          // the digits being typed continue a word (abc123): they are no number
+
 
     private fun trackNumber(key: Key) {
         when {
             key is Key.Ch && key.text.length == 1 && (key.text[0].isDigit() || (numberRun.isNotEmpty() && key.text[0] in NUMBER_JOINERS)) -> {
-                val c = key.text[0]
-                if (numberRun.isEmpty()) { val b = controller.before; if (b.isNotEmpty() && (b.last().isLetter() || b.last() == '\'' || b.last() == '-')) return }   // a digit after a letter belongs to a code, not a number
-                numberRun.append(c)
+                if (numberSkip) return
+                if (numberRun.isEmpty()) { val b = controller.before; if (b.isNotEmpty() && (b.last().isLetter() || b.last() == '\'' || b.last() == '-')) { numberSkip = true; return } }   // a digit after a letter belongs to a code, not a number
+                numberRun.append(key.text[0])
             }
             key == Key.Backspace -> if (numberRun.isNotEmpty()) numberRun.setLength(numberRun.length - 1)
             key == Key.Shift || key == Key.ToLetters -> {}
@@ -165,6 +167,7 @@ class TypingLearner(
     }
 
     private fun flushNumber() {
+        numberSkip = false
         if (numberRun.isEmpty()) return
         val n = numberRun.toString().trimEnd('.', ',', ':', '/'); numberRun.setLength(0)
         if (n.any { it.isDigit() }) log()?.record(n, TypingLog.How.TAP, TypingLog.Kind.TAP_UNJUDGED)
