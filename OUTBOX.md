@@ -2411,3 +2411,34 @@
 ## 2026-12-10T05:26:02Z
 > The last stage is running, and I'm watching it. I'll message you the moment it finishes.
 <!-- sha:12201f88b44b -->
+
+## 2026-12-10T05:26:25Z
+> Yes, it's done. The typing check is built and released as Swoop 0.7.0-alpha25.
+>
+> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha25
+>
+> Install the APK on the Releases page over your current Swoop. It keeps everything the keyboard has learned.
+>
+> **How to use it**
+> 1. Open Swoop's settings and go to Learning.
+> 2. Turn on **Typing check**. It's off until you do.
+> 3. Type as usual. A **See my typed words** row appears under the switch, and it opens the list.
+>
+> **The list**
+> - **In order** is the first view. Your words run as text in the order you typed them, opened at the newest. An approximate time appears before the first word and after every 20 words, or after a pause of 5 minutes or more.
+> - **Colours:** green means the keyboard guessed the word right. Red with a cross means it guessed wrong. Grey means it couldn't be judged.
+> - **Press a word** to see what happened to it, plus the words around it. For example: "In context: so i went [to] the store today".
+> - **Press and hold a word** to remove it from the keyboard's dictionary. When the keyboard guessed wrong, it offers both your word and the wrong guess. A removed word is never suggested again, by tapping or by gliding. You can put it back under My dictionary.
+> - **Wrong ones** lists only the misses. **By word** puts your worst words first, so you can see which ones are problems.
+>
+> **Turning it off:** the list is deleted straight away, the row disappears and nothing more is recorded. Words you removed from the dictionary stay removed, because that is a dictionary choice rather than part of the list.
+>
+> **Privacy:** the list stays inside the app on this device. It isn't in the export or in Diagnostics, and it's never sent anywhere. It skips password boxes, boxes that ask for private typing, address, e-mail and number boxes, pasted words, and anything with digits. It keeps about 2,000 words, dropping the oldest first. The "Forget what it learned" button clears it too.
+>
+> **What I haven't tested on a real device:** I haven't tried this on your tablet or phone. I tested in a simulated environment, so I haven't seen how the screen looks or how press-and-hold feels on real hardware. If a typed word shows up grey, that means the keyboard had no answer ready to judge it against.
+>
+> **Still waiting on you, from before:**
+> - A longer glide-training file from the tablet: 500 or more swipes, from Settings, then Help, then Glide training.
+> - A yes or no on whether you want a "Save my glide mistakes" button.
+> - The Diagnostics numbers after a day on this version.
+<!-- sha:5e81da68618b -->
