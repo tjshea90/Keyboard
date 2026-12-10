@@ -2442,3 +2442,9 @@
 > - A yes or no on whether you want a "Save my glide mistakes" button.
 > - The Diagnostics numbers after a day on this version.
 <!-- sha:5e81da68618b -->
+
+## 2026-12-10T05:26:34Z
+> That notification is the same build I already handled, so there's nothing new to act on. The release is recorded and pushed, and the checkpoint says nothing is in flight.
+>
+> The download link is the one in my last message. I'm waiting on your Diagnostics numbers, the longer glide-training file and your yes or no on "Save my glide mistakes".
+<!-- sha:81b37bd94480 -->
