@@ -68,7 +68,7 @@ class TypingCheckActivity : Activity() {
         body.addView(u.label(getString(R.string.tc_summary, sum.total, sum.right, sum.wrong), 15f, u.accent, true).apply { setPadding(u.dp(4f), 0, u.dp(4f), u.dp(2f)) })
         body.addView(u.label(getString(R.string.tc_summary2, sum.glidesRight, sum.glides, sum.tapsRight, sum.taps), 13f, u.muted).apply { setPadding(u.dp(4f), 0, u.dp(4f), u.dp(10f)) })
         val tabs = u.card()
-        tabs.addView(u.choiceRow("", null, listOf(getString(R.string.tc_view_newest), getString(R.string.tc_view_wrong), getString(R.string.tc_view_words)), view) { view = it; limit = PAGE; render() })
+        tabs.addView(u.choiceRow("Show", null, listOf(getString(R.string.tc_view_newest), getString(R.string.tc_view_wrong), getString(R.string.tc_view_words)), view) { view = it; limit = PAGE; render() })
         body.addView(tabs)
 
         val card = u.card()
