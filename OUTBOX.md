@@ -2384,3 +2384,7 @@
 >
 > Nothing needed from you right now. Still open from before: a longer glide-training file from the tablet, your yes or no on a "Save my glide mistakes" button, and your Diagnostics after a day on the latest version.
 <!-- sha:a656aa5b6d97 -->
+
+## 2026-12-10T04:55:11Z
+> Waiting on the full core suite. It's the last check before the Android tests, lint and the release.
+<!-- sha:b9fd8832dbd3 -->
