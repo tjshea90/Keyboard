@@ -644,6 +644,7 @@ class GlideTyping(
                     val t0 = System.nanoTime()
                     val lexicons = ArrayList<GlideLexicon>(2); lexicons.add(m); userLex?.let { lexicons.add(it) }
                     val r = try { cleaned(d.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2), 3) } catch (e: Exception) { emptyList() }
+                    if (asked != lifts.get()) return@execute                                     // stopped by the lift: nothing to show, nothing to count
                     val ms = (System.nanoTime() - t0) / 1_000_000
                     stats.onPreview(ms)
                     done(GlideResult(r, ms))
