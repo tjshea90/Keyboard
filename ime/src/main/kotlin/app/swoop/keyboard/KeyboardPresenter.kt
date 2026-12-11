@@ -625,10 +625,18 @@ class KeyboardPresenter(
     override fun onGlideEnd(xs: FloatArray, ys: FloatArray, ts: FloatArray, count: Int) {
         if (!glideOn) return
         session.glideLifted()
-        val (p2, p1) = session.context()
         val practice = practiceBox
         val step = Step({}, false, clock())                                                                         // R51: this glide's place in the line: what is typed after it waits for its word
-        lane.addLast(step)
+        // R53: the words before this glide are read when its turn in the line comes, not at the lift: a quick second glide lifted while the first one's word was still
+        // being read used to be decoded (and learned) with the word BEFORE the first glide as its context. With nothing waiting it starts at once, as before.
+        val begin = { startGlideDecode(step, xs, ys, ts, count, practice) }
+        if (lane.isEmpty()) { lane.addLast(step); begin() }
+        else { lane.addLast(Step(begin, true, clock())); lane.addLast(step) }
+    }
+
+    /** Reads the words before the glide now, sends the glide to the engine and starts [step]'s stall check; the answer makes [step] ready. */
+    private fun startGlideDecode(step: Step, xs: FloatArray, ys: FloatArray, ts: FloatArray, count: Int, practice: Boolean) {
+        val (p2, p1) = session.context()
         postLater(Runnable { unstick(step) }, LANE_STALL_MS)
         glide.engine.decode(xs, ys, count, p1, p2, ts) { res: GlideResult -> post(Runnable {
             if (step.cancelled) return@Runnable                                                                       // the field changed or the answer took too long: nothing is put in now

@@ -133,6 +133,15 @@ class KeyboardPresenterTest {
         assertEquals("two glides and a letter come out in the order made", "hello world a", r2.text)
     }
 
+    @Test fun aQuickSecondGlideIsReadWithTheFirstGlidedWordBeforeIt() {              // R53: the context is read when the glide's turn comes, not at the lift
+        val calm = Rig(); calm.glide("hello"); calm.glide("world")
+        assertTrue("glided one after the other, the pair is learned: ${calm.memory()}", calm.memory().lines().any { it.startsWith("p hello world ") })
+        val g = Gate(); val r = Rig(engineExec = g)
+        g.hold = true; r.glide("hello"); r.glide("world"); g.release()
+        assertEquals("hello world ", r.text)
+        assertTrue("the second glide, lifted before the first word was in, still has hello before it: ${r.memory()}", r.memory().lines().any { it.startsWith("p hello world ") })
+    }
+
     @Test fun aGlideThatNeverAnswersIsGivenUpSoTypingNeverFreezes() {
         val g = Gate(); val later = ArrayList<Runnable>()
         val r = Rig(engineExec = g, later = { run, _ -> later.add(run) })
