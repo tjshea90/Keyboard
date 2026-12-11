@@ -4,6 +4,7 @@ import android.app.Application
 import app.kestrel.core.input.glide.LexiconFile
 import app.kestrel.core.input.glide.PersonalModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +46,21 @@ class UpdateSafetyTest {
         var got: String? = null
         val h = host(); h.engine.exportText(null, null) { got = it }          // forces the engine to load its memory through the fallback
         assertTrue("the export contains the old words: $got", got!!.contains("hello"))
+    }
+
+    @Test fun forgetSaysDoneOnlyOnceTheFilesAreGone() {
+        // R55 (audits N1 / B-F2): the deletions wait on the disk thread; "done" (the "Forgotten" message and the Settings line) used to come before them
+        val queue = ArrayDeque<Runnable>()
+        val io = Executor { queue.addLast(it) }
+        val h = GlideHost(app, direct, direct, io) { list }
+        val names = listOf("glide_personal.txt", "own_words.txt", "glide_habit.txt", "email_addresses.txt")
+        for (n in names) for (x in listOf("", ".bak", ".tmp")) File(app.filesDir, n + x).writeText("w hello 1.00\n")
+        var done = false
+        h.forgetEverything { done = true; for (n in names) for (x in listOf("", ".bak", ".tmp")) assertFalse("$n$x is gone when done is called", File(app.filesDir, n + x).exists()) }
+        assertFalse("not done while the deletions still wait", done)
+        while (queue.isNotEmpty()) queue.removeFirst().run()
+        assertTrue(done)
+        assertTrue(h.learnedSummary().startsWith("Nothing"))
     }
 
     @Test fun theDictionaryAndTheClipboardHistorySurviveAReopen() {
