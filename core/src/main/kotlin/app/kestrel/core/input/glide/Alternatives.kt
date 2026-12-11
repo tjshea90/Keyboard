@@ -46,10 +46,10 @@ object Alternatives {
             val path = idealPath(t, keys)
             if (path != null) {
                 val lexicons = ArrayList<GlideLexicon>(2); lexicons.add(main); extra?.let { lexicons.add(it) }
-                val bx = decoder.biasX; val by = decoder.biasY
-                decoder.biasX = 0f; decoder.biasY = 0f                      // (a path drawn exactly is not moved by where this thumb usually lands)
+                // a path drawn exactly is not moved by where this thumb usually lands (R53: the touch plane included; only the single shift used to be set aside)
+                decoder.ignoreHabit = true
                 try { for (c in decoder.decode(path.first, path.second, path.first.size, lexicons, prev, POOL, prev2, relax = false)) pool.getOrPut(c.text.lowercase()) { Cand(c.text.lowercase(), false) } }
-                finally { decoder.biasX = bx; decoder.biasY = by }
+                finally { decoder.ignoreHabit = false }
             }
         }
         // 2. what the tap model would fix it to

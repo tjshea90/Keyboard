@@ -302,6 +302,9 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         return strict
     }
 
+    /** R53: decode the path exactly as given, with neither the single shift nor the touch plane taken off (a made-up path, not a thumb's). Same thread as [decode]. */
+    var ignoreHabit = false
+
     /** True when the last [decode] had to relax its limits to find any word (Diagnostics / tests). */
     var lastRelaxed = false; private set
     /** R42: the last [decode] ran the relaxed pass because the strict answer was a rare word ([GlideParams.rescueBelow]) and it gave another first word (Diagnostics / tests). */
@@ -311,6 +314,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
 
     /** The resampled path in [qx]/[qy] moved by the learned habit (the single shift, then R20d: where this thumb lands on this part of the keyboard). */
     private fun applyHabit() {
+        if (ignoreHabit) return
         for (i in 0 until n) { qx[i] -= biasX; qy[i] -= biasY }
         if (p.touchField && !field.isEmpty) for (i in 0 until n) { field.at(fu(qx[i]), fv(qy[i]), fo); qx[i] -= fo[0]; qy[i] -= fo[1] }
     }
