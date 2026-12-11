@@ -251,4 +251,36 @@ class GlideSupportTest {
         g2.importText(file, false, UserWords(), { }) { }
         assertTrue(stored!!, stored!!.contains("w hello 4.00") && stored!!.contains("w world 2.00"))
     }
+
+    @Test fun aLiveGuessAskedForBeforeTheFingerLiftedIsNotWorkedOutAfterTheLift() {
+        val bytes = LexiconFile.build(listOf("the" to 530_000_000_000L, "hello" to 500_000_000L, "help" to 400_000_000L, "world" to 900_000_000L).map { LexiconFile.Entry(it.first, it.second) }, emptyList())
+        val queued = ArrayList<Runnable>()
+        val g = GlideTyping({ bytes }, direct, previewExecutor = Executor { queued.add(it) })
+        g.prepare(keys, null, null)
+        val p = GestureSim(keys, Random(5)).path("hello", SimNoise.CALM)!!
+        var previewed = 0
+        g.preview(p.xs, p.ys, p.xs.size * 3 / 4, null) { previewed++ }              // asked while the finger moves; its thread is busy, so it waits
+        var real: List<String> = emptyList()
+        g.decode(p.xs, p.ys, p.xs.size, null) { real = it.candidates.map { c -> c.text } }      // the finger lifts
+        assertEquals("hello", real.firstOrNull())
+        queued.removeAt(0).run()
+        assertEquals("a guess for a glide that has ended is not worked out, shown or counted", 0, previewed)
+        assertFalse(g.stats.line(), g.stats.line().contains("live preview"))
+        g.preview(p.xs, p.ys, p.xs.size / 2, null) { previewed++ }                  // the next glide's guesses run again
+        queued.removeAt(0).run()
+        assertEquals(1, previewed)
+    }
+
+    @Test fun aStoppedDecoderGivesUpAndOnceClearedAnswersExactlyAsBefore() {
+        val lex = GlideEval.loadLexicon()
+        val lexicons = listOf<GlideLexicon>(lex)
+        val p = GestureSim(keys, Random(9)).path("together", SimNoise.NORMAL)!!
+        val fresh = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp))
+        val want = fresh.decode(p.xs, p.ys, p.xs.size, lexicons, null, 5).map { "${it.text}:${java.lang.Float.floatToRawIntBits(it.score)}" }
+        val d = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp))
+        d.stopped = true
+        assertTrue(d.decode(p.xs, p.ys, p.xs.size, lexicons, null, 5).isEmpty())
+        d.stopped = false
+        assertEquals(want, d.decode(p.xs, p.ys, p.xs.size, lexicons, null, 5).map { "${it.text}:${java.lang.Float.floatToRawIntBits(it.score)}" })
+    }
 }
