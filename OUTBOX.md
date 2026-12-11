@@ -1871,3 +1871,9 @@
 ## 2026-12-11T22:56:36Z
 > Your real-swipe check run shows "failure" overall only because of that expected old-version step. Every other step passed: quick check, app tests, lint, and the accuracy numbers on the new version. Still waiting on the signed build.
 <!-- sha:f250bd21c814 -->
+
+## 2026-12-11T23:03:08Z
+> Not yet, but close. The code is finished and tested here. Your 12,703 real swipes score the same as before: 94.40% right first guess and 97.11% in the top three.
+>
+> GitHub is building and signing the new version now. The tests are running, then the build and publish step follows, usually about 10 to 15 minutes. I'll send the download link as soon as it's published.
+<!-- sha:b7fe591e4622 -->
