@@ -312,6 +312,8 @@ class GlideTyping(
     @Volatile private var decoder: GlideDecoder? = null
     @Volatile private var previewDecoder: GlideDecoder? = null // (R42: no second look for a rare answer here: a preview is a guess while the finger moves, and the second pass scans the whole list) its own scratch space: the real decoder's state (the path of the last glide) is never touched by a preview
     private val previewBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** R56: counts the glides handed to [decode]: a live guess asked for before the latest one is stale (it is skipped, or stopped where it runs). */
+    private val lifts = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var keys: GlideKeys? = null      // (R53: volatile: set on the engine's thread, read on the preview thread by the strip's suggestions and the alternatives)
     /**
      * R53: the thumb habit as the previews should use it: a copy made on the engine's thread each time the habit changes, handed over whole. The preview thread used to copy the engine decoder's touch
@@ -485,6 +487,7 @@ class GlideTyping(
 
     /** Decode the path of [count] touch points; [done] is called on the executor's thread. */
     fun decode(xs: FloatArray, ys: FloatArray, count: Int, prev: String?, prev2: String? = null, ts: FloatArray? = null, done: (GlideResult) -> Unit) {
+        lifts.incrementAndGet(); previewDecoder?.stopped = true                                  // R56: the finger has lifted: a live guess still being worked out stops, so all four cores go to this glide
         val px = xs.copyOf(count); val py = ys.copyOf(count)
         val pt = if (ts != null && ts.size >= count) ts.copyOf(count) else null                  // R30: the touch times (ms), for the shape network
         executor.execute {
@@ -631,10 +634,12 @@ class GlideTyping(
         if (!ready || count < 3) return
         if (!previewBusy.compareAndSet(false, true)) return
         val px = xs.copyOf(count); val py = ys.copyOf(count)
+        val asked = lifts.get()
         previewExecutor.execute {
             try {
                 val d = previewDecoder; val m = main
-                if (d != null && m != null) {
+                d?.stopped = false
+                if (d != null && m != null && asked == lifts.get()) {                         // (R56: a guess for a glide that has already ended is not worked out at all; one that ends meanwhile stops)
                     habitCopy?.let { d.biasX = it.bx; d.biasY = it.by; d.field.copyFrom(it.field) }
                     val t0 = System.nanoTime()
                     val lexicons = ArrayList<GlideLexicon>(2); lexicons.add(m); userLex?.let { lexicons.add(it) }
@@ -678,7 +683,7 @@ class GlideTyping(
             val d = dictionary
             // R56: a tap on a word is not a glide in progress: the search of its pattern may use the other cores (the preview thread is the only one that touches this decoder)
             val pd = previewDecoder
-            pd?.gang = gang
+            pd?.gang = gang; pd?.stopped = false
             val r = try { Alternatives.find(m, userLex, personal, pd, k, word, prev2, prev, next, limit + EXTRA_FOR_BLOCKED) { d.isBlocked(it) }.take(limit) } catch (e: Exception) { emptyList() } finally { pd?.gang = null }
             stats.onOtherWords((System.nanoTime() - t0) / 1_000_000)
             if (my == suggestSeq.get()) done(r)

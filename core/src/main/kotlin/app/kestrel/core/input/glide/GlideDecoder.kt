@@ -347,6 +347,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         for ((li, lex) in lexicons.withIndex()) {
             for (f in 0 until 26) {
                 if (startD[f] > reach2) continue
+                if (stopped) return emptyList()                                             // R56: a live guess the lift made stale gives up here
                 for (l in 0 until 26) {
                     if (endD[l] > reach2) continue
                     val ids = lex.bucket(f, l)
@@ -374,6 +375,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         val ctxLt = if (cpm != null && prev != null && prev2 != null) cpm.tripleWeight(prev2, prev) else Float.NaN
         val needText = personal?.isEmpty == false                                            // with nothing learned the prior never reads the text: build it for the list only, as before
         judgeSurvivors(lexicons, costs, offOk, offX, offY)                                  // R56: the first look, shared by the gang's threads (the same costs to the bit)
+        if (stopped) return emptyList()
         for (h in 0 until heapN) {
             val lex = lexicons[heapLex[h]]; val id = heapId[h]
             distinct[h] = distinctLetters(lex, id)
@@ -782,6 +784,12 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
      */
     @Volatile var gang: Gang? = null
 
+    /**
+     * R56: set from any thread to make a decode under way on this decoder give up soon (within a few words) with an empty answer: a live guess whose glide has ended would only take a core from the
+     * real decode. The owner clears it before the next decode; while it is false nothing changes.
+     */
+    @Volatile var stopped = false
+
     // what the shared jobs read and write (set on the decoding thread before the job, read by the workers; the gang's hand-over makes them visible)
     private var jLex: List<GlideLexicon> = emptyList()
     private var jCosts = FloatArray(0); private var jOffOk = BooleanArray(0); private var jOffX = FloatArray(0); private var jOffY = FloatArray(0)
@@ -791,6 +799,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         val j = judges[worker]
         val hi = Math.min((part + 1) * WORDS_PER_PART, jCount)
         for (h in part * WORDS_PER_PART until hi) {
+            if (stopped) return@Job                                                         // (the pass gives up right after: what is left unjudged is never read)
             jCosts[h] = j.careful(jLex[heapLex[h]], heapId[h])
             jOffOk[h] = j.cOffOk; jOffX[h] = j.cOffX; jOffY[h] = j.cOffY
         }
