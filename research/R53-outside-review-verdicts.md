@@ -53,14 +53,21 @@ Proof tools added for this note: `DecodeDigestLab` (core test, skipped unless `D
 | M13 | Drawing allocations; key geometry rebuilt before the size check; file reads in `prepare` | **UNPROVEN / fixed / fixed** | See G10; the key geometry is now built only when the size changed; file reads as G7. |
 | M14a | A glide the app refused is still offered for swaps and learned | **VERIFIED, fixed** | `commitGlide` reports failure and the session drops the word. Test `aWordTheEditorRefusedIsNotLearnedOrOfferedForSwaps` fails without the fix. |
 | M14b | A glided word always gets a trailing space | **LEFT** | Product behaviour for the owner. |
-| M14c | The shape network drops capital letters, so "I'm" is scored as "m" and "I" as no letters | **VERIFIED in code; kept on the lab result below** | Test `aCapitalisedWordIsScoredOnAllItsLetters` fails without the fix. Accuracy-affecting: see "Lab". |
+| M14c | The shape network drops capital letters, so "I'm" is scored as "m" and "I" as no letters | **VERIFIED, fixed (no change on real swipes)** | Test `aCapitalisedWordIsScoredOnAllItsLetters` fails without the fix; the real-swipe lab shows identical numbers (see "Lab"). |
 | M14d | Non-QWERTY keys get the refined network weight | **LEFT** | True; the network only runs on QWERTY letter keys today. |
 | M14e | Key width and height are taken from the last letter | **WRONG in effect** | All letter keys share one size on every shipped layout. |
 | - | `cancelSuggest` has no caller | **TRUE, LEFT** | Dead but harmless. |
 
 ## Lab
 
-LAB_RESULT_PLACEHOLDER
+Real-swipe lab (release workflow, `lab=true`, run 48706569760, 2026-12-11): the shipped decoder + shape network + common-word guard on FUTO swipe slices A and B (12 703 swipes, two donor sets), this branch against the engine code of 217a25431 (everything here except the capital-letter fix).
+
+| | first choice | top 3 | wrong rare first choices (ln < -11) | two-letter words right |
+|---|---|---|---|---|
+| before | 94.40% | 97.11% | 92 | 97.3% |
+| after | 94.40% | 97.11% | 92 | 97.3% |
+
+Every printed line is identical. The shipped word list stores its words in lower case (the capital is put on later), so on this corpus no candidate reached the network with a capital: the fix changes nothing here and costs nothing. It only matters for a word that reaches the network with a capital letter, which is exactly the case the test covers. Kept, as a correctness fix with no measured accuracy change. The same run's app job compiled the app module and passed every engine and app test and lint.
 
 ## What was changed
 
