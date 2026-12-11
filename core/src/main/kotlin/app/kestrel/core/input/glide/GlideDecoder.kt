@@ -372,20 +372,23 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         // R54: each candidate's text built once (the packed list builds a new string on every call), and the person's trust in what follows the last words looked up once for the whole pass:
         // the same strings and the same numbers as before, so every score is the same to the bit (DecodeDigestLab)
         val texts = arrayOfNulls<String>(heapN)
-        beginContext(prev, prev2)
+        // R55: the two trust numbers are LOCAL to this pass (handed down to the prior), not fields: the UI thread's post-correction ([nextLnProb]) reads the same decoder and must never see a pass's half-written numbers
+        val cpm = personal?.takeIf { !it.isEmpty }
+        val ctxLam = if (cpm != null && prev != null) cpm.pairWeight(prev) else Float.NaN
+        val ctxLt = if (cpm != null && prev != null && prev2 != null) cpm.tripleWeight(prev2, prev) else Float.NaN
         val needText = personal?.isEmpty == false                                            // with nothing learned the prior never reads the text: build it for the list only, as before
-        try { for (h in 0 until heapN) {
+        for (h in 0 until heapN) {
             val lex = lexicons[heapLex[h]]; val id = heapId[h]
             costs[h] = careful(lex, id)
             offOk[h] = cOffOk; offX[h] = cOffX; offY[h] = cOffY
             distinct[h] = distinctLetters(lex, id)
             val text = if (needText) lex.text(id) else null; texts[h] = text
-            priors[h] = prior(lex, id, ids[heapLex[h]], prev, prev2, ids2[heapLex[h]], text)
+            priors[h] = prior(lex, id, ids[heapLex[h]], prev, prev2, ids2[heapLex[h]], text, ctxLam, ctxLt)
             rarity[h] = if (p.rareByUnigram && lex.context != null && !prev.isNullOrEmpty()) unigramPrior(lex, id, text) else priors[h]
             rare[h] = if (p.rareW > 0f) p.rareW * Rarity.below(rarity[h], p.rareFloor, p.rareCap) else 0f
             val per = costs[h] / distinct[h]
             if (per < bestPer) bestPer = per
-        } } finally { ctxPm = null }                                                         // later priors (a correction, a learned word) look the person's model up fresh
+        }                                                                                    // (later priors, a correction or a learned word, look the person's model up fresh)
         var lm = if (p.lmA > 0f) (p.lmA * bestPer).coerceIn(p.lmMin, p.lmMax) else p.lmW
         // ---- the best ones again, with the path moved by the way the finger was off
         if (p.biasKeep > 0 && p.biasGain > 0f) {
@@ -748,8 +751,8 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
      * ln P(word | the word before): the word's own share (plus what the person's own use adds), mixed with the pair's share when the pair is known (the shipped list's, and the person's own pairs
      * weighted by how often the person wrote something after that word).
      */
-    private fun prior(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String? = null, prev2Id: Int = -1, textHint: String? = null): Float {
-        val withPersonal = priorCore(lex, id, prevId, prevText, prev2Text, prev2Id, true, textHint)
+    private fun prior(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String? = null, prev2Id: Int = -1, textHint: String? = null, ctxLam: Float = Float.NaN, ctxLt: Float = Float.NaN): Float {
+        val withPersonal = priorCore(lex, id, prevId, prevText, prev2Text, prev2Id, true, textHint, ctxLam, ctxLt)
         val pm = personal?.takeIf { !it.isEmpty } ?: return withPersonal
         if (p.learnCapBase < 0f || !lex.isShipped) return withPersonal
         val e = pm.evidenceFor(textHint ?: lex.text(id), prevText, prev2Text)
@@ -769,19 +772,11 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         return -20f
     }
 
-    // R54: the person's trust in their own pairs after [ctxPrev] and triples after [ctxPrev2] [ctxPrev], looked up once per careful pass (see [beginContext]); only used for those exact strings
-    private var ctxPm: PersonalModel? = null; private var ctxPrev: String? = null; private var ctxPrev2: String? = null
-    private var ctxLam = 0f; private var ctxLt = 0f; private var ctxHasLt = false
-
-    private fun beginContext(prev: String?, prev2: String?) {
-        val pm = personal?.takeIf { !it.isEmpty }
-        ctxPm = pm; ctxPrev = prev; ctxPrev2 = prev2; ctxHasLt = false
-        if (pm == null || prev == null) { ctxPm = null; return }
-        ctxLam = pm.pairWeight(prev)
-        if (prev2 != null) { ctxLt = pm.tripleWeight(prev2, prev); ctxHasLt = true }
-    }
-
-    private fun priorCore(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String?, prev2Id: Int, withPersonal: Boolean, textHint: String? = null): Float {
+    /**
+     * [ctxLam] / [ctxLt]: the person's trust in their own pairs after [prevText] and triples after [prev2Text] [prevText] when the caller already looked them up for exactly these words (R54: once per careful
+     * pass; R55: handed down, never kept in a field); NaN = look them up here.
+     */
+    private fun priorCore(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String?, prev2Id: Int, withPersonal: Boolean, textHint: String? = null, ctxLam: Float = Float.NaN, ctxLt: Float = Float.NaN): Float {
         val pm = if (withPersonal) personal?.takeIf { !it.isEmpty } else null
         var pu = Math.exp(lex.logProb(id).toDouble())
         var text: String? = textHint
@@ -803,11 +798,10 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         }
         pu += puPersonal
         if (pm != null && prevText != null) {
-            val cached = pm === ctxPm && prevText === ctxPrev
-            val lam = if (cached) ctxLam else pm.pairWeight(prevText)
+            val lam = if (!ctxLam.isNaN()) ctxLam else pm.pairWeight(prevText)
             if (lam > 0f) { val w = text ?: lex.text(id); pb = (1.0 - lam) * pb + lam * pm.pairProb(prevText, w); known = true }
             if (prev2Text != null) { // the last TWO words: what the person wrote after this pair before
-                val lt = if (cached && ctxHasLt && prev2Text === ctxPrev2) ctxLt else pm.tripleWeight(prev2Text, prevText)
+                val lt = if (!ctxLt.isNaN()) ctxLt else pm.tripleWeight(prev2Text, prevText)
                 if (lt > 0f) { val w = text ?: lex.text(id); pb = (1.0 - lt) * pb + lt * pm.tripleProb(prev2Text, prevText, w); known = true }
             }
         }
