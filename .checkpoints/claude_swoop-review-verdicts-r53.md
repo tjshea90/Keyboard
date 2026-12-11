@@ -1,21 +1,22 @@
-# CHECKPOINT 1836 — read me first, then TASKS.md
+# CHECKPOINT 1837 — read me first, then TASKS.md
 
-**Written:** 2026-12-11T03:29:41Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/swoop-review-verdicts-r53` · **builds on:** `07b2eb7cd` (this checkpoint is the commit after it)
+**Written:** 2026-12-11T03:31:15Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/swoop-review-verdicts-r53` · **builds on:** `2c5272483` (this checkpoint is the commit after it)
 
 ## Just done
-R53 C13b paste + cursor through the lane
+R53 verdict note drafted (lab result pending)
 
 ## Do this next
-wait lab run; verdict note
+fill lab result; app lab run 2 for C13
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
 ## Uncommitted right now
-    (nothing — the tree is clean as of this checkpoint)
+    ?? research/R53-outside-review-verdicts.md
 
 ## Last ten checkpoints
 ```
+  2c5272483 ckpt 1836: R53 C13b paste + cursor through the lane
   e267ab733 ckpt 1835: R53 C13 lane context read at the glide's turn (ime test added; CI lab check
   af07778fa ckpt 1834: lab switch moved into android.yml (lab=true, compare_ref)
   0a057201b ckpt 1833: R53 C4 capital letters in the shape network (lab pending) + lab.yml
@@ -25,5 +26,4 @@ wait lab run; verdict note
   0bd74dd85 ckpt 1829: R53 C7 alternatives ignore whole habit committed
   4098f7b2e ckpt 1828: R53 C5+C6 engine failures and thread handoffs committed
   56b18aeec ckpt 1827: R53 C3: FutoNet exact speedups committed (net digest identical)
-  1f0681033 ckpt 1826: R53 C1: exact decoder speedups committed (digest identical)
 ```
