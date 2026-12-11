@@ -306,9 +306,7 @@ class TrainingActivity : Activity(), Practice.Sink {
         if (t == null || k == null || viewW <= 0 || t.answered == 0) { Toast.makeText(this, getString(R.string.practice_nothing), Toast.LENGTH_SHORT).show(); return }
         val text = t.serialize(k, viewW, viewH, resources.displayMetrics.density, PracticeFile.version(this), teaching)
         val name = PracticeFile.name("training")
-        val err = PracticeFile.save(this, name, text)
-        if (err == null) { saved = true; Toast.makeText(this, getString(R.string.practice_saved, name), Toast.LENGTH_LONG).show() }
-        else Toast.makeText(this, getString(R.string.practice_save_failed, err), Toast.LENGTH_LONG).show()
+        PracticeFile.saveInBackground(applicationContext, name, text) { saved = true }               // (R55: the file is written on the disk thread, not here)
     }
 
     private companion object { const val S_START = 0; const val S_PAGE = 1; const val S_BREAK = 2; const val S_END = 3 }
