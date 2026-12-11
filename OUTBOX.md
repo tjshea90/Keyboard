@@ -1881,3 +1881,31 @@
 ## 2026-12-11T23:03:18Z
 > The tests passed on GitHub. The signed build is next.
 <!-- sha:8df5624054c0 -->
+
+## 2026-12-11T23:06:24Z
+> Yes, it's done. The new version is built, signed and published:
+>
+> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha30
+>
+> **What your numbers showed:** when only the main swipe search runs, the word appears about 0.08 s after you lift. That's already fast. The slow swipes are the ones where the second-opinion shape model also runs, which is about half of them. It was asked about none of your 5 swipes, so it has never been timed on your tablet. My estimate is 0.15 to 0.2 s extra each time it runs. Both were using only one of the tablet's four cores.
+>
+> **What I changed:**
+> - **The swipe search now uses all four cores.** On the build machine it's 2.9× faster.
+> - **The shape model now uses all four cores.** On the build machine it's 3.5× faster.
+> - **The answers are identical.** Each word is still worked out by one core with exactly the same arithmetic. I checked this on thousands of test swipes, with and without a learned memory, and the results match the last version to the last digit.
+> - **Live guesses are cut off when you lift.** A guess still being worked out when you lift your finger is stopped, so all four cores go to the real word.
+> - **"Other words for a word you tapped" is faster too.** That lookup now also uses all four cores. It was hidden inside your "suggestions 88 ms" number, which is why that number looked slow. Diagnostics now shows it separately.
+> - **Diagnostics has a new line:** "the glide search ran on 4 cores at once".
+>
+> **What I expect on your tablet (I haven't measured this):** about 0.035 s from lift to word on most swipes, instead of 0.08 s. When the shape model runs, about 0.1 s instead of roughly 0.25 s.
+>
+> **Battery:** each swipe still does the same amount of work. It's done by four cores for a shorter time instead of one core for longer. The extra threads sleep between swipes and use nothing, so the cost is very small.
+>
+> **Left as it was:** the live guess while your finger is still moving stays on one core. That keeps the other cores free to draw the swipe trail smoothly.
+>
+> **Checks:** on your 12,703 real swipes it scores the same as before: 94.40% right first guess and 97.11% in the top three. All automatic tests and lint pass here and on GitHub. I also broke the new code on purpose twice, and both times the tests caught it. Nothing was run on your tablet or phone.
+>
+> **What I need from you:**
+> - After a day of normal use, please send the Diagnostics text again. The lines that matter: how long the word takes after you lift, how often the shape model was asked and how long it took, and the new "4 cores" line.
+> - Tell me if the swipe trail or the keys ever stutter while you swipe. If they don't, the next step is to put the live guesses on all four cores too.
+<!-- sha:f80cbe48b97f -->
