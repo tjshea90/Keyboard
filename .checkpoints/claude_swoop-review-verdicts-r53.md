@@ -1,23 +1,21 @@
-# CHECKPOINT 1824 — read me first, then TASKS.md
+# CHECKPOINT 1825 — read me first, then TASKS.md
 
-**Written:** 2026-12-11T02:56:12Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/swoop-review-verdicts-r53` · **builds on:** `7e1d1e2` (this checkpoint is the commit after it)
+**Written:** 2026-12-11T03:05:35Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/swoop-review-verdicts-r53` · **builds on:** `e4e31b43` (this checkpoint is the commit after it)
 
 ## Just done
-R53 written into TASKS (owner: check the Gemini and Mica reviews of alpha26, implement only verified findings)
+R53: baseline core tests 830/0 fail; decode digest lab written, baseline dump deterministic
 
 ## Do this next
-R53-1: verify each finding against core/.../glide/GlideDecoder.kt, GlideSupport.kt, FutoNet.kt, NetOps.kt, Ctc.kt, ShapeRescorer.kt, ime KeysView.kt, GlideHost.kt, KeyboardPresenter.kt, KeysService.kt, InputController.kt; verdicts into research/R53-outside-review-verdicts.md
+C1 exact decoder speedups
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
 ## Uncommitted right now
-     M TASKS.md
+    ?? core/src/test/kotlin/app/kestrel/core/input/glide/DecodeDigestLab.kt
 
 ## Last ten checkpoints
 ```
-  9d7bb10 ckpt 1823: R51 done and shipped: gated swoop-v0.7.0-alpha26 (code 37), dispatched androi
+  e4e31b43 ckpt 1824: R53 written into TASKS (owner: check the Gemini and Mica reviews of alpha26,
+  9d7bb105 ckpt 1823: R51 done and shipped: gated swoop-v0.7.0-alpha26 (code 37), dispatched andro
 ```
-
-(2 automatic checkpoint(s) since the last deliberate one — the
-session was still mid-step. `git diff` against it shows what changed.)
