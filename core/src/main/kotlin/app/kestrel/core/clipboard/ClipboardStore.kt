@@ -13,6 +13,10 @@ class ClipItem(val text: String, val at: Long, val pinned: Boolean)
  */
 class ClipboardStore(private val now: () -> Long, val maxItems: Int = 30, val ttlMs: Long = 60L * 60L * 1000L) {
     private val list = ArrayList<ClipItem>()   // newest first
+    private var changes = 0
+
+    /** R55: goes up whenever the list changes (an expiry included): the panel compares it instead of a text made of every item on every frame. */
+    val version: Int get() { expire(); return changes }
 
     /** Pinned items first (newest first), then the others (newest first). Expired ones are dropped before the list is returned. */
     val items: List<ClipItem> get() { expire(); return list.filter { it.pinned } + list.filter { !it.pinned } }
@@ -25,6 +29,7 @@ class ClipboardStore(private val now: () -> Long, val maxItems: Int = 30, val tt
         expire()
         val i = list.indexOfFirst { it.text == text }
         val pinned = i >= 0 && list[i].pinned
+        changes++
         if (i == 0 && !pinned) { list[0] = ClipItem(text, now(), false); return true }
         if (i >= 0) list.removeAt(i)
         list.add(0, ClipItem(text, now(), pinned))
@@ -35,18 +40,18 @@ class ClipboardStore(private val now: () -> Long, val maxItems: Int = 30, val tt
     fun pin(text: String, pinned: Boolean): Boolean {
         val i = list.indexOfFirst { it.text == text }
         if (i < 0) return false
-        list[i] = ClipItem(text, list[i].at, pinned)
+        list[i] = ClipItem(text, list[i].at, pinned); changes++
         if (!pinned) trim()
         return true
     }
 
     fun isPinned(text: String): Boolean = list.any { it.text == text && it.pinned }
-    fun remove(text: String): Boolean = list.removeAll { it.text == text }
-    fun clearUnpinned() { list.removeAll { !it.pinned } }
-    fun clearAll() { list.clear() }
+    fun remove(text: String): Boolean = list.removeAll { it.text == text }.also { if (it) changes++ }
+    fun clearUnpinned() { if (list.removeAll { !it.pinned }) changes++ }
+    fun clearAll() { if (list.isNotEmpty()) changes++; list.clear() }
 
-    private fun expire() { val t = now(); list.removeAll { !it.pinned && t - it.at > ttlMs } }
-    private fun trim() { var unpinned = 0; val it = list.iterator(); while (it.hasNext()) { val c = it.next(); if (c.pinned) continue; unpinned++; if (unpinned > maxItems) it.remove() } }
+    private fun expire() { val t = now(); if (list.removeAll { !it.pinned && t - it.at > ttlMs }) changes++ }
+    private fun trim() { var unpinned = 0; val it = list.iterator(); while (it.hasNext()) { val c = it.next(); if (c.pinned) continue; unpinned++; if (unpinned > maxItems) { it.remove(); changes++ } } }
 
     /** The history as text for the private file (one item per line, newest first). Parse it back with [load]. */
     fun serialize(): String {
@@ -57,6 +62,7 @@ class ClipboardStore(private val now: () -> Long, val maxItems: Int = 30, val tt
 
     /** Replaces the history by the one in [text] (what [serialize] wrote). Anything unreadable is skipped; a file that is not ours leaves the history empty. */
     fun load(text: String?) {
+        changes++
         list.clear()
         if (text == null) return
         val lines = text.split('\n')

@@ -49,7 +49,9 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
     private var cards: List<Card> = emptyList()
     private var scroll = 0f
     private var contentH = 0f
-    private var laidOutFor = ""
+    // R55: what the cards were laid out for (size, list, the list's change count): compared on every frame instead of a text built from every item
+    private var laidW = -1; private var laidH = -1; private var laidStore: ClipboardStore? = null; private var laidVersion = -1
+    private val pinRect = RectF()
     private var menuFor: String? = null            // the card whose Pin / Delete menu is open
 
     // touch
@@ -62,11 +64,11 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) { setMeasuredDimension(keys.measuredWidth, keys.measuredHeight) }
 
-    fun open() { scroll = 0f; menuFor = null; laidOutFor = ""; visibility = VISIBLE; invalidate() }
+    fun open() { scroll = 0f; menuFor = null; laidW = -1; visibility = VISIBLE; invalidate() }
     fun close() { visibility = GONE; menuFor = null; handler.removeCallbacks(longPress) }
     val isOpen: Boolean get() = visibility == VISIBLE
     /** The list changed behind the panel's back (something was copied while it is open). */
-    fun refresh() { laidOutFor = ""; invalidate() }
+    fun refresh() { laidW = -1; invalidate() }
 
     // ---- geometry
     private fun headerH() = dp(44f)
@@ -76,9 +78,9 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
 
     private fun layoutCards() {
         val st = store
-        val key = "${width}x${height}/${st?.size}/${st?.items?.joinToString("") { (if (it.pinned) "P" else "N") + it.text.hashCode() }}"
-        if (key == laidOutFor) return
-        laidOutFor = key
+        val v = st?.version ?: -1
+        if (laidW == width && laidH == height && laidStore === st && laidVersion == v) return
+        laidW = width; laidH = height; laidStore = st; laidVersion = v
         val items = if (historyOn) st?.items ?: emptyList() else emptyList()
         val gap = dp(6f); val c = cols()
         val cw = (width - gap * (c + 1)) / c
@@ -116,7 +118,7 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
             fill.color = keys.colKey; c.drawRoundRect(card.rect, r, r, fill)
             if (pinned) { line.strokeWidth = dp(1.4f); line.color = keys.colAccent; c.drawRoundRect(card.rect, r, r, line) }
             c.save(); c.translate(card.rect.left + dp(12f), card.rect.top + dp(8f)); tp.color = keys.colText; card.layout.draw(c); c.restore()
-            drawPin(c, pinBox(card), pinned)
+            drawPin(c, pinBox(card, pinRect), pinned)
             if (menuFor == card.item.text) drawMenu(c, card)
         }
         c.restore()
@@ -124,7 +126,7 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
         drawHeader(c)
     }
 
-    private fun pinBox(card: Card) = RectF(card.rect.right - dp(34f), card.rect.top, card.rect.right, card.rect.top + dp(34f))
+    private fun pinBox(card: Card, into: RectF = RectF()): RectF = into.apply { set(card.rect.right - dp(34f), card.rect.top, card.rect.right, card.rect.top + dp(34f)) }
 
     private fun drawPin(c: Canvas, b: RectF, pinned: Boolean) {
         val cx = b.centerX(); val cy = b.centerY(); val s = dp(6f)
