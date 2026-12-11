@@ -22,7 +22,7 @@ import kotlin.math.sqrt
  *
  * Not thread safe (scratch buffers are reused): one instance per decoding thread.
  */
-class FutoNet private constructor(private val w: Map<String, FloatArray>) : EmissionNet {
+class FutoNet private constructor(w: Map<String, FloatArray>) : EmissionNet {
     override val frames: Int get() = T_OUT
 
     companion object {

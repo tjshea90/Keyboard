@@ -94,7 +94,8 @@ class TypingCheckScreenTest {
         var blocked = emptyList<String>()
         waitFor("'ave' is on the dictionary's removed list") { Engine.host(app).engine.dictionarySnapshot { _, b -> blocked = b }; Thread.sleep(50); "ave" in blocked }
         assertFalse("'and' stays", "and" in blocked)
-        assertTrue("the same list My dictionary shows (so it can be put back there)", File(app.filesDir, "user_dictionary.txt").let { it.isFile && it.readText().contains("ave") })
+        // (R54: the list file is written on the disk thread, a moment after the change)
+        waitFor("the same list My dictionary shows (so it can be put back there)") { Thread.sleep(20); File(app.filesDir, "user_dictionary.txt").let { it.isFile && it.readText().contains("ave") } }
     }
 
     @Test fun theWordsRunInTheOrderTypedWithATimeEveryTwentyWordsAndPressShowsTheWordsAround() {

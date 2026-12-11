@@ -154,6 +154,20 @@ ngram 3=1
         assertEquals(notes.toString(), 3, notes.count { it.startsWith("context model NOT loaded: only") })
     }
 
+    @Test fun aModelThatFailedToReadIsTriedAgainAtTheNextSetUp() {
+        // R54: a read that threw (out of memory, say) used to give the model up for the whole run
+        val bytes = bytesOfModel(LexiconFile.read(listBytes))
+        var calls = 0
+        val e = GlideTyping({ listBytes }, Executor { it.run() }, loadContext = { calls++; if (calls == 1) throw OutOfMemoryError("test") else ByteArrayInputStream(bytes) })
+        e.prepare(GlideEval.keysFor(), null, null); e.stats.onDecoded(1, true)
+        assertFalse(e.stats.line(), e.stats.line().contains("language model with"))
+        e.prepare(GlideEval.keysFor(), null, null)
+        assertEquals(2, calls)
+        assertTrue(e.stats.line(), e.stats.line().contains("language model with"))
+        repeat(5) { e.prepare(GlideEval.keysFor(), null, null) }
+        assertEquals("once loaded it is not read again", 2, calls)
+    }
+
     @Test fun noFileADamagedFileOrAFileForAnotherListIsNoModel() {
         val good = bytesOfModel(LexiconFile.read(listBytes))
         for ((label, open) in listOf<Pair<String, () -> java.io.InputStream?>>(

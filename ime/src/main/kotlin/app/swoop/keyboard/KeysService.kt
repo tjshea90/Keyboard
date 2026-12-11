@@ -76,7 +76,7 @@ class KeysService : InputMethodService() {
             override fun clipPaste(text: String) { presenter.pasteText(text); root.clipboard.close() }
             override fun clipClose() { root.clipboard.close() }
             override fun clipChanged() { clips.save() }
-            override fun clipTurnOn() { Settings(this@KeysService).set(Prefs.CLIPBOARD, true); clips.capture(); root.clipboard.historyOn = true; root.clipboard.refresh() }
+            override fun clipTurnOn() { Settings(this@KeysService).set(Prefs.CLIPBOARD, true); clips.ensureLoaded(); clips.capture(); root.clipboard.historyOn = true; root.clipboard.refresh() }
         }
         val v = root.keys
         presenter.view = v

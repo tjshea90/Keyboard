@@ -369,17 +369,23 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         // R53: what the first look already knows, kept for the second look and the list (the same numbers as working them out again): how far the path sat off each word's letters, and its letter count
         val offX = FloatArray(heapN); val offY = FloatArray(heapN); val offOk = BooleanArray(heapN); val distinct = IntArray(heapN)
         var bestPer = Float.MAX_VALUE
-        for (h in 0 until heapN) {
+        // R54: each candidate's text built once (the packed list builds a new string on every call), and the person's trust in what follows the last words looked up once for the whole pass:
+        // the same strings and the same numbers as before, so every score is the same to the bit (DecodeDigestLab)
+        val texts = arrayOfNulls<String>(heapN)
+        beginContext(prev, prev2)
+        val needText = personal?.isEmpty == false                                            // with nothing learned the prior never reads the text: build it for the list only, as before
+        try { for (h in 0 until heapN) {
             val lex = lexicons[heapLex[h]]; val id = heapId[h]
             costs[h] = careful(lex, id)
             offOk[h] = cOffOk; offX[h] = cOffX; offY[h] = cOffY
             distinct[h] = distinctLetters(lex, id)
-            priors[h] = prior(lex, id, ids[heapLex[h]], prev, prev2, ids2[heapLex[h]])
-            rarity[h] = if (p.rareByUnigram && lex.context != null && !prev.isNullOrEmpty()) unigramPrior(lex, id) else priors[h]
+            val text = if (needText) lex.text(id) else null; texts[h] = text
+            priors[h] = prior(lex, id, ids[heapLex[h]], prev, prev2, ids2[heapLex[h]], text)
+            rarity[h] = if (p.rareByUnigram && lex.context != null && !prev.isNullOrEmpty()) unigramPrior(lex, id, text) else priors[h]
             rare[h] = if (p.rareW > 0f) p.rareW * Rarity.below(rarity[h], p.rareFloor, p.rareCap) else 0f
             val per = costs[h] / distinct[h]
             if (per < bestPer) bestPer = per
-        }
+        } } finally { ctxPm = null }                                                         // later priors (a correction, a learned word) look the person's model up fresh
         var lm = if (p.lmA > 0f) (p.lmA * bestPer).coerceIn(p.lmMin, p.lmMax) else p.lmW
         // ---- the best ones again, with the path moved by the way the finger was off
         if (p.biasKeep > 0 && p.biasGain > 0f) {
@@ -405,7 +411,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
                 val d = Math.min(1f, Rarity.below(rarity[h], p.rareFloor, p.rareCap) / p.rareFitSpan)
                 if (per > p.maxPerLetter - (p.maxPerLetter - p.rareMaxPerLetter) * d) continue
             }
-            out.add(GlideCandidate(lex.text(id), -costs[h] + lm * priors[h] - rare[h], costs[h], priors[h], letters))
+            out.add(GlideCandidate(texts[h] ?: lex.text(id), -costs[h] + lm * priors[h] - rare[h], costs[h], priors[h], letters))
         }
         out.sortByDescending { it.score }
         applyPatterns(out)
@@ -742,11 +748,11 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
      * ln P(word | the word before): the word's own share (plus what the person's own use adds), mixed with the pair's share when the pair is known (the shipped list's, and the person's own pairs
      * weighted by how often the person wrote something after that word).
      */
-    private fun prior(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String? = null, prev2Id: Int = -1): Float {
-        val withPersonal = priorCore(lex, id, prevId, prevText, prev2Text, prev2Id, true)
+    private fun prior(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String? = null, prev2Id: Int = -1, textHint: String? = null): Float {
+        val withPersonal = priorCore(lex, id, prevId, prevText, prev2Text, prev2Id, true, textHint)
         val pm = personal?.takeIf { !it.isEmpty } ?: return withPersonal
         if (p.learnCapBase < 0f || !lex.isShipped) return withPersonal
-        val e = pm.evidenceFor(lex.text(id), prevText, prev2Text)
+        val e = pm.evidenceFor(textHint ?: lex.text(id), prevText, prev2Text)
         if (e <= 0f) return withPersonal                                   // nothing learned about this word here (the pair's trust can only lower it a little)
         val clean = priorCore(lex, id, prevId, prevText, prev2Text, prev2Id, false)
         return Math.min(withPersonal, clean + p.learnCapBase + p.learnCapPerLn * Math.log(1.0 + e).toFloat())      // R45: learning is bounded by the evidence (see [GlideParams.learnCapBase])
@@ -763,12 +769,24 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         return -20f
     }
 
-    private fun priorCore(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String?, prev2Id: Int, withPersonal: Boolean): Float {
+    // R54: the person's trust in their own pairs after [ctxPrev] and triples after [ctxPrev2] [ctxPrev], looked up once per careful pass (see [beginContext]); only used for those exact strings
+    private var ctxPm: PersonalModel? = null; private var ctxPrev: String? = null; private var ctxPrev2: String? = null
+    private var ctxLam = 0f; private var ctxLt = 0f; private var ctxHasLt = false
+
+    private fun beginContext(prev: String?, prev2: String?) {
+        val pm = personal?.takeIf { !it.isEmpty }
+        ctxPm = pm; ctxPrev = prev; ctxPrev2 = prev2; ctxHasLt = false
+        if (pm == null || prev == null) { ctxPm = null; return }
+        ctxLam = pm.pairWeight(prev)
+        if (prev2 != null) { ctxLt = pm.tripleWeight(prev2, prev); ctxHasLt = true }
+    }
+
+    private fun priorCore(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String?, prev2Id: Int, withPersonal: Boolean, textHint: String? = null): Float {
         val pm = if (withPersonal) personal?.takeIf { !it.isEmpty } else null
         var pu = Math.exp(lex.logProb(id).toDouble())
-        var text: String? = null
+        var text: String? = textHint
         var puPersonal = 0.0
-        if (pm != null) { text = lex.text(id); puPersonal = pm.unigramMass(text, lex.totalCount()) + pm.recentMass(text, lex.totalCount()) }
+        if (pm != null) { if (text == null) text = lex.text(id); puPersonal = pm.unigramMass(text, lex.totalCount()) + pm.recentMass(text, lex.totalCount()) }
         var pb = 0.0
         var known = false
         val lm = lex.context
@@ -785,10 +803,11 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         }
         pu += puPersonal
         if (pm != null && prevText != null) {
-            val lam = pm.pairWeight(prevText)
+            val cached = pm === ctxPm && prevText === ctxPrev
+            val lam = if (cached) ctxLam else pm.pairWeight(prevText)
             if (lam > 0f) { val w = text ?: lex.text(id); pb = (1.0 - lam) * pb + lam * pm.pairProb(prevText, w); known = true }
             if (prev2Text != null) { // the last TWO words: what the person wrote after this pair before
-                val lt = pm.tripleWeight(prev2Text, prevText)
+                val lt = if (cached && ctxHasLt && prev2Text === ctxPrev2) ctxLt else pm.tripleWeight(prev2Text, prevText)
                 if (lt > 0f) { val w = text ?: lex.text(id); pb = (1.0 - lt) * pb + lt * pm.tripleProb(prev2Text, prevText, w); known = true }
             }
         }
@@ -797,10 +816,10 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     }
 
     /** R42-5: ln of the word's plain frequency in [lex] plus what the person wrote of it, no context: what "rare" is judged on when [GlideParams.rareByUnigram] is set. */
-    private fun unigramPrior(lex: GlideLexicon, id: Int): Float {
+    private fun unigramPrior(lex: GlideLexicon, id: Int, textHint: String? = null): Float {
         var pu = Math.exp(lex.logProb(id).toDouble())
         val pm = personal?.takeIf { !it.isEmpty }
-        if (pm != null) { val t = lex.text(id); pu += pm.unigramMass(t, lex.totalCount()) + pm.recentMass(t, lex.totalCount()) }
+        if (pm != null) { val t = textHint ?: lex.text(id); pu += pm.unigramMass(t, lex.totalCount()) + pm.recentMass(t, lex.totalCount()) }
         return Math.log(pu).toFloat()
     }
 

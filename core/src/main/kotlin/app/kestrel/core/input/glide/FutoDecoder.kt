@@ -18,7 +18,7 @@ import kotlin.math.sqrt
  *
  * Not thread safe (scratch buffers are reused): one instance per decoding thread.
  */
-class FutoDecoder private constructor(private val w: Map<String, FloatArray>) {
+class FutoDecoder private constructor(w: Map<String, FloatArray>) {
     companion object {
         const val FRAMES = 32
         const val CLASSES = 27
@@ -40,6 +40,14 @@ class FutoDecoder private constructor(private val w: Map<String, FloatArray>) {
             return FutoDecoder(m)
         }
     }
+
+    // R54: the weights looked up once here, not by name on every glide (the map itself is not kept)
+    private val inW = w.getValue("in.w"); private val inB = w.getValue("in.b")
+    private val ln1G = w.getValue("ln1.g"); private val ln1B = w.getValue("ln1.b"); private val ln2G = w.getValue("ln2.g"); private val ln2B = w.getValue("ln2.b")
+    private val headW = w.getValue("head.w"); private val headB = w.getValue("head.b")
+    private val downW = Array(BLOCKS) { w.getValue("d$it.down.w") }; private val downB = Array(BLOCKS) { w.getValue("d$it.down.b") }
+    private val memW = Array(BLOCKS) { w.getValue("d$it.mem.w") }
+    private val upW = Array(BLOCKS) { w.getValue("d$it.up.w") }; private val upB = Array(BLOCKS) { w.getValue("d$it.up.b") }
 
     // scratch (one set per instance)
     private val x = FloatArray(FRAMES * IN)
@@ -66,12 +74,12 @@ class FutoDecoder private constructor(private val w: Map<String, FloatArray>) {
 
     /** The network on its raw input (FRAMES x 92: 27 log-emissions, 64 coefficients, the gate probability): exposed for the golden test. */
     fun forward(input: FloatArray): FloatArray {
-        NetOps.linear(input, 0, IN, FRAMES, w.getValue("in.w"), w.getValue("in.b"), HIDDEN, IN, h, 0, HIDDEN)
-        layerNorm(h, w.getValue("ln1.g"), w.getValue("ln1.b"))
+        NetOps.linear(input, 0, IN, FRAMES, inW, inB, HIDDEN, IN, h, 0, HIDDEN)
+        layerNorm(h, ln1G, ln1B)
         for (i in 0 until BLOCKS) {
-            NetOps.linear(h, 0, HIDDEN, FRAMES, w.getValue("d$i.down.w"), w.getValue("d$i.down.b"), PROJ, HIDDEN, p, 0, PROJ)
+            NetOps.linear(h, 0, HIDDEN, FRAMES, downW[i], downB[i], PROJ, HIDDEN, p, 0, PROJ)
             // the memory: a depthwise convolution over the frames (15 taps, zero padding 7, no bias), added to p; blocks 1.. also add the previous block's sum
-            val mw = w.getValue("d$i.mem.w")
+            val mw = memW[i]
             for (t in 0 until FRAMES) {
                 val mo = t * PROJ
                 for (c in 0 until PROJ) mem[mo + c] = 0f
@@ -82,12 +90,12 @@ class FutoDecoder private constructor(private val w: Map<String, FloatArray>) {
                 }
             }
             if (i == 0) for (j in 0 until FRAMES * PROJ) a[j] = p[j] + mem[j] else for (j in 0 until FRAMES * PROJ) a[j] += p[j] + mem[j]
-            NetOps.linear(a, 0, PROJ, FRAMES, w.getValue("d$i.up.w"), w.getValue("d$i.up.b"), HIDDEN, PROJ, u, 0, HIDDEN)
+            NetOps.linear(a, 0, PROJ, FRAMES, upW[i], upB[i], HIDDEN, PROJ, u, 0, HIDDEN)
             for (j in 0 until FRAMES * HIDDEN) { val s = u[j]; h[j] += s * (if (s + 3f < 0f) 0f else if (s + 3f > 6f) 6f else s + 3f) / 6f }
         }
-        layerNorm(h, w.getValue("ln2.g"), w.getValue("ln2.b"))
+        layerNorm(h, ln2G, ln2B)
         // head: 256 -> 27 added to the encoder's own log-emissions, then log_softmax
-        val hw = w.getValue("head.w"); val hb = w.getValue("head.b")
+        val hw = headW; val hb = headB
         val out = FloatArray(FRAMES * CLASSES)
         for (t in 0 until FRAMES) {
             val ho = t * HIDDEN; val oo = t * CLASSES
