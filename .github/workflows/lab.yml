@@ -1,0 +1,85 @@
+# Lab runs that cannot happen in the Claude sandbox (R53): the keyboard app's own compile, tests and lint (the Android build tools are not reachable there), and the
+# real-swipe accuracy labs (the FUTO swipe corpus is downloaded ON THE RUNNER, never committed). It builds no APK and publishes nothing.
+# Dispatch-only (never a push trigger: autosave pushes after every tool call).
+#
+#   app_checks  = true  : ./gradlew :core:test :tools:build :eval:compileKotlin :ime:testDebugUnitTest :ime:lintDebug (the same line a full release build runs first)
+#   compare_ref = <sha> : the real-swipe lab (R42RealTest.rareFirstChoices: the shipped decoder + the shape network + the common-word guard, first choice and top 3) on this branch,
+#                         then again with core/src/main taken from <sha>, so the two lines differ only by the engine code between them. Empty = no accuracy run.
+name: Lab (no release)
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_checks:
+        description: 'Compile and test the keyboard app (app unit tests + lint) and all engine tests'
+        type: boolean
+        default: true
+      compare_ref:
+        description: 'Commit whose engine code is the BEFORE side of the real-swipe accuracy comparison (empty = no accuracy run)'
+        type: string
+        default: ''
+      files:
+        description: 'Real-swipe slices: A = first 40 MB of the FUTO dev file, B = 40 MB from 150 MB on (other donors), C = from 300 MB on'
+        type: string
+        default: 'A,B'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  app:
+    if: ${{ inputs.app_checks }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
+      - name: Engine + tools + app unit tests, lint
+        run: ./gradlew :core:test :tools:build :eval:compileKotlin :ime:testDebugUnitTest :ime:lintDebug --console=plain
+
+  accuracy:
+    if: ${{ inputs.compare_ref != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      REAL_SWIPES: '1'
+      R42_REAL: '1'
+      R42_FILES: ${{ inputs.files }}
+      COMPARE: ${{ inputs.compare_ref }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-build
+      - name: After - this branch
+        run: |
+          ./gradlew --no-build-cache :core:cleanTest :core:test --tests '*R42RealTest.rareFirstChoices' -i --console=plain > after.log 2>&1 || { tail -80 after.log; exit 1; }
+          grep -E '^R42REAL' after.log | sed 's/^/AFTER  /' | tee -a lines.txt
+      - name: Before - engine code from the compare commit
+        run: |
+          git checkout "$COMPARE" -- core/src/main
+          git status --short | head -20
+          ./gradlew --no-build-cache :core:cleanTest :core:test --tests '*R42RealTest.rareFirstChoices' -i --console=plain > before.log 2>&1 || { tail -80 before.log; exit 1; }
+          grep -E '^R42REAL' before.log | sed 's/^/BEFORE /' | tee -a lines.txt
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Real-swipe lab: this branch (AFTER) against the engine code of $COMPARE (BEFORE), slices $R42_FILES"
+            echo '```'
+            grep -E 'R42REAL [0-9]+ swipes' lines.txt || true
+            echo '```'
+            echo '<details><summary>All lines</summary>'
+            echo
+            echo '```'
+            cat lines.txt || true
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
