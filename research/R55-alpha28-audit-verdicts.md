@@ -45,6 +45,12 @@ Proof tools added: `SuggestDigestLab` (`SUGGEST_DUMP=<file>`): what tap typing o
 
 The F1 to F14, A1 to A13 and S1 to S18 status tables repeat R53/R54's verdicts and what alpha28 shipped; they were spot-checked and agree with the code. Mica's three concessions (S9 number row, S10a, S10b) and the A7 reclassification match R54.
 
+## Proof
+
+- Digests (`DECODE_DUMP`, `NET_DUMP`, `DECODE_DUMP_PERSONAL`, new `SUGGEST_DUMP`) written at alpha28 before any change and after all of them: byte for byte the same.
+- Here: `:core:test` 849 tests, `:ime:testDebugUnitTest` 412 tests, `:ime:lintDebug` (warnings only), `:tools:build`, `:eval:compileKotlin`: green. The three new app tests that guard a bug (forget, first draw, the live guess) were each run with their fix taken out and failed, then passed with it.
+- Real-swipe lab on GitHub (run 48879090406, slices A and B): 12 703 swipes, first choice 94.40 %, top three 97.11 %: the same as alpha26, alpha27 and alpha28. The lab's BEFORE half could not run: it compiles this branch's tests against alpha28's engine code, and two new tests call functions alpha28 does not have (`retryContext`, `ClipboardStore.version`). A lab design limit to remember: a test that uses a new function breaks the comparison side; the alpha28 numbers are on record, and the digests already prove the decoder unchanged.
+
 ## Not run
 
 Nothing here ran on the tablet or the phone. The speed changes are proven to give the same answers (digests); how much time they save on the MT8168B is only estimated (the JVM timing is on the build machine).
