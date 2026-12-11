@@ -203,7 +203,7 @@ object Suggester {
         if (prevId >= 0 && id >= 0) { known = true; val b = main.bigramLogProb(prevId, id); if (!b.isNaN()) pb = Math.exp(b.toDouble()) }
         // R42-5: where the language model knows the word and a word stands before it, ITS probability (two words of context, back-off) replaces what the shipped list said (the word's share and its pair); what the person
         // wrote stays on top as before, so with nothing learned the score is exactly the model's
-        val cm = main.context
+        val cm = cx.cm
         if (cm != null && id >= 0 && !prev.isNullOrEmpty() && cm.known(id)) {
             val lmP = Math.exp(cm.lnProb(cx.c2, cx.c1, id).toDouble())
             pu = lmP; pb = lmP; known = true
@@ -234,12 +234,13 @@ object Suggester {
      * R55: what [logP] needs to know about the words before ([prev], [prev2]) that is the same for every candidate of one call: the language model's two context ids and the person's trust in their own pairs
      * after [prev] and triples after [prev2] [prev]. Looked up once per call (each id is a search of the word list, each trust a lock on the person's model and a joined string).
      */
-    private class Ctx(val c2: Int, val c1: Int, val lam: Float, val lt: Float) { companion object { val NONE = Ctx(-1, -1, 0f, 0f) } }
+    private class Ctx(val cm: ContextModel?, val c2: Int, val c1: Int, val lam: Float, val lt: Float) { companion object { val NONE = Ctx(null, -1, -1, 0f, 0f) } }
 
     private fun ctx(main: BinaryLexicon, pm: PersonalModel?, prev: String?, prev2: String?): Ctx {
         val cm = main.context
         val lmCtx = cm != null && !prev.isNullOrEmpty()
         return Ctx(
+            cm,                                                                                     // (the model as it was at the start of the call: it is hung on the list once, from another thread)
             if (lmCtx) contextId(main, cm!!, prev2, true) else -1,
             if (lmCtx) contextId(main, cm!!, prev, false) else -1,
             if (pm != null && prev != null) pm.pairWeight(prev) else 0f,
