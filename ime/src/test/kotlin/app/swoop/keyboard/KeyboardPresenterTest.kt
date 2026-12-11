@@ -128,17 +128,23 @@ class KeyboardPresenterTest {
         // R55 (audit S7): the live guess of glide A, still being worked out when A ended, used to land in the strip while the finger drew glide B
         val pg = Gate(); val r = Rig(previewExec = pg)
         pg.hold = true
-        r.glide("hello")                                                                        // its live guesses wait on the preview thread
+        fun draw(word: String, lift: Boolean) {                                                 // slowly enough (the clock moves) that the view asks for live guesses on the way
+            val cs = word.map { r.view.centerOf(it.toString())!! }
+            r.ev(MotionEvent.ACTION_DOWN, cs[0].first, cs[0].second)
+            for (i in 0 until cs.size - 1) for (k in 1..8) {
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(30))
+                r.ev(MotionEvent.ACTION_MOVE, cs[i].first + (cs[i + 1].first - cs[i].first) * k / 8f, cs[i].second + (cs[i + 1].second - cs[i].second) * k / 8f)
+            }
+            if (lift) r.ev(MotionEvent.ACTION_UP, cs.last().first, cs.last().second)
+        }
+        draw("hello", lift = true)
         assertEquals("hello ", r.text)
         assertTrue("glide A asked for a live guess that is still waiting", pg.q.isNotEmpty())
-        val (x0, y0) = r.view.centerOf("w")!!; val (x1, y1) = r.view.centerOf("o")!!
-        r.ev(MotionEvent.ACTION_DOWN, x0, y0)
-        for (k in 1..8) r.ev(MotionEvent.ACTION_MOVE, x0 + (x1 - x0) * k / 8f, y0 + (y1 - y0) * k / 8f)
+        draw("wor", lift = false)
         assertTrue(r.view.isGliding)
         r.view.showCandidates(listOf("marker"))                                                 // what the strip holds while B is drawn (A's guess, if it landed, would replace it)
         pg.release()                                                                            // glide A's guess finishes now, while B is on the glass
         assertEquals("the strip is not repainted with the glide before's live guess", listOf("marker"), r.view.candidatesForTest())
-        r.ev(MotionEvent.ACTION_UP, x1, y1)
     }
 
     @Test fun aSpaceAStripTapAndBackspaceKeepTheirPlaceBehindAGlide() {
