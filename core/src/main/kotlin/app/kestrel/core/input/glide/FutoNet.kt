@@ -172,7 +172,7 @@ class FutoNet private constructor(w: Map<String, FloatArray>) : EmissionNet {
         // R56: every big step below is cut into parts by rows of time and shared by the [gang]'s threads: a row's numbers are worked out by one thread with the same steps as before, so the answer is the
         // same to the bit (NET_DUMP); what needs all the rows at once (the norm over time, the squeeze-excite, the residual) runs on this thread between the parts, as before
         share(T_IN / ROWS_IN, stemJob)
-        for (bi in 0 until BLOCKS) block(bi)
+        for (i in 0 until BLOCKS) block(i)
         val phi = phiFor(keys, k)
         val out = FloatArray(T_OUT * (k + 1))
         val g = gang
