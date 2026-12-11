@@ -74,7 +74,7 @@ object Suggester {
         val cmx = main.context
         if (cmx != null && !prev.isNullOrEmpty() && !fixesOnly) {
             val ids = IntArray(FOLLOW_POOL); val lns = FloatArray(FOLLOW_POOL)
-            val k = cmx.topFollowers(contextId(main, cmx, prev2, true), contextId(main, cmx, prev, false), FOLLOW_POOL, ids, lns)
+            val k = cmx.topFollowers(cx.c2, cx.c1, FOLLOW_POOL, ids, lns)
             for (j in 0 until k) if (ids[j] in range) offer(main.text(ids[j]), logP(main, pm, ids[j], null, prevId, prev, prev2, total, cx), false)
         }
 
