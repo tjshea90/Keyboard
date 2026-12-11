@@ -379,6 +379,6 @@
 
 ## Owner batch R55 (2026-12-11): check two outside audits of alpha28 and ship only what the code proves
 - [ ] R55 OWNER 2026-12-11, his words: "Review the attached reports. Do not assume they are correct. Implement and build any good claims." (two audits of swoop-v0.7.0-alpha28 / 9f9bf9d attached: Mica's "Swoop audit alpha28" R1-R10 + new N1-N5 with F/A/S status tables, and "Swoop Keyboard Alpha28 Audit" F1-F7; reports NOT committed, only verdicts). Branch ccr-7b06ce39-wbxpzb (from alpha28 + record).
-  - [ ] R55-1 every claim read against the code at alpha28: VERIFIED / WRONG / STALE / UNPROVEN / LEFT with the reason; verdict table in research/R55-alpha28-audit-verdicts.md
-  - [ ] R55-2 implement only verified claims that fit the rules; speed changes bit-identical (DECODE_DUMP, NET_DUMP, DECODE_DUMP_PERSONAL vs alpha28), bug fixes with a test; ranking/accuracy changes deferred unless a lab number shows them
+  - [x] R55-1 every claim read against the code at alpha28: VERIFIED / WRONG / STALE / UNPROVEN / LEFT with the reason; verdict table in research/R55-alpha28-audit-verdicts.md
+  - [x] R55-2 (decode, network, personal and the new suggest digests byte-identical to alpha28; :core:test 849 + :ime:testDebugUnitTest 412 green here, lint no errors; new tests mutation-checked) implement only verified claims that fit the rules; speed changes bit-identical (DECODE_DUMP, NET_DUMP, DECODE_DUMP_PERSONAL vs alpha28), bug fixes with a test; ranking/accuracy changes deferred unless a lab number shows them
   - [ ] R55-3 :core tests here; :ime tests + lint + real-swipe lab via android.yml lab=true; bump, ship, release as 0.7.0-alpha29 (code 40), record, plain-words report
