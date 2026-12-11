@@ -1,13 +1,13 @@
-# CHECKPOINT 1946 — read me first, then TASKS.md
+# CHECKPOINT 1949 — read me first, then TASKS.md
 
-**Written:** 2026-12-11T22:44:10Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `ccr-7b06ce39-wbxpzb` · **builds on:** `0c4e8dfd` (this checkpoint is the commit after it)
+**Written:** 2026-12-11T22:47:10Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `ccr-7b06ce39-wbxpzb` · **builds on:** `71e5dfe1` (this checkpoint is the commit after it)
 
 ## Just done
-ship.sh green for swoop-v0.7.0-alpha30 (code 41), pushed 0c4e8dfd; lab run 48891652587 dispatched (lab=true, compare_ref=de113c9e, files A,B)
+lab run 48891652587: real-swipe AFTER 12703 swipes 94.40/97.11 (= alpha29; BEFORE side fails to compile as expected); release build run 48892101474 dispatched at 71e5dfe1 (only checkpoint files changed since ship)
 
 ## Do this next
-wait lab run 48891652587 (gh api repos/tjshea90/Keyboard/actions/runs/48891652587/jobs): lab-accuracy AFTER must be 94.40/97.11 (BEFORE side fails to compile: new tests use Gang); then dispatch full_build=true for swoop-v0.7.0-alpha30, then record-release
+wait run 48892101474 success + lab-app of 48891652587; then bash tools/record-release.sh swoop-v0.7.0-alpha30 'note'; tick R56-5/R56 in TASKS; plain-words report with release link
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
@@ -16,6 +16,7 @@ wait lab run 48891652587 (gh api repos/tjshea90/Keyboard/actions/runs/4889165258
 
 ## Last ten checkpoints
 ```
+  a57e3575 ckpt 1946: ship.sh green for swoop-v0.7.0-alpha30 (code 41), pushed 0c4e8dfd; lab run 4
   0c4e8dfd ckpt 1945: gated swoop-v0.7.0-alpha30 (ime code 41) and pushed it: handoff self-test, u
   f07ca7f1 ckpt 1940: R56-1..4 done: quick scores shared too (JVM decode 3.28->1.13 ms, digests id
   2bee7223 ckpt 1933: R56 wired: GlideTyping gang param (Gang.shared) on decoder/plainDecoder/shap
@@ -25,5 +26,7 @@ wait lab run 48891652587 (gh api repos/tjshea90/Keyboard/actions/runs/4889165258
   63694145 ckpt 1914: R55-3 shipped gates for swoop-v0.7.0-alpha29 (code 40); full build dispatche
   831d300f ckpt 1913: gated swoop-v0.7.0-alpha29 (ime code 40) and pushed it: handoff self-test, u
   1058df91 ckpt 1911: R55-2 all fixes in + tests: forget-done-after-io (UpdateSafetyTest), first-d
-  dffb014a ckpt 1900: R55-2 core: decoder trust numbers pass-local (B-F1), per-path visit table + 
 ```
+
+(2 automatic checkpoint(s) since the last deliberate one — the
+session was still mid-step. `git diff` against it shows what changed.)
