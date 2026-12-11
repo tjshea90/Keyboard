@@ -76,7 +76,7 @@ else
 fi
 
 KB=$(( $(stat -c %s "$APK") / 1024 ))
-BUDGET="${SWOOP_APK_BUDGET_KB:-6000}"
+BUDGET="${SWOOP_APK_BUDGET_KB:-70000}"      # R42-5 (owner 2026-12-01: "File size doesn't matter. Make the apk big if it improves prediction"): was 6000; the language model asset is about 37 MB (about 25 MB in the APK). RAM and start-up still matter, the size does not
 [ "$KB" -le "$BUDGET" ] && ok "size ${KB} KB (budget ${BUDGET} KB)" || bad "size ${KB} KB exceeds the budget ${BUDGET} KB"
 
 [ "$FAILS" -eq 0 ] && { echo "  OK    $(basename "$APK") passed all checks"; exit 0; }

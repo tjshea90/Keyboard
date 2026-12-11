@@ -170,6 +170,9 @@ if [ -n "$GEOM" ]; then
   T="$(field_text)"; echo "  info  field after the glide has ${#T} characters"; shot glided
   echo "  info  field bytes after the glide: $(printf '%s' "$T" | od -An -c | tr -s ' ' | head -2 | tr '\n' ' ')"
   case "$T" in *[a-z]" ") [ "${#T}" -ge 4 ] && ok "a glide typed a word with a trailing space ('$T')" || bad "the glide typed too little ('$T')" ;; *) bad "the glide did not type a word (field: '$T')" ;; esac
+  # ---- 4b the language model asset (R42-5: 37 MB, streamed into arrays on the preview thread) was read on this Android: the keyboard's debug-build trace says so (numbers only)
+  adb logcat -d | grep -a 'SwoopDiag: context model' > "$OUT/swoopdiag-model.txt" 2>/dev/null
+  if grep -q "context model loaded" "$OUT/swoopdiag-model.txt"; then ok "the language model was read: $(tail -1 "$OUT/swoopdiag-model.txt" | sed 's/^.*SwoopDiag: //')"; else bad "the language model was not loaded: $(tail -1 "$OUT/swoopdiag-model.txt" 2>/dev/null | sed 's/^.*SwoopDiag: //')"; fi
   # ---- 6 globe key: must not crash
   # holding the space bar opens the keyboard picker (there is no globe key any more); it must not crash and must not type a space
   SX=$(key space | cut -d' ' -f1); SY=$(key space | cut -d' ' -f2)
