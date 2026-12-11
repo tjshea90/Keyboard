@@ -1877,3 +1877,7 @@
 >
 > GitHub is building and signing the new version now. The tests are running, then the build and publish step follows, usually about 10 to 15 minutes. I'll send the download link as soon as it's published.
 <!-- sha:b7fe591e4622 -->
+
+## 2026-12-11T23:03:18Z
+> The tests passed on GitHub. The signed build is next.
+<!-- sha:8df5624054c0 -->
