@@ -40,12 +40,12 @@ class KeyboardPresenterTest {
     private val dp get() = app.resources.displayMetrics.density
     private val list = LexiconFile.build(listOf("for" to 900L, "fir" to 300L, "fur" to 100L, "hello" to 500L, "world" to 800L, "there" to 700L).map { LexiconFile.Entry(it.first, it.second) }, emptyList())
 
-    private inner class Rig(inputType: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, imeOptions: Int = 0, glidePref: Boolean = true, suggest: Boolean = false, autoFix: Boolean = false, words: ByteArray = list, val sameProcess: Boolean = false, engineExec: Executor = Executor { it.run() }, later: (Runnable, Long) -> Unit = { _, _ -> }, extra: (android.content.SharedPreferences.Editor) -> Unit = {}) {
+    private inner class Rig(inputType: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, imeOptions: Int = 0, glidePref: Boolean = true, suggest: Boolean = false, autoFix: Boolean = false, words: ByteArray = list, val sameProcess: Boolean = false, engineExec: Executor = Executor { it.run() }, previewExec: Executor = Executor { it.run() }, later: (Runnable, Long) -> Unit = { _, _ -> }, extra: (android.content.SharedPreferences.Editor) -> Unit = {}) {
         val act: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val et = EditText(act)
         val info = EditorInfo()
         val view = KeysView(app)
-        val host = GlideHost(app, engineExec, Executor { it.run() }, Executor { it.run() }) { words }
+        val host = GlideHost(app, engineExec, previewExec, Executor { it.run() }) { words }
         val presenter: KeyboardPresenter
         val ic: android.view.inputmethod.InputConnection
         init {
@@ -122,6 +122,22 @@ class KeyboardPresenterTest {
         g.release()
         assertEquals("hello wo", r.text)
         r.tapLetter("r"); assertEquals("and typing goes on straight away afterwards", "hello wor", r.text)
+    }
+
+    @Test fun aLiveGuessOfTheGlideBeforeNeverPaintsDuringTheNextGlide() {
+        // R55 (audit S7): the live guess of glide A, still being worked out when A ended, used to land in the strip while the finger drew glide B
+        val pg = Gate(); val r = Rig(previewExec = pg)
+        pg.hold = true
+        r.glide("hello")                                                                        // its live guesses wait on the preview thread
+        assertEquals("hello ", r.text)
+        val shown = r.view.candidatesForTest()
+        val (x0, y0) = r.view.centerOf("w")!!; val (x1, y1) = r.view.centerOf("o")!!
+        r.ev(MotionEvent.ACTION_DOWN, x0, y0)
+        for (k in 1..8) r.ev(MotionEvent.ACTION_MOVE, x0 + (x1 - x0) * k / 8f, y0 + (y1 - y0) * k / 8f)
+        assertTrue(r.view.isGliding)
+        pg.hold = true; pg.release()                                                            // glide A's guess finishes now, while B is on the glass
+        assertEquals("the strip is not repainted with the glide before's live guess", shown, r.view.candidatesForTest())
+        r.ev(MotionEvent.ACTION_UP, x1, y1)
     }
 
     @Test fun aSpaceAStripTapAndBackspaceKeepTheirPlaceBehindAGlide() {
