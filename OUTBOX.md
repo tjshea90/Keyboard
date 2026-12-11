@@ -1839,3 +1839,7 @@
 > - After you install this version on the tablet, please open Diagnostics and send me four things: the shape model line (how often it was used, how long it took, and whether it says "encoder only"), whether the language model loaded, and how many words and pairs it has learned. Those numbers decide the next speed work.
 > - What speed are you aiming for? About a tenth of a second from lifting your finger to seeing the word is the target, or would up to a fifth of a second be fine? The faster target would mean using all four processor cores for the shape model, which costs some battery.
 <!-- sha:68d3254a2b09 -->
+
+## 2026-12-11T22:31:04Z
+> The full check is still running: all the engine tests, the app tests and lint. When it passes I'll build and publish the new version, then send you the link and what to look for in Diagnostics.
+<!-- sha:4063113d3c7f -->
