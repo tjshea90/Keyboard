@@ -182,7 +182,8 @@ class KeyboardPresenter(
     var onToggleTranslate: () -> Unit = {}
 
     /** A clipboard card was tapped: its text goes in at the cursor. */
-    fun pasteText(text: String) { userMoved = false; session.settle(); learner.settle(); controller.paste(text); view?.setShift(controller.shift); refreshSuggestions() }
+    /** R53: a paste (clipboard panel or the copied-text chip) keeps its place behind a glide whose word is still being read, like a key does. */
+    fun pasteText(text: String) = inOrder { userMoved = false; session.settle(); learner.settle(); controller.paste(text); view?.setShift(controller.shift); refreshSuggestions() }
 
     // ------------------------------------------------------------------ translate (M7): Enter translates the box to Mexican Spanish, Enter again sends
 
@@ -392,7 +393,8 @@ class KeyboardPresenter(
         refreshSuggestions()
     }
 
-    override fun onCursor(steps: Int) { session.settle(); learner.settle(); controller.moveCursor(steps); userMoved = true; view?.setShift(controller.shift); refreshSuggestions() }
+    /** R53: a cursor move keeps its place behind a glide whose word is still being read (it used to move first, and the word then landed at the new place). */
+    override fun onCursor(steps: Int) = inOrder { session.settle(); learner.settle(); controller.moveCursor(steps); userMoved = true; view?.setShift(controller.shift); refreshSuggestions() }
 
     // ------------------------------------------------------------------ word suggestions while tapping (N4) and the automatic fix
 

@@ -142,6 +142,14 @@ class KeyboardPresenterTest {
         assertTrue("the second glide, lifted before the first word was in, still has hello before it: ${r.memory()}", r.memory().lines().any { it.startsWith("p hello world ") })
     }
 
+    @Test fun aPasteKeepsItsPlaceBehindAGlide() {                                    // R53: a paste used to go in first, and the glided word then landed after it
+        val g = Gate(); val r = Rig(engineExec = g)
+        g.hold = true; r.glide("hello"); r.presenter.pasteText("Xyz")
+        assertEquals("the paste waits behind the glide", "", r.text)
+        g.release()
+        assertTrue("hello first, then the paste: '${r.text}'", r.text.indexOf("hello") in 0 until r.text.indexOf("Xyz"))
+    }
+
     @Test fun aGlideThatNeverAnswersIsGivenUpSoTypingNeverFreezes() {
         val g = Gate(); val later = ArrayList<Runnable>()
         val r = Rig(engineExec = g, later = { run, _ -> later.add(run) })
