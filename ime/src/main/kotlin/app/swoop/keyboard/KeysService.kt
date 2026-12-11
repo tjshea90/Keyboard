@@ -114,7 +114,7 @@ class KeysService : InputMethodService() {
         }
         if (!r.floating || r.height <= 0) return
         val h = maxOf(r.height, window?.window?.decorView?.height ?: 0)
-        Diag.d("onComputeInsets floating root=${r.height} decor=${window?.window?.decorView?.height} -> content/visible top=$h region=${r.touchRegion().bounds.flattenToString()}")
+        if (Diag.enabled) Diag.d("onComputeInsets floating root=${r.height} decor=${window?.window?.decorView?.height} -> content/visible top=$h region=${r.touchRegion().bounds.flattenToString()}")
         outInsets.contentTopInsets = h
         outInsets.visibleTopInsets = h
         outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
@@ -156,7 +156,7 @@ class KeysService : InputMethodService() {
     /** The keyboard goes away (Back, another app): what was learned is written now, so a killed process loses nothing. */
     override fun onFinishInputView(finishingInput: Boolean) { presenter.saveLearned(); presenter.inputViewFinished(); super.onFinishInputView(finishingInput) }
     override fun onWindowHidden() { presenter.saveLearned(); presenter.inputViewFinished(); super.onWindowHidden() }
-    override fun onDestroy() { presenter.saveLearned(); try { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).removePrimaryClipChangedListener(clipListener) } catch (_: Exception) { }; super.onDestroy() }
+    override fun onDestroy() { presenter.saveLearned(); main.removeCallbacksAndMessages(null); try { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).removePrimaryClipChangedListener(clipListener) } catch (_: Exception) { }; super.onDestroy() }
 
     /** Android tells us every selection change, ours and everybody else's; the controller tells them apart (plan 6.4). */
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
