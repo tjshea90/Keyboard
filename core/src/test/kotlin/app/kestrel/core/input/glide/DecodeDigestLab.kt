@@ -37,4 +37,28 @@ class DecodeDigestLab {
         File(out).writeText(sb.toString())
         println("DECODE_DUMP wrote ${sb.length} chars to $out")
     }
+
+    /** NET_DUMP=<file>: the exact bits of the network's output (encoder, and the encoder with the refinement decoder) for made-up paths on two key layouts, one call after another. */
+    @Test fun netDump() {
+        val out = System.getenv("NET_DUMP") ?: return
+        val enc = listOf("../ime/src/main/assets/glide/futo_encoder.bin", "ime/src/main/assets/glide/futo_encoder.bin").map { File(it) }.first { it.isFile }
+        val decF = File(enc.parentFile, "futo_decoder.bin")
+        val stack = FutoStack.load(enc.readBytes(), if (decF.isFile) decF.readBytes() else null)
+        val rnd = Random(5)
+        val keysA = FloatArray(52) { rnd.nextFloat() }
+        val keysB = FloatArray(52) { rnd.nextFloat() }
+        val sb = StringBuilder()
+        for (i in 0 until 24) {
+            val xy = FloatArray(2 * FutoNet.T_IN)
+            val ax = rnd.nextFloat(); val ay = rnd.nextFloat(); val bx = rnd.nextFloat(); val by = rnd.nextFloat(); val w = rnd.nextFloat() * 6f
+            for (t in 0 until FutoNet.T_IN) { val f = t / (FutoNet.T_IN - 1f); xy[t] = ax + (bx - ax) * f + 0.1f * Math.sin(w * f * 3.0).toFloat(); xy[FutoNet.T_IN + t] = ay + (by - ay) * f }
+            val keys = if (i % 5 == 4) keysB else keysA
+            val em = stack.emissions(xy, keys, 26)
+            sb.append(i)
+            for (v in em) sb.append(' ').append(java.lang.Float.floatToRawIntBits(v))
+            sb.append('\n')
+        }
+        File(out).writeText(sb.toString())
+        println("NET_DUMP wrote ${sb.length} chars, decoder ${decF.isFile}")
+    }
 }
