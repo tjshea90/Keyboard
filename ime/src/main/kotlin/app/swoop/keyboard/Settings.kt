@@ -29,6 +29,8 @@ object Prefs {
     const val FLOAT_H = "float_h_x100"
     // learning
     const val LEARN = "learn_typing"
+    /** R50: the typing check (a private list of the words typed and how each was predicted). Off until the person switches it on. */
+    const val TYPING_CHECK = "typing_check"
     /** R32c: remember the e-mail addresses typed and offer them in e-mail boxes. */
     const val EMAIL_SUGGEST = "email_suggestions"
     // look
@@ -77,6 +79,8 @@ class Settings(private val p: SharedPreferences) {
     val doubleSpace get() = b(Prefs.DOUBLESPACE, true)
     val spaceSlide get() = b(Prefs.SPACESLIDE, true)
     val learn get() = b(Prefs.LEARN, true)
+    /** R50 (owner 2026-12-10): keeps a private list of the words typed and whether each was predicted right. OFF at install; off means the list is deleted and nothing is recorded. */
+    val typingCheck get() = b(Prefs.TYPING_CHECK, false)
     /** R32c (owner 2026-11-24): the e-mail addresses you type are remembered on this device and offered as the suggestions of an e-mail box. */
     val emailSuggestions get() = b(Prefs.EMAIL_SUGGEST, true)
     /** Off by default (the photo): the digits are the small hints on the top row, and a held top-row key types its digit. */

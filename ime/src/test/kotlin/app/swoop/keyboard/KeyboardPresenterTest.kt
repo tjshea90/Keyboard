@@ -12,6 +12,7 @@ import android.widget.EditText
 import app.kestrel.core.input.Key
 import app.kestrel.core.input.glide.EmojiMap
 import app.kestrel.core.input.glide.LexiconFile
+import app.kestrel.core.input.glide.TypingLog
 import app.kestrel.core.input.glide.GlideSession
 import app.kestrel.core.input.glide.SpellingNear
 import org.junit.Assert.assertEquals
@@ -1097,5 +1098,46 @@ class KeyboardPresenterTest {
         val r = Rig(inputType = emailType); r.typeKeys("tj@")
         assertEquals(listOf("outlook.com", "gmail.com", "proton.me"), r.view.candidatesForTest())
         r.presenter.onCandidateLong("gmail.com"); assertNull("no 'remove this word' question", r.view.confirmWord)
+    }
+
+    // ---------------------------------------------------------------- R50: the typing check
+
+    private fun waitFor(what: String, cond: () -> Boolean) { repeat(60) { if (!cond()) { Thread.sleep(50); org.robolectric.shadows.ShadowLooper.idleMainLooper() } }; assertTrue(what, cond()) }
+
+    @Test fun theTypingCheckListsAGlidedWordAndTypedWordsWhenItIsSwitchedOn() {
+        val r = Rig(suggest = true, extra = { it.putBoolean(Prefs.TYPING_CHECK, true) })
+        r.glide("hello"); r.tap("space"); r.tap("w"); r.tap("o"); r.tap("r"); r.tap("l"); r.tap("d"); r.tap("space")
+        val log = r.host.typingLog(true)!!
+        val e = log.snapshot()
+        assertEquals("a glided word and a typed one: " + e.map { it.word + "/" + it.kind }, listOf("hello", "world"), e.map { it.word })
+        assertEquals(TypingLog.How.GLIDE, e[0].how); assertEquals(TypingLog.How.TAP, e[1].how)
+        r.presenter.finishInput()
+        val f = File(app.filesDir, "typing_log.txt")
+        waitFor("the list is saved in the app's private folder") { f.isFile && f.readText().contains("world") }
+        assertTrue(f.readText().startsWith(TypingLog.MAGIC))
+    }
+
+    @Test fun withTheTypingCheckOffThereIsNoListNoFileAndNothingIsRecorded() {
+        File(app.filesDir, "typing_log.txt").writeText("SWOOP-TYPING-CHECK 1\n1\t0\t1\tstale\t\n")                  // (a file left over from before it was switched off)
+        val r = Rig(suggest = true)
+        r.glide("hello"); r.tap("space"); r.tap("a"); r.tap("space"); r.presenter.finishInput()
+        assertNull("no list object exists while the switch is off", r.host.typingLog(false))
+        waitFor("the leftover file is deleted") { !File(app.filesDir, "typing_log.txt").exists() }
+        assertFalse(File(app.filesDir, "typing_log.txt.bak").exists()); assertFalse(File(app.filesDir, "typing_log.txt.tmp").exists())
+    }
+
+    @Test fun switchingItOffClosesTheListDeletesTheFileAndLaterWordsAreNotKept() {
+        val r = Rig(suggest = true, extra = { it.putBoolean(Prefs.TYPING_CHECK, true) })
+        r.glide("hello"); r.tap("space"); r.presenter.finishInput()
+        val old = r.host.typingLog(true)!!; assertEquals(1, old.size)
+        val f = File(app.filesDir, "typing_log.txt")
+        waitFor("saved") { f.isFile }
+        app.getSharedPreferences(Prefs.FILE, 0).edit().putBoolean(Prefs.TYPING_CHECK, false).commit()
+        assertNull(r.host.typingLog(false))
+        assertTrue(old.isClosed); assertEquals(0, old.size)
+        old.record("late", TypingLog.How.TAP, TypingLog.Kind.TAP_KNOWN); assertEquals("a late write to the closed list does nothing", 0, old.size)
+        waitFor("the file is gone") { !f.exists() }
+        r.presenter.startInput(r.info); r.glide("world"); r.tap("space"); r.presenter.finishInput()          // the keyboard opens again with the switch off
+        assertNull(r.host.typingLog(false)); Thread.sleep(200); assertFalse("nothing was written again", f.exists())
     }
 }
