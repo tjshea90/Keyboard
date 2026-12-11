@@ -120,7 +120,7 @@ class GlideStats {
         }
         if (shapeLoadMs >= 0) sb.append("; shape model loaded in $shapeLoadMs ms (FUTO Swipe: ${if (shapeRefines) "encoder + decoder" else "encoder only, decoder file missing or not for this layout"}), asked about $shapeRuns glides (avg ${if (shapeRuns > 0) shapeMs / shapeRuns else 0} ms, worst $shapeMsMax ms), skipped $shapeSkipped (shipped answer clearly ahead), changed the first word $shapeChanged times" + (if (shapeOffMs >= 0) "; SWITCHED ITSELF OFF for this run: three passes in a row were slower than 700 ms (the last took $shapeOffMs ms)" else "") + (if (shapeFailedWith != null) "; SWITCHED ITSELF OFF for this run: it failed ($shapeFailedWith), the decoder's own words were used" else ""))
         if (shown > 0) sb.append("; word shown ${shownMs / shown} ms after the lift (worst $shownMax ms)")
-        if (cores > 0) sb.append("; glides worked out on $cores ${if (cores == 1) "core" else "cores"} at once")
+        if (cores > 0) sb.append("; the glide search ran on $cores ${if (cores == 1) "core" else "cores"} at once")
         if (previews > 0) sb.append("; live preview $previews times, avg ${previewMs / previews} ms")
         if (loadMs >= 0) sb.append("; word list $loadWords words ready after $loadMs ms")
         if (ctxSkippedMb >= 0) sb.append(", language model NOT loaded: only $ctxSkippedMb MB of memory were free")
