@@ -100,5 +100,8 @@ class Gang(helpers: Int) {
 
         /** The gang this device should use: one helper per spare core, at most [MAX_HELPERS] (none on a one-core device). */
         fun forThisDevice(): Gang = Gang(Runtime.getRuntime().availableProcessors() - 1)
+
+        /** One gang for the whole process (the keyboard and the settings screens' practice share it; its threads start at its first shared job). */
+        val shared: Gang by lazy { forThisDevice() }
     }
 }
