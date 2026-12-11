@@ -130,13 +130,14 @@ class KeyboardPresenterTest {
         pg.hold = true
         r.glide("hello")                                                                        // its live guesses wait on the preview thread
         assertEquals("hello ", r.text)
-        val shown = r.view.candidatesForTest()
+        assertTrue("glide A asked for a live guess that is still waiting", pg.q.isNotEmpty())
         val (x0, y0) = r.view.centerOf("w")!!; val (x1, y1) = r.view.centerOf("o")!!
         r.ev(MotionEvent.ACTION_DOWN, x0, y0)
         for (k in 1..8) r.ev(MotionEvent.ACTION_MOVE, x0 + (x1 - x0) * k / 8f, y0 + (y1 - y0) * k / 8f)
         assertTrue(r.view.isGliding)
-        pg.hold = true; pg.release()                                                            // glide A's guess finishes now, while B is on the glass
-        assertEquals("the strip is not repainted with the glide before's live guess", shown, r.view.candidatesForTest())
+        r.view.showCandidates(listOf("marker"))                                                 // what the strip holds while B is drawn (A's guess, if it landed, would replace it)
+        pg.release()                                                                            // glide A's guess finishes now, while B is on the glass
+        assertEquals("the strip is not repainted with the glide before's live guess", listOf("marker"), r.view.candidatesForTest())
         r.ev(MotionEvent.ACTION_UP, x1, y1)
     }
 
