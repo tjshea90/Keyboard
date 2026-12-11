@@ -344,7 +344,9 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
 
         // ---- quick pass
         heapN = 0
-        for ((li, lex) in lexicons.withIndex()) {
+        val g = gang
+        if (g != null && g.helpers > 0) { if (!quickShared(lexicons, reach2, g)) return emptyList() }
+        else for ((li, lex) in lexicons.withIndex()) {
             for (f in 0 until 26) {
                 if (startD[f] > reach2) continue
                 if (stopped) return emptyList()                                             // R56: a live guess the lift made stale gives up here
@@ -573,6 +575,63 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
                 break
             }
         }
+    }
+
+    // R56: the quick pass with helpers. The scores of every word of every bucket the finger can reach are worked out by the gang into one array, in the order the one-thread loop visits the words; then
+    // this thread feeds them to the heap in that order, exactly as [quick] does: the same survivors in the same places of the heap (DecodeDigestLab).
+    private var qLex = IntArray(26 * 26 * 2); private var qF = IntArray(26 * 26 * 2); private var qL = IntArray(26 * 26 * 2)
+    private var qStart = IntArray(26 * 26 * 2 + 1); private var qBuckets = 0
+    private var qScores = FloatArray(0)
+    private var qLexicons: List<GlideLexicon> = emptyList()
+
+    private val quickJob = Gang.Job { part, _ ->
+        val total = qStart[qBuckets]
+        val lo = part * QUICK_PER_PART; val hi = Math.min(lo + QUICK_PER_PART, total)
+        if (stopped) return@Job
+        // the bucket that holds word [lo] of the flat order
+        var b = java.util.Arrays.binarySearch(qStart, 0, qBuckets + 1, lo).let { if (it >= 0) it else -it - 2 }
+        while (b < qBuckets - 1 && qStart[b + 1] <= lo) b++
+        var pos = lo
+        while (pos < hi) {
+            val lex = qLexicons[qLex[b]]; val f = qF[b]; val l = qL[b]
+            val ids = lex.bucket(f, l)
+            val ends = startD[f] + endD[l]
+            val end = Math.min(hi, qStart[b + 1])
+            for (k in pos - qStart[b] until end - qStart[b]) qScores[qStart[b] + k] = quickScore(lex, ids[k], ends)
+            pos = end; b++
+        }
+    }
+
+    /** The quick pass shared by [g]; false when a stop came in the middle. */
+    private fun quickShared(lexicons: List<GlideLexicon>, reach2: Float, g: Gang): Boolean {
+        val most = lexicons.size * 26 * 26
+        if (qLex.size < most) { qLex = IntArray(most); qF = IntArray(most); qL = IntArray(most); qStart = IntArray(most + 1) }
+        var nb = 0; var total = 0
+        for ((li, lex) in lexicons.withIndex()) for (f in 0 until 26) {
+            if (startD[f] > reach2) continue
+            for (l in 0 until 26) {
+                if (endD[l] > reach2) continue
+                val size = lex.bucket(f, l).size
+                if (size == 0) continue
+                qLex[nb] = li; qF[nb] = f; qL[nb] = l; qStart[nb] = total; total += size; nb++
+            }
+        }
+        qStart[nb] = total; qBuckets = nb
+        if (qScores.size < total) qScores = FloatArray(total + total / 4)
+        qLexicons = lexicons
+        try { g.run((total + QUICK_PER_PART - 1) / QUICK_PER_PART, quickJob) } finally { qLexicons = emptyList() }
+        if (stopped) return false
+        var pos = 0
+        for (b in 0 until nb) {
+            val li = qLex[b]; val ids = lexicons[li].bucket(qF[b], qL[b])
+            for (id in ids) {
+                val score = qScores[pos++]
+                if (score.isNaN()) continue
+                if (heapN < p.keep) { heapPush(score, li, id) }
+                else if (score < heapScore[0]) { heapReplaceTop(score, li, id) }
+            }
+        }
+        return true
     }
 
     // a max-heap on the quick score (the worst survivor sits on top and is replaced by a better word)
@@ -981,6 +1040,8 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         private const val WORDS_PER_PART = 8
         /** R56: words per part of the shared second look (40 words: 10 parts). */
         private const val REFINES_PER_PART = 4
+        /** R56: words scored per part of the shared quick pass (tens of thousands of words: a few dozen parts). */
+        private const val QUICK_PER_PART = 2048
         /** A remembered word is put among the survivors of the quick pass when its shapes look like the glide at least this much (confirmations x closeness). */
         const val INJECT_MIN = 0.3f
         /** The learned habit never moves a path by more than this many pitches. */
