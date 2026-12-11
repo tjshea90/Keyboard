@@ -623,7 +623,8 @@ class KeyboardPresenter(
         suggestSeq++; latest = null                                                        // a glide began: no tap suggestion may land on the strip now
         val (p2, p1) = session.context()
         val no = glidesEnded
-        glide.engine.preview(xs, ys, count, p1, p2) { res -> post(Runnable { if (view?.isGliding == true && no == glidesEnded) session.onPreview(res) }) }
+        val glideNo = view?.glideNumber ?: -1                                              // R57 (audit Q2): and the glide it was asked for: a glide the system cancelled never ends, so the count alone let its guess into the next glide
+        glide.engine.preview(xs, ys, count, p1, p2) { res -> post(Runnable { val v = view; if (v?.isGliding == true && no == glidesEnded && v.glideNumber == glideNo) session.onPreview(res) }) }
     }
 
     override fun onGlideEnd(xs: FloatArray, ys: FloatArray, count: Int) = onGlideEnd(xs, ys, FloatArray(0), count)

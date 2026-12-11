@@ -278,6 +278,8 @@ class KeysView(context: Context) : View(context) {
     fun showNotice(msg: String) { notice = msg; cands = emptyList(); noWordUntil = SystemClock.uptimeMillis() + NOTICE_MS; handler.removeCallbacks(noWordOff); handler.postDelayed(noWordOff, NOTICE_MS); dyn() }
     fun showNoWord() { notice = null; cands = emptyList(); noWordUntil = SystemClock.uptimeMillis() + NO_WORD_MS; handler.removeCallbacks(noWordOff); handler.postDelayed(noWordOff, NO_WORD_MS); dyn() }
     val isGliding: Boolean get() = gliding
+    /** R57 (audit Q2): counts the glides begun on this view, so a live guess can tell which glide it was asked for (a cancelled glide never ends, but the next one still has a new number). */
+    var glideNumber = 0; private set
     /** The strip above the keys always exists now: the toolbar (settings, clipboard, translate) lives at its left, the guesses fill the rest. */
     private fun stripPx() = dp(STRIP_H_DP)
 
@@ -455,14 +457,14 @@ class KeysView(context: Context) : View(context) {
         if (t == " " && numberPad == Pad.NONE) return          // the space bar is blank, like the photo
         val label = if (key === Key.ToLetters) "ABC" else k.label
         text.textSize = h * (if (label.length > 1) 0.30f else if (topRow && ImeLayout.hasNumberRow(rows)) 0.52f else 0.44f)
-        val fm = text.fontMetrics
+        val fm = fmA; text.getFontMetrics(fm)                                                     // R57 (audit R3-12): into a kept object, not a new one per key per frame
         val low = (t == "." || t == ",") && rows.lastOrNull()?.contains(k) == true      // the photo sets the comma and the full stop low in their keys
         c.drawText(label, box.centerX(), if (low) box.top + h * 0.80f else box.centerY() - (fm.ascent + fm.descent) / 2f, text)
         if (!numberRow && topRow && page == Page.LETTERS && numberPad == Pad.NONE && label.length == 1) {   // without the number row: the digit a held top-row letter types, small in its corner
             val d = TOP_ROW.indexOf(label.lowercase())
             if (d >= 0) {
                 text.color = cMuted; text.textSize = h * 0.22f
-                val hf = text.fontMetrics
+                val hf = fmB; text.getFontMetrics(hf)
                 c.drawText(DIGITS.substring(d, d + 1), box.right - dp(7f), box.top + dp(3f) - hf.ascent, text)
             }
         }
@@ -522,7 +524,7 @@ class KeysView(context: Context) : View(context) {
         fill.color = cBubble; c.drawRoundRect(box, r, r, fill)
         line.strokeWidth = dp(1.2f); line.color = cAccent; c.drawRoundRect(box, r, r, line)
         text.color = cText; text.textSize = h * 0.6f
-        val fm = text.fontMetrics
+        val fm = fmA; text.getFontMetrics(fm)
         c.drawText(bubbleText, box.centerX(), box.centerY() - (fm.ascent + fm.descent) / 2f, text)
     }
 
@@ -532,26 +534,55 @@ class KeysView(context: Context) : View(context) {
     /** With nothing beside the toolbar (no guesses, no message) its icons are spread evenly across the strip, like the photo; with guesses they sit small at the left and the guesses fill the rest. */
     private fun spread(): Boolean = chips().isEmpty() && SystemClock.uptimeMillis() >= noWordUntil
     private val icon = RectF()
-    private fun toolBox(i: Int): RectF {
-        if (spread()) { val w = (width - 2 * pad) / toolCount().toFloat(); return RectF(pad + i * w, pad, pad + (i + 1) * w, stripPx() - gap) }
-        val w = dp(TOOL_W_DP); return RectF(pad + i * w, pad, pad + (i + 1) * w - gap, stripPx() - gap)
+    private fun toolBox(i: Int): RectF = toolBox(i, RectF())
+    /** R57 (audit R3-12): the box of tool [i] into [out] (the strip is drawn on every frame of a glide's trail: no new box per frame). */
+    private fun toolBox(i: Int, out: RectF): RectF {
+        if (spread()) { val w = (width - 2 * pad) / toolCount().toFloat(); out.set(pad + i * w, pad, pad + (i + 1) * w, stripPx() - gap); return out }
+        val w = dp(TOOL_W_DP); out.set(pad + i * w, pad, pad + (i + 1) * w - gap, stripPx() - gap); return out
     }
+    // R57 (audit R3-12): what drawing the strip reuses from frame to frame (it ran on every frame of a glide and every tap): the same pixels, no new objects
+    private val toolRect = RectF(); private val chipRect = RectF(); private val clipIcon = RectF()
+    private val fmA = Paint.FontMetrics(); private val fmB = Paint.FontMetrics()
     /** R28b: the strip ends where the keys begin. The 5 dp of padding above the top row used to belong to the strip, so a glide that started on the top edge of a top-row key (t of "the", o, p, e ...) hit nothing and never started. */
     private fun inStrip(y: Float) = y < stripPx()
     private fun toolAt(x: Float, y: Float): Int {
         if (!inStrip(y)) return -1
-        for (i in 0 until toolCount()) { val r = toolBox(i); if (x >= r.left - gap / 2 && x < r.right + gap / 2) return i }
+        for (i in 0 until toolCount()) { val r = toolBox(i, toolRect); if (x >= r.left - gap / 2 && x < r.right + gap / 2) return i }
         return -1
     }
     private fun chipsLeft() = pad + toolCount() * dp(TOOL_W_DP) + gap
     /** What the chips show: the guesses, or, while a long press asks "remove this word for good?", the question's two answers. */
-    private fun chips(): List<String> { val w = confirmWord; return if (w != null) listOf(context.getString(R.string.strip_remove, w), context.getString(R.string.strip_keep)) else cands }
-    private fun chipBoxes(): List<RectF> {
-        val h = stripPx(); val list = chips(); val n = list.size
-        if (h <= 0f || n == 0 || width <= 0) return emptyList()
-        val left = chipsLeft(); val cw = (width - pad - left - gap * (n - 1)) / n
-        return List(n) { i -> RectF(left + i * (cw + gap), pad, left + i * (cw + gap) + cw, h - gap) }
+    private fun chips(): List<String> {
+        val w = confirmWord ?: return cands
+        if (w != confirmFor) { confirmChips = listOf(context.getString(R.string.strip_remove, w), context.getString(R.string.strip_keep)); confirmFor = w }   // R57: made once per question, not per frame
+        return confirmChips
     }
+    private var confirmFor: String? = null; private var confirmChips: List<String> = emptyList()
+    private fun chipBoxes(): List<RectF> {
+        val n = chips().size
+        if (stripPx() <= 0f || n == 0 || width <= 0) return emptyList()
+        return List(n) { i -> chipBox(i, n, RectF()) }
+    }
+    /** R57 (audit R3-12): the box of chip [i] of [n] into [out] (the same numbers as [chipBoxes]). */
+    private fun chipBox(i: Int, n: Int, out: RectF): RectF {
+        val h = stripPx(); val left = chipsLeft(); val cw = (width - pad - left - gap * (n - 1)) / n
+        out.set(left + i * (cw + gap), pad, left + i * (cw + gap) + cw, h - gap); return out
+    }
+
+    /**
+     * R57 (audit R3-12): the shortened text of a chip, kept while the chip's word, room and type stay the same (the strip was shortening every word anew on every frame of a glide's trail).
+     * The same string [TextUtils.ellipsize] gives for the same text, paint size and room.
+     */
+    private fun ellipsized(src: String, avail: Float, at: TextUtils.TruncateAt): String {
+        val size = text.textSize; val face = text.typeface
+        for (e in ellCache) if (e.src == src && e.avail == avail && e.size == size && e.at == at && e.face === face) return e.out
+        val out = TextUtils.ellipsize(src, text, avail, at).toString()
+        val e = ellCache[ellNext]; ellNext = (ellNext + 1) % ellCache.size
+        e.src = src; e.avail = avail; e.size = size; e.at = at; e.face = face; e.out = out
+        return out
+    }
+    private class Ell { var src: String? = null; var avail = 0f; var size = 0f; var at: TextUtils.TruncateAt? = null; var face: Typeface? = null; var out = "" }
+    private val ellCache = Array(12) { Ell() }; private var ellNext = 0
     private fun chipAt(x: Float, y: Float): Int {
         if (!inStrip(y) || chips().isEmpty()) return -1
         val list = chips()
@@ -564,7 +595,7 @@ class KeysView(context: Context) : View(context) {
         val r = dp(6f)
         // the toolbar: settings, clipboard, (translate)
         for (i in 0 until toolCount()) {
-            val tb = toolBox(i); val id = toolId(i)
+            val tb = toolBox(i, toolRect); val id = toolId(i)
             val lit = id == TOOL_TRANSLATE && translateOn
             val rr = Math.min(tb.height(), dp(36f)) / 2f
             icon.set(tb.centerX() - rr, tb.centerY() - rr, tb.centerX() + rr, tb.centerY() + rr)          // a square the icon is drawn in; a circle behind it only while pressed or lit (the photo's cyan button)
@@ -577,7 +608,7 @@ class KeysView(context: Context) : View(context) {
             when (id) { TOOL_SETTINGS -> drawGear(c, icon, ink); TOOL_CLIPBOARD -> drawClipboard(c, icon, ink); else -> drawTranslate(c, icon, ink) }
         }
         text.textSize = h * 0.45f
-        val fm = text.fontMetrics
+        val fm = fmA; text.getFontMetrics(fm)
         val list = chips()
         val left = chipsLeft()
         if (list.isEmpty()) {
@@ -585,25 +616,26 @@ class KeysView(context: Context) : View(context) {
             if (!miss) return                                                        // the icons are spread across the strip then (no hint text next to them)
             val msg = notice ?: context.getString(R.string.strip_no_word)
             text.color = if (miss) cAccent else cMuted; text.textSize = h * 0.38f
-            c.drawText(TextUtils.ellipsize(msg, text, width - left - dp(8f), TextUtils.TruncateAt.END).toString(), (left + width) / 2f, (h - gap) / 2f + pad - (fm.ascent + fm.descent) / 2f, text)
+            c.drawText(ellipsized(msg, width - left - dp(8f), TextUtils.TruncateAt.END), (left + width) / 2f, (h - gap) / 2f + pad - (fm.ascent + fm.descent) / 2f, text)
             return
         }
-        val boxes = chipBoxes()
-        for ((i, w) in list.withIndex()) {
+        val n = list.size
+        for (i in 0 until n) {
+            val w = list[i]
             if (w.isEmpty()) continue
-            val rect = boxes[i]
+            val rect = chipBox(i, n, chipRect)
             fill.color = if (i == stripDown) cLit else if (confirmWord != null && i == 0) cAccent else cKey
             c.drawRoundRect(rect, r, r, fill)
             if (i == accentChip && confirmWord == null) { line.strokeWidth = dp(1.2f); line.color = cAccent; box.set(rect); box.inset(dp(0.6f), dp(0.6f)); c.drawRoundRect(box, r, r, line) }
             text.color = if (confirmWord != null && i == 0) cAccentText else cText
             if (clipChip && i == 0) {                                                    // what was copied: a small clipboard, then the start of the text
-                val iw = dp(18f); val ib = RectF(rect.left + dp(4f), rect.centerY() - iw / 2f, rect.left + dp(4f) + iw, rect.centerY() + iw / 2f)
+                val iw = dp(18f); val ib = clipIcon; ib.set(rect.left + dp(4f), rect.centerY() - iw / 2f, rect.left + dp(4f) + iw, rect.centerY() + iw / 2f)
                 drawClipboard(c, ib, cAccent)
                 val tx = rect.left + dp(4f) + iw + dp(2f)
-                c.drawText(TextUtils.ellipsize(w, text, rect.right - tx - dp(6f), TextUtils.TruncateAt.MIDDLE).toString(), (tx + rect.right - dp(4f)) / 2f, rect.centerY() - (fm.ascent + fm.descent) / 2f, text)
+                c.drawText(ellipsized(w, rect.right - tx - dp(6f), TextUtils.TruncateAt.MIDDLE), (tx + rect.right - dp(4f)) / 2f, rect.centerY() - (fm.ascent + fm.descent) / 2f, text)
                 continue
             }
-            c.drawText(TextUtils.ellipsize(w, text, rect.width() - dp(8f), TextUtils.TruncateAt.END).toString(), rect.centerX(), rect.centerY() - (fm.ascent + fm.descent) / 2f, text)
+            c.drawText(ellipsized(w, rect.width() - dp(8f), TextUtils.TruncateAt.END), rect.centerX(), rect.centerY() - (fm.ascent + fm.descent) / 2f, text)
         }
     }
 
@@ -612,19 +644,23 @@ class KeysView(context: Context) : View(context) {
         val cx = b.centerX(); val cy = b.centerY()
         val r = Math.min(b.width(), b.height()) * 0.36f; val body = r * 0.76f; val hole = r * 0.32f
         val d = Math.toRadians(15.0); val t = Math.toRadians(8.5)
-        ico.reset(); ico.fillType = Path.FillType.EVEN_ODD
-        for (k in 0 until 8) {
-            val a = Math.PI / 4.0 * k
-            val x1 = (cx + Math.cos(a - d) * body).toFloat(); val y1 = (cy + Math.sin(a - d) * body).toFloat()
-            if (k == 0) ico.moveTo(x1, y1) else ico.lineTo(x1, y1)
-            ico.lineTo((cx + Math.cos(a - t) * r).toFloat(), (cy + Math.sin(a - t) * r).toFloat())
-            ico.lineTo((cx + Math.cos(a + t) * r).toFloat(), (cy + Math.sin(a + t) * r).toFloat())
-            ico.lineTo((cx + Math.cos(a + d) * body).toFloat(), (cy + Math.sin(a + d) * body).toFloat())
+        val ico = gear
+        if (cx != gearX || cy != gearY || r != gearR) {                                     // R57 (audit R3-12): the same cog in the same place is not worked out again (32 sines and cosines a frame)
+            gearX = cx; gearY = cy; gearR = r
+            ico.reset(); ico.fillType = Path.FillType.EVEN_ODD
+            for (k in 0 until 8) {
+                val a = Math.PI / 4.0 * k
+                val x1 = (cx + Math.cos(a - d) * body).toFloat(); val y1 = (cy + Math.sin(a - d) * body).toFloat()
+                if (k == 0) ico.moveTo(x1, y1) else ico.lineTo(x1, y1)
+                ico.lineTo((cx + Math.cos(a - t) * r).toFloat(), (cy + Math.sin(a - t) * r).toFloat())
+                ico.lineTo((cx + Math.cos(a + t) * r).toFloat(), (cy + Math.sin(a + t) * r).toFloat())
+                ico.lineTo((cx + Math.cos(a + d) * body).toFloat(), (cy + Math.sin(a + d) * body).toFloat())
+            }
+            ico.close(); ico.addCircle(cx, cy, hole, Path.Direction.CCW)
         }
-        ico.close(); ico.addCircle(cx, cy, hole, Path.Direction.CCW)
         fill.color = ink; c.drawPath(ico, fill)
-        ico.fillType = Path.FillType.WINDING
     }
+    private val gear = Path(); private var gearX = Float.NaN; private var gearY = Float.NaN; private var gearR = Float.NaN
 
     /** A clipboard: a board, its clip and two lines of text. */
     private fun drawClipboard(c: Canvas, b: RectF, ink: Int) {
@@ -640,7 +676,7 @@ class KeysView(context: Context) : View(context) {
     private fun drawTranslate(c: Canvas, b: RectF, ink: Int) {
         val h = b.height()
         text.color = ink; text.typeface = Typeface.DEFAULT_BOLD; text.textSize = h * 0.40f; text.textAlign = Paint.Align.LEFT
-        val fm = text.fontMetrics; val base = b.centerY() - (fm.ascent + fm.descent) / 2f
+        val fm = fmB; text.getFontMetrics(fm); val base = b.centerY() - (fm.ascent + fm.descent) / 2f
         val wA = text.measureText("A"); val wEs = text.measureText("ES"); val arrow = h * 0.30f; val g = h * 0.08f
         var x = b.centerX() - (wA + g + arrow + g + wEs) / 2f
         c.drawText("A", x, base, text); x += wA + g
@@ -791,7 +827,7 @@ class KeysView(context: Context) : View(context) {
             val on = i == p.sel
             if (on) { fill.color = cAccent; box.set(cell); box.inset(dp(2f), dp(2f)); c.drawRoundRect(box, dp(8f), dp(8f), fill) }
             text.color = if (on) cAccentText else cText; text.textSize = cell.height() * 0.52f
-            val fm = text.fontMetrics
+            val fm = fmA; text.getFontMetrics(fm)
             c.drawText(p.chars[i], cell.centerX(), cell.centerY() - (fm.ascent + fm.descent) / 2f, text)
         }
     }
@@ -1136,7 +1172,7 @@ class KeysView(context: Context) : View(context) {
 
     private fun beginGlide() {
         lastPreviewAt = SystemClock.uptimeMillis(); lastPreviewN = 0; firstMoveAt = lastPreviewAt
-        clearHold(); gliding = true; down = null; pressedLetter = null
+        clearHold(); gliding = true; glideNumber++; down = null; pressedLetter = null
         handler.removeCallbacks(repeat); handler.removeCallbacks(unlight); litKey = null
         removeCallbacks(fadeStep); fadeStart = 0L
     }

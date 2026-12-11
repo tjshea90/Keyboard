@@ -35,9 +35,10 @@ class KeysService : InputMethodService() {
         presenter.onToggleClipboard = { toggleClipboard() }
         presenter.clipChipSource = { clips.latestFresh(CLIP_CHIP_TTL_MS) }
         try { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).addPrimaryClipChangedListener(clipListener) } catch (_: Exception) { }
+        try { if (!safeMode && Settings(this).clipboardHistory) clips.preload() } catch (_: Exception) { }   // R57 (audit R3-06): the saved history is read in the background, not by the first app opened
     }
 
-    private val clips by lazy { ClipboardHost(applicationContext) }
+    private val clips by lazy { ClipboardHost(applicationContext).also { c -> c.onLoaded = { root?.clipboard?.let { if (it.isOpen) it.refresh() } } } }
     private val clipListener = android.content.ClipboardManager.OnPrimaryClipChangedListener {
         val st = Settings(this)
         if ((st.clipboardHistory || st.suggestCopied) && !safeMode) {

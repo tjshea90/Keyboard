@@ -55,5 +55,30 @@ class ClipboardHostTest {
         assertTrue("a new time, so a chip that was used or dismissed comes back: ${h.latest!!.at} vs $first", h.latest!!.at >= first)
     }
 
+    @Test fun theSavedHistoryIsReadInTheBackgroundAndACopyMadeMeanwhileJoinsIt() {
+        // R57 (audit R3-06): the first app opened used to wait while the keyboard read the saved history on the UI thread
+        val first = host(); copy("saved before"); assertTrue(first.capture()); first.save()
+        val f = File(app.filesDir, "clipboard.txt")
+        val until = System.currentTimeMillis() + 5_000
+        while (!(f.isFile && f.readText().contains("saved before")) && System.currentTimeMillis() < until) Thread.sleep(10)
+        assertTrue("the history was saved", f.isFile)
+        val h = ClipboardHost(app)
+        val posted = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+        var loads = 0; h.onLoaded = { loads++ }
+        h.preload { posted.add(it) }
+        copy("copied while reading"); assertFalse("the copy waits for the history", h.capture())
+        assertTrue("nothing read on this thread yet", h.store.isEmpty)
+        val done = posted.poll(5, java.util.concurrent.TimeUnit.SECONDS); assertNotNull("the read finished on the Io thread", done)
+        done!!.run()
+        assertEquals("the saved copy and the new one", 2, h.store.size)
+        assertEquals(1, loads)
+        // a history wanted before the background read lands is read at once, and the late read is then dropped
+        val h2 = ClipboardHost(app); val posted2 = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+        h2.preload { posted2.add(it) }
+        h2.ensureLoaded(); val n = h2.store.size; assertTrue(n >= 1)
+        posted2.poll(5, java.util.concurrent.TimeUnit.SECONDS)!!.run()
+        assertEquals("not loaded twice", n, h2.store.size)
+    }
+
     @Test fun blankCopiesAreIgnored() { val h = host(); copy("   "); h.capture(); assertNull(h.latestFresh(CLIP_CHIP_TTL_MS)) }
 }
