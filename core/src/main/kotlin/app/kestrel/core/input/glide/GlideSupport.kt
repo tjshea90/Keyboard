@@ -246,9 +246,10 @@ class GlideTyping(
     private val contextMinFree: Long = 72L * 1024 * 1024,
     /** R42-5: one short line when the model was read or why it was not (the app passes its debug-build-only trace for the emulator smoke test; numbers only). */
     private val note: (String) -> Unit = {},
-    /** R56 (owner 2026-12-11: speed over battery): the helper threads the glide search and the shape model share their work with; null = one thread, as before. The same answers either way. */
-    private val gang: Gang? = Gang.shared,
+    /** R56 (owner 2026-12-11: speed over battery): the helper threads the glide search and the shape model share their work with; null = one thread, as before. The same answers either way. Asked for on the executor's thread (it may read a small system file). */
+    private val gangOf: () -> Gang? = { Gang.shared },
 ) {
+    private val gang: Gang? by lazy(gangOf)
     /** R30: ask the trained shape network about glides (Settings > Typing). Read on the executor's thread; the network loads the first time it is needed, never on the UI thread. */
     @Volatile var shapeModel = false
     private var shapeRescorer: ShapeRescorer? = null

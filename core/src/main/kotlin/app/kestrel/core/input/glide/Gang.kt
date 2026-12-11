@@ -98,8 +98,24 @@ class Gang(helpers: Int) {
         const val SPIN_NS = 200_000L
         private const val PARK_NS = 1_000_000L
 
-        /** The gang this device should use: one helper per spare core, at most [MAX_HELPERS] (none on a one-core device). */
-        fun forThisDevice(): Gang = Gang(Runtime.getRuntime().availableProcessors() - 1)
+        /**
+         * The gang this device should use: one helper per spare core, at most [MAX_HELPERS] (none on a one-core device). The cores are counted as the chip has them (Linux `cpu/possible`) as well as
+         * the runtime's count: a phone or tablet that switches idle cores off may report fewer at the moment it is asked, and the helpers are made once for the whole run. A small file read: not on
+         * the UI thread.
+         */
+        fun forThisDevice(): Gang = Gang(Math.max(Runtime.getRuntime().availableProcessors(), possibleCores()) - 1)
+
+        /** The CPUs listed in /sys/devices/system/cpu/possible ("0-3" = 4; ranges and single numbers separated by commas); 0 when it cannot be read (not Linux, or not allowed). */
+        internal fun possibleCores(text: String? = try { java.io.File("/sys/devices/system/cpu/possible").readText() } catch (e: Exception) { null }): Int {
+            if (text == null) return 0
+            var n = 0
+            for (part in text.trim().split(',')) {
+                val r = part.trim(); if (r.isEmpty()) continue
+                val dash = r.indexOf('-')
+                n += try { if (dash < 0) { r.toInt(); 1 } else r.substring(dash + 1).toInt() - r.substring(0, dash).toInt() + 1 } catch (e: NumberFormatException) { return 0 }
+            }
+            return n
+        }
 
         /** One gang for the whole process (the keyboard and the settings screens' practice share it; its threads start at its first shared job). */
         val shared: Gang by lazy { forThisDevice() }
