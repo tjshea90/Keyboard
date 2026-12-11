@@ -128,7 +128,7 @@ class GlideHost(
      * own words are read on the engine's thread, not on the UI thread as the keyboard opens.
      */
     fun prepare(tag: String, keys: () -> GlideKeys?) {
-        if (tag == preparedFor && !(engine.setupFailed && prepareRetries < PREPARE_RETRIES)) return
+        if (tag == preparedFor && !(engine.setupFailed && prepareRetries < PREPARE_RETRIES)) { engine.retryContext(); return }    // (R55: same size: a skipped language model still gets its tries)
         val k = keys() ?: return
         if (tag == preparedFor) prepareRetries++ else prepareRetries = 0
         preparedFor = tag

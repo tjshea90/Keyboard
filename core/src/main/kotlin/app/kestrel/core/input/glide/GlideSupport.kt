@@ -449,6 +449,18 @@ class GlideTyping(
     @Volatile private var contextRequested = false
     @Volatile private var contextTries = 0
 
+    /**
+     * R55 (audit N4): the keyboard is shown again at the size it was set up for. The set-up (which tries a skipped or failed language model again) only runs when the size changes, so a model skipped
+     * for want of memory at the first show was not tried again for the whole run on a keyboard that never changes size. Asks for one more try while tries are left (the same three); nothing is queued
+     * when the model is loaded, a read is under way, the tries are used up or no list is loaded yet. Any thread.
+     */
+    fun retryContext() {
+        if (loadContext == null || contextRequested || contextTries >= CONTEXT_TRIES) return
+        val m = main ?: return
+        if (m.context != null) return
+        executor.execute { attachContext() }
+    }
+
     /** The person's own words changed. */
     fun ownWords(own: UserWords) { executor.execute { setOwn(own) } }
 
