@@ -1,13 +1,13 @@
-# CHECKPOINT 1830 — read me first, then TASKS.md
+# CHECKPOINT 1831 — read me first, then TASKS.md
 
-**Written:** 2026-12-11T03:15:54Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/swoop-review-verdicts-r53` · **builds on:** `6fee23772` (this checkpoint is the commit after it)
+**Written:** 2026-12-11T03:17:44Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/swoop-review-verdicts-r53` · **builds on:** `75363b754` (this checkpoint is the commit after it)
 
 ## Just done
-R53 C8 context model retry committed
+R53 C11 KeysView side erase stop, C12 refused glide commit, committed
 
 ## Do this next
-C11 keysview reset, C12 commitGlide, C9/C10 GlideHost
+C9/C10 GlideHost UI-thread file reads + habit save off engine; C13 lane context
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
@@ -16,6 +16,7 @@ C11 keysview reset, C12 commitGlide, C9/C10 GlideHost
 
 ## Last ten checkpoints
 ```
+  eb4e7d4bb ckpt 1830: R53 C8 context model retry committed
   0bd74dd85 ckpt 1829: R53 C7 alternatives ignore whole habit committed
   4098f7b2e ckpt 1828: R53 C5+C6 engine failures and thread handoffs committed
   56b18aeec ckpt 1827: R53 C3: FutoNet exact speedups committed (net digest identical)
