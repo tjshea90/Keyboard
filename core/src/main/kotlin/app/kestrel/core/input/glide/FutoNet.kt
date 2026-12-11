@@ -166,15 +166,9 @@ class FutoNet private constructor(w: Map<String, FloatArray>) : EmissionNet {
         java.util.Arrays.fill(stemIn, 0f)
         for (t in 0 until T_IN) for (c in 0 until 8) stemIn[(t + 3) * 8 + c] = f[c * T_IN + t]
         // stem: convolution 8 -> 128, 7 taps, zero padding 3, hardswish: one dot product of 56 inputs per output (the taps of one time step are contiguous in the padded rows)
-        val sw = stemW; val sb = stemB
-        for (t in 0 until T_IN) {
-            val xo = t * 8
-            for (o in 0 until DIM) {
-                var s = sb[o]; val wo = o * 56
-                for (i in 0 until 56) s += sw[wo + i] * stemIn[xo + i]
-                h[t * DIM + o] = s * (if (s + 3f < 0f) 0f else if (s + 3f > 6f) 6f else s + 3f) / 6f
-            }
-        }
+        // (R55: the shared 2 x 2 blocked kernel: the same sums in the same order, half the loads; NET_DUMP byte-identical)
+        NetOps.linear(stemIn, 0, 8, T_IN, stemW, stemB, DIM, 56, h, 0, DIM)
+        for (i in 0 until T_IN * DIM) { val s = h[i]; h[i] = s * (if (s + 3f < 0f) 0f else if (s + 3f > 6f) 6f else s + 3f) / 6f }
         for (bi in 0 until BLOCKS) block(bi, DILATIONS[bi])
         // adapter: convolution 128 -> 256, 2 taps, stride 2 (T_IN -> T_OUT); the two taps of a frame are the 256 contiguous values of h at rows 2t, 2t + 1
         NetOps.linear(h, 0, 2 * DIM, T_OUT, adapterW, adapterB, HEAD, 2 * DIM, ad, 0, HEAD)
