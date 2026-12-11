@@ -1082,3 +1082,19 @@ The new typing check which keeps  a private list of words so far works well. I w
 ```
 @"/root/.claude/uploads/453e231a-cff2-5e0f-a68f-08ce10a3dd71/da4fc53e-Swoop_alpha28_audit.md" @"/root/.claude/uploads/453e231a-cff2-5e0f-a68f-08ce10a3dd71/5fac1728-Swoop_Keyboard_Alpha28_Audit.md" Review the attached reports. Do not assume they are correct. Implement and build any good claims. 
 ```
+
+## 2026-12-11T22:01:30Z
+```
+Speed over battery. Unless it is very wasteful on battery with minimal gain. Look at the diagnostics:
+
+Swoop 0.7.0-alpha29 (code 40)
+Android 10 (API 29), 711
+keyboard switched on: true, chosen now: true
+memory: process 91 MB, java heap 52 of 128 MB
+safe layout (crash-loop guard): off
+glide engine ready: true
+glide: Glide typing: 5 glides: best word kept 4 (100 %), another candidate picked 0, deleted right away 0; learning changed the first guess 1 times (you kept the learned word 1 times, you picked the plain decoder's word 0 times), kept glides of rare words learned only lightly 1 times, a rare word came first 1 times (your own use had lifted 1 of them); decode avg 77 ms, worst 88 ms; shape model loaded in 84 ms (FUTO Swipe: encoder + decoder), asked about 0 glides (avg 0 ms, worst 0 ms), skipped 5 (shipped answer clearly ahead), changed the first word 0 times; word shown 79 ms after the lift (worst 89 ms); live preview 16 times, avg 70 ms; word list 140494 words ready after 460 ms, language model with 1901 thousand word pairs and 2271 thousand word triples ready after 847 ms, first decode (warm-up) 268 ms; thumb habit x -20.0 y -5.2 dp, touch plane up to 31.9 dp; own words 18; learned 1367 words and 4390 word pairs from your typing, a learned word was the first guess 5 times; 443 corrections and 5002 three-word phrases remembered; 1869 glide shapes of 830 words remembered, a remembered shape helped 4 times and changed the first guess 0 times; tap typing: 0 words learned, suggestions made 9 times (avg 88 ms, worst 461 ms), 0 picked from the strip, 0 erased and retyped
+input: keys 4, backspaces 0, enters 0, glides 5, picks 0, cursor moves 0, foreign changes 1, resyncs 0
+touch: 5 glide strokes, avg 40 touch points in 588 ms (a point every 15.1 ms), first move after avg 98 ms (worst 151 ms); second thumb took over 0 times, a resting second finger was ignored 0 times; 0 strokes began on the padding above the top row; erase pressed during the other thumb's glide 0 times, a finger that landed during a glide and moved later was kept 0 times, 0 touches began in the margin beside a squeezed keyboard; 0 strokes began on a digit, comma, full stop or the space bar and were turned into glides; 0 letter presses moved a little but were typed as that one letter (moved under 3 dp: 0, 3-5 dp: 0, 5-8 dp: 0, 8-12 dp: 0, 12 dp or more: 0); 0 times the screen dropped a finger and found it again at once (0 of them right after a glide); 0 touches were cancelled by the system (0 of them during a glide); 0 glides got no word at all
+(numbers only: this text never contains anything you typed)
+```
