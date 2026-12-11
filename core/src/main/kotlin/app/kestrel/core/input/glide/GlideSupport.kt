@@ -29,6 +29,9 @@ class GlideStats {
     @Synchronized fun onShapeModel(ran: Boolean, changedFirst: Boolean, millis: Long) { if (!ran) { shapeSkipped++; return }; shapeRuns++; if (changedFirst) shapeChanged++; shapeMs += millis; if (millis > shapeMsMax) shapeMsMax = millis }
     @Synchronized fun onShapeLoaded(millis: Long, refines: Boolean = false) { shapeLoadMs = millis; shapeRefines = refines }
     @Synchronized fun onShapeAutoOff(millis: Long) { shapeOffMs = millis }
+    private var shapeFailedWith: String? = null
+    /** R53: the shape network threw on a glide (its kind of failure, never any text): off for the rest of the run. */
+    @Synchronized fun onShapeFailed(kind: String) { shapeFailedWith = kind }
     @Synchronized fun onKept() { if (pending) { kept++; pending = false } }
     @Synchronized fun onPicked() { if (pending) { picked++; pending = false } }
     @Synchronized fun onUndone() { if (pending) { undone++; pending = false } }
@@ -110,7 +113,7 @@ class GlideStats {
             if (noMatch > 0) sb.append(", no word fitted $noMatch")
             sb.append("; decode avg ${ms / glides} ms, worst $msMax ms")
         }
-        if (shapeLoadMs >= 0) sb.append("; shape model loaded in $shapeLoadMs ms (FUTO Swipe: ${if (shapeRefines) "encoder + decoder" else "encoder only, decoder file missing or not for this layout"}), asked about $shapeRuns glides (avg ${if (shapeRuns > 0) shapeMs / shapeRuns else 0} ms, worst $shapeMsMax ms), skipped $shapeSkipped (shipped answer clearly ahead), changed the first word $shapeChanged times" + (if (shapeOffMs >= 0) "; SWITCHED ITSELF OFF for this run: three passes in a row were slower than 700 ms (the last took $shapeOffMs ms)" else ""))
+        if (shapeLoadMs >= 0) sb.append("; shape model loaded in $shapeLoadMs ms (FUTO Swipe: ${if (shapeRefines) "encoder + decoder" else "encoder only, decoder file missing or not for this layout"}), asked about $shapeRuns glides (avg ${if (shapeRuns > 0) shapeMs / shapeRuns else 0} ms, worst $shapeMsMax ms), skipped $shapeSkipped (shipped answer clearly ahead), changed the first word $shapeChanged times" + (if (shapeOffMs >= 0) "; SWITCHED ITSELF OFF for this run: three passes in a row were slower than 700 ms (the last took $shapeOffMs ms)" else "") + (if (shapeFailedWith != null) "; SWITCHED ITSELF OFF for this run: it failed ($shapeFailedWith), the decoder's own words were used" else ""))
         if (shown > 0) sb.append("; word shown ${shownMs / shown} ms after the lift (worst $shownMax ms)")
         if (previews > 0) sb.append("; live preview $previews times, avg ${previewMs / previews} ms")
         if (loadMs >= 0) sb.append("; word list $loadWords words ready after $loadMs ms")
@@ -301,7 +304,14 @@ class GlideTyping(
     @Volatile private var decoder: GlideDecoder? = null
     @Volatile private var previewDecoder: GlideDecoder? = null // (R42: no second look for a rare answer here: a preview is a guess while the finger moves, and the second pass scans the whole list) its own scratch space: the real decoder's state (the path of the last glide) is never touched by a preview
     private val previewBusy = java.util.concurrent.atomic.AtomicBoolean(false)
-    private var keys: GlideKeys? = null
+    @Volatile private var keys: GlideKeys? = null      // (R53: volatile: set on the engine's thread, read on the preview thread by the strip's suggestions and the alternatives)
+    /**
+     * R53: the thumb habit as the previews should use it: a copy made on the engine's thread each time the habit changes, handed over whole. The preview thread used to copy the engine decoder's touch
+     * plane while the engine thread could be in the middle of changing it (half an old plane, half a new one).
+     */
+    private class HabitCopy(val bx: Float, val by: Float, val field: TouchField)
+    @Volatile private var habitCopy: HabitCopy? = null
+    private fun publishHabit(d: GlideDecoder) { habitCopy = HabitCopy(d.biasX, d.biasY, TouchField().also { it.copyFrom(d.field) }) }
     private var bx = 0f; private var by = 0f
     private var loading = false
     private var lastUserWords = 0
@@ -345,9 +355,15 @@ class GlideTyping(
     private var plainDecoder: GlideDecoder? = null
     private var serial = 0
     class Shadow(val serial: Int, val plain: String?, val learned: String?, val gap: Float = 0f)
-    @Volatile private var shadow: Shadow? = null
+    /** R53: the last few comparisons, newest last (one slot lost glide A's when glide B was decoded before A was kept). Replaced whole on the engine's thread, read anywhere. */
+    @Volatile private var shadows: List<Shadow> = emptyList()
+    /** R53: the decode whose comparison is being worked out right now (0: none). */
+    @Volatile var shadowRunning = 0; private set
     /** The comparison for decode [serial], once it has run (null while it is still running, or when learning could not matter). */
-    fun shadowFor(serial: Int): Shadow? = shadow?.takeIf { it.serial == serial }
+    fun shadowFor(serial: Int): Shadow? = shadows.lastOrNull { it.serial == serial }
+
+    /** R53: run [block] on the engine's thread, after everything already asked of it (so it sees the comparison of a glide that was still being worked out). */
+    fun onEngine(block: () -> Unit) { executor.execute(block) }
 
     /** Load the list (once) and set the decoder up for [k] (again when the keyboard's size changed). [habit] is the saved thumb habit in pitches. */
     fun prepare(k: GlideKeys, habit: FloatArray?, own: UserWords?) {
@@ -366,12 +382,13 @@ class GlideTyping(
                 decoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp)).also { it.biasX = bx; it.biasY = by; it.personal = personal; touchSaved?.let { a -> it.field.fromArray(a) } }
                 plainDecoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp, touchField = false))
                 previewDecoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp, rescueBelow = -100f)).also { it.biasX = bx; it.biasY = by; it.personal = personal; touchSaved?.let { a -> it.field.fromArray(a) } }
+                decoder?.let { publishHabit(it) }
                 ensureDictionary()
                 if (own != null) { ownRef = own; setOwn(own) } else rebuildUserLexicon()
                 ready = main != null
                 if (!warmed && ready) { warmed = true; warmUp(k) }
                 if (shapeModel && ready) warmShapeNow(k)
-            } catch (e: Exception) { loading = false; ready = false }
+            } catch (e: Exception) { loading = false; ready = false } catch (e: OutOfMemoryError) { loading = false; ready = false }   // (R53: out of memory too: an engine that cannot start leaves typing by taps working, it must not take the keyboard down)
         }
     }
 
@@ -449,15 +466,18 @@ class GlideTyping(
                     // R30: the shipped decoder's best words, asked about again by the trained network where the shipped answer is not clearly ahead (it only truncates the list: asking for 40 costs nothing)
                     val cands = d.decode(px, py, count, lexicons, prev, SHAPE_POOL + EXTRA_FOR_BLOCKED, prev2)
                     // R47: the network reads the thumb the way the decoder has learned it (the single shift and the touch plane taken off every point); with nothing learned yet the raw path goes in unchanged
-                    var nx = px; var ny = py
-                    if (d.hasHabit) { nx = FloatArray(count); ny = FloatArray(count); d.corrected(px, py, count, nx, ny) }
-                    lastShapeInput = nx to ny
-                    val o = net.rescore(nx, ny, pt!!, count, cands)
-                    stats.onShapeModel(o.ran, o.changedFirst, o.millis)
-                    if (o.ran) { if (o.millis > SHAPE_BUDGET_MS) shapeSlowStreak++ else shapeSlowStreak = 0; if (shapeSlowStreak >= 3) { shapeAutoOff = true; stats.onShapeAutoOff(o.millis) } }
-                    cleaned(o.candidates, 5)
+                    // R53: the network failing (out of memory on a small device, a damaged state) costs its opinion, never the glide: the decoder's own words stand, and the network rests for the rest of the run
+                    try {
+                        var nx = px; var ny = py
+                        if (d.hasHabit) { nx = FloatArray(count); ny = FloatArray(count); d.corrected(px, py, count, nx, ny) }
+                        lastShapeInput = nx to ny
+                        val o = net.rescore(nx, ny, pt!!, count, cands)
+                        stats.onShapeModel(o.ran, o.changedFirst, o.millis)
+                        if (o.ran) { if (o.millis > SHAPE_BUDGET_MS) shapeSlowStreak++ else shapeSlowStreak = 0; if (shapeSlowStreak >= 3) { shapeAutoOff = true; stats.onShapeAutoOff(o.millis) } }
+                        cleaned(o.candidates, 5)
+                    } catch (e: Exception) { shapeFailed(e); cleaned(cands, 5) } catch (e: OutOfMemoryError) { shapeFailed(e); cleaned(cands, 5) }
                 }
-            } catch (e: Exception) { emptyList() }
+            } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() }
             val ordered = CommonGuard.apply(five)                                                        // R32e: a rare first guess gives way to a much commoner one that fits almost as well
             if (ordered !== five) stats.onCommonFirst()
             if (d.lastRescued) stats.onRescued()
@@ -470,15 +490,19 @@ class GlideTyping(
             lastPrint = d.lastPrint
             remember(my, px, py, count, d.lastPrint)
             if (d.lastPatternLifted) stats.onShape(d.lastPatternFlipped)
-            done(GlideResult(r, ms, true, lm, ordered.drop(3), my))
             // R27a: AFTER the answer is out (no added delay), the same glide through a decoder that has learned nothing: how often does learning change the first word?
             val pd = plainDecoder
-            if (pd != null && r.isNotEmpty() && (!personal.isEmpty || d.biasX != 0f || d.biasY != 0f || !d.field.isEmpty)) {
-                val plain = try { cleaned(pd.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2), 3) } catch (e: Exception) { emptyList() }
-                val p0 = plain.firstOrNull()?.text
-                val gap = if (p0 != null && p0 != r[0].text) d.staticLn(m, p0) - d.staticLn(m, r[0].text) else 0f   // R29: how much commoner the plain word is in the shipped list
-                shadow = Shadow(my, p0, r[0].text, gap)
-                stats.onShadow(p0 != null && p0 != r[0].text)
+            val wantShadow = pd != null && r.isNotEmpty() && (!personal.isEmpty || d.biasX != 0f || d.biasY != 0f || !d.field.isEmpty)
+            if (wantShadow) shadowRunning = my                                                          // (R53: marked before the answer goes out, so a word kept at once knows to wait for it)
+            done(GlideResult(r, ms, true, lm, ordered.drop(3), my))
+            if (wantShadow && pd != null) {
+                try {
+                    val plain = try { cleaned(pd.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2), 3) } catch (e: Exception) { emptyList() }
+                    val p0 = plain.firstOrNull()?.text
+                    val gap = if (p0 != null && p0 != r[0].text) d.staticLn(m, p0) - d.staticLn(m, r[0].text) else 0f   // R29: how much commoner the plain word is in the shipped list
+                    shadows = (shadows + Shadow(my, p0, r[0].text, gap)).takeLast(PAST_KEPT)
+                    stats.onShadow(p0 != null && p0 != r[0].text)
+                } finally { shadowRunning = 0 }
             }
         }
     }
@@ -544,7 +568,13 @@ class GlideTyping(
                 stats.onShapeLoaded((System.nanoTime() - t0) / 1_000_000, net.refines)
             }
             ShapeRescorer(net, k).also { shapeRescorer = it; shapeKeys = k }
-        } catch (e: Exception) { shapeLoadFailed = true; null }
+        } catch (e: Exception) { shapeLoadFailed = true; null } catch (e: OutOfMemoryError) { shapeLoadFailed = true; null }   // (R53: a network too big for what is left of the heap is no network, not a crash)
+    }
+
+    /** R53: the shape network threw on a glide: it is left alone for the rest of the run (Diagnostics says so as for a slow one), and that glide keeps the decoder's own words. */
+    private fun shapeFailed(e: Throwable) {
+        shapeAutoOff = true; stats.onShapeFailed(e.javaClass.simpleName)
+        note("shape network failed: ${e.javaClass.simpleName}; off for this run")
     }
 
     /** R30: load the shape network and run it twice on a made-up path, so the first real glide does not pay for the file or for the runtime's first (slow) passes. On the executor's thread; does nothing while the switch is off. */
@@ -570,7 +600,7 @@ class GlideTyping(
             try {
                 val d = previewDecoder; val m = main
                 if (d != null && m != null) {
-                    decoder?.let { d.biasX = it.biasX; d.biasY = it.biasY; d.field.copyFrom(it.field) }
+                    habitCopy?.let { d.biasX = it.bx; d.biasY = it.by; d.field.copyFrom(it.field) }
                     val t0 = System.nanoTime()
                     val lexicons = ArrayList<GlideLexicon>(2); lexicons.add(m); userLex?.let { lexicons.add(it) }
                     val r = try { cleaned(d.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2), 3) } catch (e: Exception) { emptyList() }
@@ -771,8 +801,9 @@ class GlideTyping(
             personal.mergeFrom(parsed.model)
             for ((w, n) in parsed.ownWords) if (!own.contains(w)) own.add(w, n)
             // the thumb habit of a file is taken only while this keyboard has not learned one of its own (what it learned here is newer than any file)
-            if (parsed.touch != null && touchSaved == null) { touchSaved = parsed.touch; decoder?.field?.fromArray(parsed.touch); previewDecoder?.field?.fromArray(parsed.touch); habit(floatArrayOf(bx, by) + parsed.touch) }
+            if (parsed.touch != null && touchSaved == null) { touchSaved = parsed.touch; decoder?.field?.fromArray(parsed.touch); habit(floatArrayOf(bx, by) + parsed.touch) }
             if (parsed.habit != null && Math.abs(bx) + Math.abs(by) < 0.01f) { bx = parsed.habit[0]; by = parsed.habit[1]; habitX = bx; habitY = by; decoder?.let { it.biasX = bx; it.biasY = by }; habit(floatArrayOf(bx, by) + (touchSaved ?: FloatArray(0))); keys?.let { stats.onHabit(bx * it.pitch, by * it.pitch) } }
+            decoder?.let { publishHabit(it) }
             setOwn(own)
             personalDirty = true
             stats.onLearned(personal.wordCount, personal.pairCount, personal.confusionCount, personal.tripleCount, personal.patterns.patternCount, personal.patterns.wordCount)
@@ -796,8 +827,8 @@ class GlideTyping(
         executor.execute {
             personal.clear(); personalDirty = false; lastPrint = null; deletedPrint = null; deletedGuess = null; stats.onLearned(0, 0, 0, 0)
             userLex = null; bx = 0f; by = 0f; habitX = 0f; habitY = 0f
-            decoder?.let { it.biasX = 0f; it.biasY = 0f; it.field.clear() }
-            previewDecoder?.field?.clear(); touchSaved = null
+            decoder?.let { it.biasX = 0f; it.biasY = 0f; it.field.clear(); publishHabit(it) }
+            touchSaved = null
             stats.onHabit(0f, 0f)
             try { savePersonal("") } catch (e: Exception) { /* nothing left to save */ }
             done()
@@ -819,8 +850,7 @@ class GlideTyping(
     fun forgetThumb(habit: (FloatArray) -> Unit, done: () -> Unit = {}) {
         executor.execute {
             bx = 0f; by = 0f; habitX = 0f; habitY = 0f
-            decoder?.let { it.biasX = 0f; it.biasY = 0f; it.field.clear(); reportPlane(it) }
-            previewDecoder?.let { it.biasX = 0f; it.biasY = 0f; it.field.clear() }
+            decoder?.let { it.biasX = 0f; it.biasY = 0f; it.field.clear(); reportPlane(it); publishHabit(it) }
             touchSaved = null
             stats.onHabit(0f, 0f)
             habit(floatArrayOf(0f, 0f))
@@ -852,6 +882,7 @@ class GlideTyping(
         val k = keys
         if (k != null) stats.onHabit(bx * k.pitch, by * k.pitch)
         val t = d.field.toArray(); touchSaved = t
+        publishHabit(d)
         reportPlane(d)
         habit(floatArrayOf(bx, by) + t)
     }

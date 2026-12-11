@@ -43,4 +43,48 @@ class ShadowAndThumbTest {
         // the words are still learned: a glide of the learned word still decodes
         assertEquals("hello", decode(e, sim, SimNoise.CALM, "hello").candidates[0].text)
     }
+
+    @Test fun theComparisonOfAGlideSurvivesTheNextGlide() {
+        // R53: glide B can be decoded before glide A is kept; A's comparison used to be overwritten by B's (one slot), so the guard judged A without it
+        val e = engine(); val sim = GestureSim(keys, Random(5)); val noise = SimNoise.NORMAL.withUserBias(10f)
+        for (i in 0 until 12) { val r = decode(e, sim, noise, "hello"); e.accepted(r.candidates[0].text) { } }
+        val a = decode(e, sim, noise, "world")
+        val b = decode(e, sim, noise, "there")
+        assertNotNull(e.shadowFor(a.serial)); assertNotNull(e.shadowFor(b.serial))
+        assertEquals(a.candidates[0].text, e.shadowFor(a.serial)!!.learned)
+        assertEquals(0, e.shadowRunning)
+    }
+
+    @Test fun aWordKeptWhileItsComparisonRunsIsJudgedAfterIt() {
+        // R53: the engine marks the comparison as running before it hands the answer out; a word kept in that moment is judged on the engine's thread, after the comparison
+        val queue = ArrayList<Runnable>()
+        val e = GlideTyping({ bytes }, Executor { queue.add(it) }, savePersonal = { })
+        e.prepare(keys, null, null); while (queue.isNotEmpty()) queue.removeAt(0).run()
+        val sim = GestureSim(keys, Random(5)); val noise = SimNoise.NORMAL.withUserBias(10f)
+        fun run() { while (queue.isNotEmpty()) queue.removeAt(0).run() }
+        for (i in 0 until 12) { val p = sim.path("hello", noise)!!; var r: GlideResult? = null; e.decode(p.xs, p.ys, p.xs.size, null) { r = it }; run(); e.accepted(r!!.candidates[0].text) { }; run() }
+        val p = sim.path("world", noise)!!
+        var seenRunning = -1; var serial = 0; var queuedByConfirm = 0
+        e.decode(p.xs, p.ys, p.xs.size, null) { res ->
+            serial = res.serial; seenRunning = e.shadowRunning
+            val before = queue.size
+            GlideLearning.confirm(e, KeptGlide(res.candidates[0].text, null, null, serial = res.serial), true) { }
+            queuedByConfirm = queue.size - before
+        }
+        run()
+        assertEquals("the comparison is marked as running when the answer goes out", serial, seenRunning)
+        assertEquals("the word is judged on the engine's thread, after the comparison", 1, queuedByConfirm)
+        assertNotNull(e.shadowFor(serial)); assertEquals(0, e.shadowRunning)
+    }
+
+    @Test fun aShapeNetworkThatRunsOutOfMemoryCostsOnlyItsOpinion() {
+        // R53: the network's file is read on the first glide; running out of memory there used to escape the engine's thread (only ordinary exceptions were caught) and take the keyboard down
+        val e = GlideTyping({ bytes }, Executor { it.run() }, savePersonal = { }, loadShape = { throw OutOfMemoryError("test") }).also { it.prepare(keys, null, null) }
+        e.shapeModel = true
+        val p = GestureSim(keys, Random(5)).path("hello", SimNoise.CALM)!!
+        val ts = FloatArray(p.xs.size) { it * 10f }
+        var r: GlideResult? = null
+        e.decode(p.xs, p.ys, p.xs.size, null, null, ts) { r = it }
+        assertEquals("hello", r!!.candidates[0].text)
+    }
 }

@@ -38,8 +38,15 @@ object GlideLearning {
 
     /** [habitChanged] gets the new thumb habit when a kept glide moved it (the caller saves it). */
     fun confirm(g: GlideTyping, k: KeptGlide, learnAllowed: Boolean, habitChanged: (FloatArray) -> Unit) {
-        val w = k.word
         g.stats.onKept()
+        // R53: the comparison with the decoder that learned nothing is worked out on the engine's thread just after the word is handed out; a word kept while it is still running is judged there,
+        // after it, so the guard against learning from its own mistakes sees it (it used to be judged without it).
+        if (g.shadowFor(k.serial) == null && k.serial != 0 && g.shadowRunning == k.serial) g.onEngine { judge(g, k, learnAllowed, habitChanged) }
+        else judge(g, k, learnAllowed, habitChanged)
+    }
+
+    private fun judge(g: GlideTyping, k: KeptGlide, learnAllowed: Boolean, habitChanged: (FloatArray) -> Unit) {
+        val w = k.word
         if (!k.revised && k.weight == 1f && !k.afterUndo) g.shadowFor(k.serial)?.let { if (it.plain != it.learned && it.learned == w) g.stats.onShadowLearnedKept() }
         val sh = g.shadowFor(k.serial)
         val verdict = LearnGuard.judge(sh?.plain, sh?.learned, sh?.gap ?: 0f, w, maxOf(k.weight, if (k.afterUndo) 3f else 1f), k.afterUndo, k.revised)
