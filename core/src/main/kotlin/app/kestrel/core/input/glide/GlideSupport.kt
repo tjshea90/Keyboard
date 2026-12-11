@@ -441,8 +441,9 @@ class GlideTyping(
                 val t0 = System.nanoTime()
                 val model = loader()?.use { ContextModelFile.read(it, m.size) }
                 if (model != null) { m.context = model; val ms = (System.nanoTime() - t0) / 1_000_000; stats.onContext(ms, model.bigramCount, model.trigramCount); note("context model loaded in $ms ms: ${model.bigramCount} pairs, ${model.trigramCount} triples") }
-                else note("context model NOT loaded: file missing or damaged")
-            } catch (e: Throwable) { note("context model NOT loaded: ${e.javaClass.simpleName}") /* out of memory or a damaged file: the shipped scoring stays */ }
+                else { note("context model NOT loaded: file missing or damaged"); contextRequested = false }
+            } catch (e: Throwable) { note("context model NOT loaded: ${e.javaClass.simpleName}"); contextRequested = false /* out of memory or a damaged file: the shipped scoring stays */ }
+            // (R54: like a skip for memory, a failed read is tried again at the next set-up, up to the same few tries: it used to be given up for the whole run)
         }
     }
     @Volatile private var contextRequested = false
@@ -572,10 +573,11 @@ class GlideTyping(
             var net = shapeNet
             if (net == null) {
                 val t0 = System.nanoTime()
-                val b = loadShape()
-                if (b == null) { shapeLoadFailed = true; return null }
-                val d = try { loadShapeDecoder()?.let { FutoDecoder.load(it) } } catch (e: Exception) { null }   // a missing or damaged decoder costs some accuracy, never the glide
-                net = FutoStack(FutoNet.load(b), d); shapeNet = net
+                // R54: the encoder is parsed and its file bytes let go before the decoder's file is read, so the two raw files are never held together; a decoder that does not fit in memory
+                // (or is missing or damaged) costs some accuracy, never the glide or the encoder
+                val enc = FutoNet.load(loadShape() ?: run { shapeLoadFailed = true; return null })
+                val d = try { loadShapeDecoder()?.let { FutoDecoder.load(it) } } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
+                net = FutoStack(enc, d); shapeNet = net
                 stats.onShapeLoaded((System.nanoTime() - t0) / 1_000_000, net.refines)
             }
             ShapeRescorer(net, k).also { shapeRescorer = it; shapeKeys = k }

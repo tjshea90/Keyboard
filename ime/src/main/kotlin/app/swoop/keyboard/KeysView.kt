@@ -286,9 +286,13 @@ class KeysView(context: Context) : View(context) {
         invalidate()
     }
 
-    /** R53: the view left the window (the keyboard closed): nothing it started may keep running on the main thread (the second thumb's erase repeat stopped only on a touch event). */
+    /**
+     * R53: the view left the window (the keyboard closed): nothing it started may keep running on the main thread (the second thumb's erase repeat stopped only on a touch event).
+     * R54: all of it: every timer this view posted (key flash, long press, space hold, strip hold, notices, the fade) and every key still marked as held, as a field change does.
+     */
     override fun onDetachedFromWindow() {
-        stopSideErase(); handler.removeCallbacks(repeat)
+        reset()
+        handler.removeCallbacksAndMessages(null)
         super.onDetachedFromWindow()
     }
 

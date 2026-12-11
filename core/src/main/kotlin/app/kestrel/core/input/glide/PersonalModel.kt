@@ -390,8 +390,23 @@ class PersonalModel(private val capWords: Int = 6000, private val capPairs: Int 
         }
 
         /** Numbers in the file are always written with a dot, whatever the tablet's language is (a comma would make the file unreadable, and an exported one unportable). */
-        internal fun f2(v: Float): String = String.format(java.util.Locale.ROOT, "%.2f", v)
-        internal fun f3(v: Float): String = String.format(java.util.Locale.ROOT, "%.3f", v)
+        internal fun f2(v: Float): String = fixed(v, 100L, "%.2f")
+        internal fun f3(v: Float): String = fixed(v, 1000L, "%.3f")
+
+        /**
+         * R54: the same text String.format gives, without its pattern parsing (the file holds thousands of numbers and is written often). A float times 100 or 1000 is exact as a double, so rounding
+         * it half up is exactly what String.format does for a positive value; anything else (negative, zero with a sign, huge, not a number) still goes through String.format. FixedFormatTest checks
+         * the two agree.
+         */
+        private fun fixed(v: Float, scale: Long, pattern: String): String {
+            if (java.lang.Float.floatToRawIntBits(v) < 0 || !v.isFinite() || v >= 1e9f) return String.format(java.util.Locale.ROOT, pattern, v)
+            val r = Math.round(v.toDouble() * scale)
+            val whole = r / scale; var frac = r % scale
+            val sb = StringBuilder(14).append(whole).append('.')
+            var digit = scale / 10
+            while (digit > 0) { sb.append(('0' + (frac / digit).toInt())); frac %= digit; digit /= 10 }
+            return sb.toString()
+        }
 
         /** The largest weight a line may carry (a damaged or hostile file cannot make one word overwhelm the model). */
         const val MAX_WEIGHT = 100_000f
