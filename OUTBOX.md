@@ -1867,3 +1867,7 @@
 ## 2026-12-11T22:56:31Z
 > On GitHub the app tests and lint also passed. Now waiting for the signed build.
 <!-- sha:8c4efdfdcf76 -->
+
+## 2026-12-11T22:56:36Z
+> Your real-swipe check run shows "failure" overall only because of that expected old-version step. Every other step passed: quick check, app tests, lint, and the accuracy numbers on the new version. Still waiting on the signed build.
+<!-- sha:f250bd21c814 -->
