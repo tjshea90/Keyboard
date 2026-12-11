@@ -1859,3 +1859,7 @@
 ## 2026-12-11T22:47:17Z
 > The signed build is running on GitHub. I'll publish the link once it's green.
 <!-- sha:c92f126c2e6b -->
+
+## 2026-12-11T22:56:27Z
+> The release run's first check passed. Its tests and the signed build are next.
+<!-- sha:55c39fa6eb3e -->
