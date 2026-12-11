@@ -18,15 +18,22 @@ import java.util.concurrent.Executor
 class TypingLogTest {
     private var now = 1_000_000L
     private val saves = ArrayList<String>()
-    private fun log(max: Int = 2000) = TypingLog({ now }, max) { saves.add(it) }
+    private fun log(max: Int = TypingLog.MAX_ENTRIES) = TypingLog({ now }, max) { saves.add(it) }
 
     // ---------------------------------------------------------------- the list itself
 
     @Test fun onlyPlainWordsAreKept() {
         val l = log()
-        for (w in listOf("hello", "Don't", "well-known", "café")) l.record(w, How.TAP, Kind.TAP_KNOWN)
-        for (w in listOf("", "  ", "4567", "a1b2", "hello world", "x\ty", "'", "-", "mail@home.com", "a".repeat(41), "tab\nnew")) l.record(w, How.TAP, Kind.TAP_KNOWN)
-        assertEquals(listOf("hello", "don't", "well-known", "café"), l.snapshot().map { it.word })
+        for (w in listOf("hello", "Don't", "well-known", "café", "4567", "a1b2", "3.14", "1,000", "12:30", "1/2")) l.record(w, How.TAP, Kind.TAP_KNOWN)
+        for (w in listOf("", "  ", "hello world", "x\ty", "'", "-", "mail@home.com", "a".repeat(41), "tab\nnew", "3.", ".5", "a.b", "7,,8")) l.record(w, How.TAP, Kind.TAP_KNOWN)
+        assertEquals(listOf("hello", "don't", "well-known", "café", "4567", "a1b2", "3.14", "1,000", "12:30", "1/2"), l.snapshot().map { it.word })
+    }
+
+    @Test fun theListKeepsFiveThousandEntries() {
+        assertEquals(5000, TypingLog.MAX_ENTRIES)
+        val l = log(); repeat(5003) { l.record("w$it", How.TAP, Kind.TAP_UNJUDGED) }
+        assertEquals(5000, l.size); assertEquals("w3", l.snapshot().first().word); assertEquals("w5002", l.snapshot().last().word)
+        assertEquals("a saved list reads back whole", 5000, TypingLog.parse(l.serialize()).size)
     }
 
     @Test fun theOldestGoWhenTheListIsFullAndTheGuessIsNeverTheWordItself() {
@@ -110,8 +117,8 @@ class TypingLogTest {
     }
 
     @Test fun aDamagedFileIsReadAsFarAsItGoes() {
-        val text = TypingLog.MAGIC + "\n1\t0\t1\tgood\t\ngarbage\n2\t9\t1\tbadhow\t\n3\t0\t77\tbadkind\t\n4\t1\t5\tfine\t\n5\t1\t5\t12345\t\n"
-        assertEquals(listOf("good", "fine"), TypingLog.parse(text).map { it.word })
+        val text = TypingLog.MAGIC + "\n1\t0\t1\tgood\t\ngarbage\n2\t9\t1\tbadhow\t\n3\t0\t77\tbadkind\t\n4\t1\t5\tfine\t\n5\t1\t5\t12345\t\n6\t1\t5\tbad word\t\n"
+        assertEquals("(R51: a number is a good entry now)", listOf("good", "fine", "12345"), TypingLog.parse(text).map { it.word })
         assertTrue(TypingLog.parse("some other file\n1\t0\t1\tword\t\n").isEmpty()); assertTrue(TypingLog.parse(null).isEmpty()); assertTrue(TypingLog.parse("").isEmpty())
     }
 
@@ -189,9 +196,15 @@ class TypingLogTest {
         val e = g.tl.snapshot().single(); assertEquals("world", e.word); assertEquals(guessed, e.guess)
     }
 
-    @Test fun nothingIsRecordedInAPasswordBoxOrWhenTheFieldAsksForNoLearningOrWhenTheCheckIsOff() {
+    @Test fun aPrivateTabIsRecordedToo_butTheKeyboardLearnsNothingThere() {          // R51 (owner: "even when i use private mode in my kestrel browser")
+        val inc = G(noLearn = true); inc.glide("hello"); inc.key(Key.Ch(" ")); inc.glide("world"); inc.key(Key.Ch(" "))
+        assertEquals(listOf("hello", "world"), inc.tl.snapshot().map { it.word }); assertTrue(inc.tl.snapshot().all { it.how == How.GLIDE })
+        inc.glide("hello"); inc.key(Key.Backspace); inc.key(Key.Ch("w")); inc.key(Key.Ch("o")); inc.key(Key.Ch(" "))
+        assertTrue("a deleted glide is a miss there as well", inc.tl.snapshot().any { it.kind == Kind.GLIDE_DELETED })
+    }
+
+    @Test fun nothingIsRecordedInAPasswordBoxOrWhenTheCheckIsOff() {
         val pw = G(kind = FieldKind.PASSWORD); pw.glide("hello"); pw.key(Key.Ch(" ")); assertEquals(0, pw.tl.size)
-        val inc = G(noLearn = true); inc.glide("hello"); inc.key(Key.Ch(" ")); inc.key(Key.Backspace); assertEquals(0, inc.tl.size)
         val off = G(on = false); off.glide("hello"); off.key(Key.Ch(" ")); assertEquals(0, off.tl.size); assertNull(off.s.log)
     }
 
@@ -236,10 +249,23 @@ class TypingLogTest {
         assertEquals(Kind.TAP_UNKNOWN, t.tl.snapshot().single().kind)
     }
 
+    @Test fun numbersAreRecordedAsTheyAreTyped() {                                  // R51 (owner: "all typed words and numbers")
+        val t = T(); t.type("call 555 or 3.14, then 12:30 "); t.type("abc123 "); t.type("7"); t.key(Key.Backspace); t.type("8 ")
+        assertEquals(listOf("call", "555", "or", "3.14", "then", "12:30", "8"), t.tl.snapshot().map { it.word })
+        assertTrue(t.tl.snapshot().filter { it.word[0].isDigit() }.all { it.kind == Kind.TAP_UNJUDGED })
+        val p = T(noLearn = true); p.type("buy 20 "); assertEquals(listOf("buy", "20"), p.tl.snapshot().map { it.word })
+        val pw = T(kind = FieldKind.PASSWORD); pw.type("1234 "); assertEquals(0, pw.tl.size)
+    }
+
+    @Test fun aPrivateTabIsRecordedWhenTapping_butNeverAPasswordOrAnAddress() {
+        val inc = T(noLearn = true); inc.type("hello "); assertEquals(listOf("hello"), inc.tl.snapshot().map { it.word })
+        val inc2 = T(noLearn = true, learning = false); inc2.type("hello "); assertEquals(listOf("hello"), inc2.tl.snapshot().map { it.word })
+        val omni = T(kind = FieldKind.OMNIBOX, noLearn = true); omni.type("hello "); assertEquals(listOf("hello"), omni.tl.snapshot().map { it.word })
+    }
+
     @Test fun theTypingCheckDoesNotNeedLearningToBeOnButStillIgnoresPasswordsAndAddresses() {
         val t = T(learning = false); t.type("hello "); assertEquals(listOf("hello"), t.tl.snapshot().map { it.word })
         for (k in listOf(FieldKind.PASSWORD, FieldKind.URL, FieldKind.EMAIL)) { val x = T(kind = k); x.type("hello "); assertEquals("$k", 0, x.tl.size); val y = T(kind = k, learning = false); y.type("hello "); assertEquals("$k", 0, y.tl.size) }
-        val inc = T(noLearn = true); inc.type("hello "); assertEquals(0, inc.tl.size)
         val off = T(on = false); off.type("hello "); assertEquals(0, off.tl.size)
     }
 

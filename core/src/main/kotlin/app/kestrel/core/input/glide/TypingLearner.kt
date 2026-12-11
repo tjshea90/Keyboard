@@ -35,6 +35,9 @@ class TypingLearner(
 
     private fun active(): Boolean { val f = controller.field; return f.learningAllowed && (f.kind == FieldKind.TEXT || f.kind == FieldKind.SEARCH) }
 
+    /** R51: the typing check records here (it is on, and the field is not a password): a private tab included, learning or not. */
+    private fun diary(): Boolean = log() != null && controller.field.diaryAllowed
+
     private fun isWordChar(text: String): Boolean {
         if (text.isEmpty() || text.codePointCount(0, text.length) != 1) return false
         val c = text.codePointAt(0)
@@ -44,9 +47,10 @@ class TypingLearner(
     /** Call BEFORE a key reaches the controller. [fix] is the word an automatic correction is about to put in the place of the one typed (null = none). */
     fun beforeKey(key: Key, fix: String? = null) {
         val g = engine()
-        if (!active()) return
-        if (g == null) {                                         // learning is off: the typing check (R50) still looks at the finished word
-            if ((key is Key.Ch && !isWordChar(key.text)) || key == Key.Go) logTypedWord(fix)
+        val diary = diary()
+        if (diary) trackNumber(key)
+        if (g == null || !active()) {                            // nothing is learned (no engine, a private tab, a field that is no text): the typing check (R50/R51) still looks at the finished word
+            if (diary && ((key is Key.Ch && !isWordChar(key.text)) || key == Key.Go)) logTypedWord(fix)
             return
         }
         when (key) {
@@ -60,7 +64,7 @@ class TypingLearner(
     /** Call AFTER the controller handled the key: a Backspace may just have taken an automatic fix back. */
     fun afterKey() {
         val fix = controller.revertedCorrection ?: return
-        if (active()) log()?.fixUndone(fix.word, fix.typed)
+        if (diary()) log()?.fixUndone(fix.word, fix.typed)
         val g = engine() ?: return
         if (!active()) return
         if (fix.typed.equals(fix.word, ignoreCase = true)) {                                                    // only a capital was put in (a name, a day): the person writes it small
@@ -82,7 +86,7 @@ class TypingLearner(
         val atStart = typed == null && InputController.startsSentence(controller.before, controller.selStart)
         val mine = typed != null && controller.typedWord() == typed                                                // (R23b: asked before the pick, which ends the typed text)
         if (!controller.pickWord(word)) return false
-        if (active()) log()?.let { l ->                                                                              // R50: a word of the strip was used: right, unless it is the typed word itself kept (a word the keyboard did not know)
+        if (diary()) log()?.let { l ->                                                                              // R50: a word of the strip was used: right, unless it is the typed word itself kept (a word the keyboard did not know)
             val lw = word.lowercase()
             if (typed != null && mine && lw == typed.lowercase()) l.record(lw, TypingLog.How.TAP, TypingLog.Kind.TAP_UNKNOWN)
             else l.record(lw, TypingLog.How.TAP, TypingLog.Kind.TAP_PICKED, if (typed != null && mine && !lw.startsWith(typed.lowercase())) typed else null)
@@ -103,11 +107,11 @@ class TypingLearner(
      * words before the replaced word.
      */
     fun replaced(old: String, new: String, prev2: String?, prev: String?) {
-        val g = engine() ?: return
-        if (!active()) return
         val o = old.lowercase(); val n = new.lowercase()
         if (o == n) return
-        log()?.record(n, TypingLog.How.TAP, TypingLog.Kind.TAP_PICKED, o)
+        if (diary()) log()?.record(n, TypingLog.How.TAP, TypingLog.Kind.TAP_PICKED, o)
+        val g = engine() ?: return
+        if (!active()) return
         g.stats.onSuggestionPicked()
         val slip = similar(o, n)
         if (slip) g.unlearnWord(prev, o, 1f, prev2)
@@ -116,7 +120,7 @@ class TypingLearner(
     }
 
     /** The cursor moved, the field changed or the keyboard closed: nothing here may still refer to the old text. */
-    fun settle() { last = null; erased = null }
+    fun settle() { last = null; erased = null; numberRun.setLength(0); numberSkip = false }
 
     private fun finishWord(g: GlideTyping, fix: String?) {
         val typed = controller.wordBeforeCursor() ?: run { return }
@@ -139,6 +143,34 @@ class TypingLearner(
         val head = controller.before.takeIf { it.endsWith(typed) }?.dropLast(typed.length)
         if (head != null && InputController.startsSentence(head, controller.selStart - typed.length)) g.learnStart(word)      // (R18d: what this person begins sentences with)
         learnCaseOf(g, typed, fix)
+    }
+
+    /**
+     * R51 (owner: "all typed words and numbers"): a number typed key by key (digits, and . , : / between digits) is one entry of the typing check, written when a space, another mark, Enter or a letter ends it. Numbers
+     * are only ever for the diary: the keyboard learns nothing from them. A digit that continues a word ("abc123") or follows a letter starts no number. Single-threaded (UI thread); allocation-free until a digit is typed.
+     */
+    private val numberRun = StringBuilder()
+    private var numberSkip = false          // the digits being typed continue a word (abc123): they are no number
+
+
+    private fun trackNumber(key: Key) {
+        when {
+            key is Key.Ch && key.text.length == 1 && (key.text[0].isDigit() || (numberRun.isNotEmpty() && key.text[0] in NUMBER_JOINERS)) -> {
+                if (numberSkip) return
+                if (numberRun.isEmpty()) { val b = controller.before; if (b.isNotEmpty() && (b.last().isLetter() || b.last() == '\'' || b.last() == '-')) { numberSkip = true; return } }   // a digit after a letter belongs to a code, not a number
+                numberRun.append(key.text[0])
+            }
+            key == Key.Backspace -> if (numberRun.isNotEmpty()) numberRun.setLength(numberRun.length - 1)
+            key == Key.Shift || key == Key.ToLetters -> {}
+            else -> flushNumber()
+        }
+    }
+
+    private fun flushNumber() {
+        numberSkip = false
+        if (numberRun.isEmpty()) return
+        val n = numberRun.toString().trimEnd('.', ',', ':', '/'); numberRun.setLength(0)
+        if (n.any { it.isDigit() }) log()?.record(n, TypingLog.How.TAP, TypingLog.Kind.TAP_UNJUDGED)
     }
 
     /** R50, learning off: the same word checks as [finishWord] (a word typed here, not pasted), but only for the typing check. */
@@ -187,6 +219,7 @@ class TypingLearner(
     companion object {
         /** A word typed this soon after another was erased is taken as what the erased one was meant to be. */
         const val RETYPE_MS = 30_000L
+        private const val NUMBER_JOINERS = ".,:/"
 
         /** Two words are "the same word slipped" when a few letters differ: within a third of the longer word (at least two). */
         fun similar(a: String, b: String): Boolean {
