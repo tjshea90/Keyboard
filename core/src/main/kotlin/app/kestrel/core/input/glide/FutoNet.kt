@@ -41,6 +41,10 @@ class FutoNet private constructor(w: Map<String, FloatArray>) : EmissionNet {
         private const val SPEED_EPS = 1e-8f
         private const val GRN_EPS = 1e-6f
         private const val FLOOR = -100f
+        /** R56: input rows (time steps) per shared part: 8 parts of 8 (the kernel takes rows two at a time). */
+        private const val ROWS_IN = 8
+        /** R56: output frames per shared part: 8 parts of 4. */
+        private const val ROWS_OUT = 4
 
         /** Reads the weight file written by tools/futo/pte_to_swen.py (see [NetOps.readSwen]). Throws on a malformed or incomplete file. */
         fun load(bytes: ByteArray): FutoNet {
@@ -165,20 +169,48 @@ class FutoNet private constructor(w: Map<String, FloatArray>) : EmissionNet {
         val f = features(xy)
         java.util.Arrays.fill(stemIn, 0f)
         for (t in 0 until T_IN) for (c in 0 until 8) stemIn[(t + 3) * 8 + c] = f[c * T_IN + t]
-        // stem: convolution 8 -> 128, 7 taps, zero padding 3, hardswish: one dot product of 56 inputs per output (the taps of one time step are contiguous in the padded rows)
-        // (R55: the shared 2 x 2 blocked kernel: the same sums in the same order, half the loads; NET_DUMP byte-identical)
-        NetOps.linear(stemIn, 0, 8, T_IN, stemW, stemB, DIM, 56, h, 0, DIM)
-        for (i in 0 until T_IN * DIM) { val s = h[i]; h[i] = s * (if (s + 3f < 0f) 0f else if (s + 3f > 6f) 6f else s + 3f) / 6f }
-        for (bi in 0 until BLOCKS) block(bi, DILATIONS[bi])
-        // adapter: convolution 128 -> 256, 2 taps, stride 2 (T_IN -> T_OUT); the two taps of a frame are the 256 contiguous values of h at rows 2t, 2t + 1
-        NetOps.linear(h, 0, 2 * DIM, T_OUT, adapterW, adapterB, HEAD, 2 * DIM, ad, 0, HEAD)
-        val gw = lambdaW; val gb = lambdaB[0]
-        for (t in 0 until T_OUT) { var s = gb; val ao = t * HEAD; for (i in 0 until HEAD) s += gw[i] * ad[ao + i]; gate[t] = s }
-        NetOps.linear(ad, 0, HEAD, T_OUT, coeffW, coeffB, N_COEFF, HEAD, coeff, 0, N_COEFF)
-        // spatial read-out: phi[key][u * 8 + v] = cos(pi u x) cos(pi v y)
+        // R56: every big step below is cut into parts by rows of time and shared by the [gang]'s threads: a row's numbers are worked out by one thread with the same steps as before, so the answer is the
+        // same to the bit (NET_DUMP); what needs all the rows at once (the norm over time, the squeeze-excite, the residual) runs on this thread between the parts, as before
+        share(T_IN / ROWS_IN, stemJob)
+        for (bi in 0 until BLOCKS) block(bi)
         val phi = phiFor(keys, k)
-        val out = FloatArray(T_OUT * (k + 1)); val z = FloatArray(k)
-        for (t in 0 until T_OUT) {
+        val out = FloatArray(T_OUT * (k + 1))
+        val g = gang
+        val workers = if (g == null) 1 else g.workers
+        if (zs.size < workers || zs[0].size != k) zs = Array(workers) { FloatArray(k) }
+        headK = k; headPhi = phi; headOut = out
+        try { share(T_OUT / ROWS_OUT, headJob) } finally { headPhi = FloatArray(0); headOut = FloatArray(0) }
+        return out
+    }
+
+    /** R56: the threads that share the network's work by rows of time (null, or a gang without helpers: this thread alone, as before). The same answer either way. Set by whoever owns the network. */
+    @Volatile var gang: Gang? = null
+
+    private fun share(parts: Int, job: Gang.Job) {
+        val g = gang
+        if (g == null || g.helpers == 0) { for (i in 0 until parts) job.part(i, 0) } else g.run(parts, job)
+    }
+
+    // stem: convolution 8 -> 128, 7 taps, zero padding 3, hardswish: one dot product of 56 inputs per output (the taps of one time step are contiguous in the padded rows)
+    // (R55: the shared 2 x 2 blocked kernel: the same sums in the same order, half the loads; NET_DUMP byte-identical)
+    private val stemJob = Gang.Job { part, _ ->
+        val t0 = part * ROWS_IN
+        NetOps.linear(stemIn, t0 * 8, 8, ROWS_IN, stemW, stemB, DIM, 56, h, t0 * DIM, DIM)
+        for (i in t0 * DIM until (t0 + ROWS_IN) * DIM) { val s = h[i]; h[i] = s * (if (s + 3f < 0f) 0f else if (s + 3f > 6f) 6f else s + 3f) / 6f }
+    }
+
+    // the read-out, per part of the output frames: the adapter (convolution 128 -> 256, 2 taps, stride 2, T_IN -> T_OUT; the two taps of a frame are the 256 contiguous values of h at rows 2t, 2t + 1),
+    // the gate, the 64 coefficients, and the keys' log-probabilities (spatial read-out: phi[key][u * 8 + v] = cos(pi u x) cos(pi v y))
+    private var headK = 0; private var headPhi = FloatArray(0); private var headOut = FloatArray(0)
+    private var zs: Array<FloatArray> = arrayOf(FloatArray(0))
+    private val headJob = Gang.Job { part, worker ->
+        val t0 = part * ROWS_OUT; val t1 = t0 + ROWS_OUT
+        NetOps.linear(h, t0 * 2 * DIM, 2 * DIM, ROWS_OUT, adapterW, adapterB, HEAD, 2 * DIM, ad, t0 * HEAD, HEAD)
+        val gw = lambdaW; val gb = lambdaB[0]
+        for (t in t0 until t1) { var s = gb; val ao = t * HEAD; for (i in 0 until HEAD) s += gw[i] * ad[ao + i]; gate[t] = s }
+        NetOps.linear(ad, t0 * HEAD, HEAD, ROWS_OUT, coeffW, coeffB, N_COEFF, HEAD, coeff, t0 * N_COEFF, N_COEFF)
+        val k = headK; val phi = headPhi; val out = headOut; val z = zs[worker]
+        for (t in t0 until t1) {
             var mx = -1e30f
             val co = t * N_COEFF
             for (kk in 0 until k) { var s = 0f; val po = kk * N_COEFF; for (c in 0 until N_COEFF) s += coeff[co + c] * phi[po + c]; z[kk] = s; if (s > mx) mx = s }
@@ -188,7 +220,6 @@ class FutoNet private constructor(w: Map<String, FloatArray>) : EmissionNet {
             for (kk in 0 until k) out[t * (k + 1) + kk] = max(z[kk] - lse + logLam, FLOOR)
             out[t * (k + 1) + k] = max(logBlank, FLOOR)
         }
-        return out
     }
 
     /** The spatial read-out for the [k] keys in [keys]: worked out again only when the keys moved (the same numbers either way). */
@@ -205,12 +236,38 @@ class FutoNet private constructor(w: Map<String, FloatArray>) : EmissionNet {
         return f
     }
 
-    private fun block(i: Int, d: Int) {
+    private var bi = 0
+
+    private fun block(i: Int) {
+        bi = i
         val b = blocks[i]
-        val dww = b.dww; val dwb = b.dwb; val p1w = b.p1w; val p1b = b.p1b; val gg = b.gg; val gbeta = b.gbeta; val p2w = b.p2w; val p2b = b.p2b
+        share(T_IN / ROWS_IN, blockFront)
+        // global response norm over time: root mean square per channel, divided by its mean over the channels (needs every row: here, between the shared parts)
+        // (R53: walked time-major, the way the values lie in memory; every channel still adds its times in the same order, so the sums are the same to the bit)
+        java.util.Arrays.fill(gx, 0f)
+        for (t in 0 until T_IN) { val go = t * HALF; for (c in 0 until HALF) { val x = g[go + c]; gx[c] += x * x } }
+        var mean = 0f
+        for (c in 0 until HALF) { gx[c] = sqrt(gx[c] / T_IN + GRN_EPS); mean += gx[c] }
+        mean /= HALF
+        for (c in 0 until HALF) gx[c] = gx[c] / (mean + GRN_EPS)
+        share(T_IN / ROWS_IN, blockBack)
+        // squeeze-excite on the time mean, then the residual
         val s1w = b.s1w; val s1b = b.s1b; val s2w = b.s2w; val s2b = b.s2b
-        // depthwise convolution (7 taps, dilation d, zero padding 3 d, bias): u[t][c]
-        for (t in 0 until T_IN) {
+        java.util.Arrays.fill(sq, 0f)
+        for (t in 0 until T_IN) { val yo = t * DIM; for (c in 0 until DIM) sq[c] += y[yo + c] }
+        for (c in 0 until DIM) sq[c] = sq[c] / T_IN
+        for (o in 0 until SE) { var s = s1b[o]; for (c in 0 until DIM) s += s1w[o * DIM + c] * sq[c]; se1[o] = if (s > 0f) s else 0f }
+        for (c in 0 until DIM) { var s = s2b[c]; for (o in 0 until SE) s += s2w[c * SE + o] * se1[o]; se2[c] = sigmoid(s) }
+        for (t in 0 until T_IN) { val o = t * DIM; for (c in 0 until DIM) h[o + c] += y[o + c] * se2[c] }
+    }
+
+    // a block's first half for the rows of one part: the depthwise convolution (7 taps, dilation d, zero padding 3 d, bias) into u, the 1x1 expansion 128 -> 512 into v, then the gate: the FIRST half
+    // goes through the sigmoid and multiplies the second half (as in the official graph), into g
+    private val blockFront = Gang.Job { part, _ ->
+        val b = blocks[bi]; val d = DILATIONS[bi]
+        val dww = b.dww; val dwb = b.dwb
+        val t0 = part * ROWS_IN; val t1 = t0 + ROWS_IN
+        for (t in t0 until t1) {
             val uo = t * DIM
             for (c in 0 until DIM) u[uo + c] = dwb[c]
             for (kk in 0 until 7) {
@@ -219,26 +276,16 @@ class FutoNet private constructor(w: Map<String, FloatArray>) : EmissionNet {
                 for (c in 0 until DIM) u[uo + c] += dww[wo + c] * h[ho + c]
             }
         }
-        // 1x1 expansion 128 -> 512, then the gate: the FIRST half goes through the sigmoid and multiplies the second half (as in the official graph)
-        NetOps.linear(u, 0, DIM, T_IN, p1w, p1b, HID, DIM, v, 0, HID)
-        for (t in 0 until T_IN) { val vo = t * HID; val go = t * HALF; for (o in 0 until HALF) g[go + o] = sigmoid(v[vo + o]) * v[vo + HALF + o] }
-        // global response norm over time: root mean square per channel, divided by its mean over the channels
-        // (R53: walked time-major, the way the values lie in memory; every channel still adds its times in the same order, so the sums are the same to the bit)
-        java.util.Arrays.fill(gx, 0f)
-        for (t in 0 until T_IN) { val go = t * HALF; for (c in 0 until HALF) { val x = g[go + c]; gx[c] += x * x } }
-        var mean = 0f
-        for (c in 0 until HALF) { gx[c] = sqrt(gx[c] / T_IN + GRN_EPS); mean += gx[c] }
-        mean /= HALF
-        for (c in 0 until HALF) gx[c] = gx[c] / (mean + GRN_EPS)
-        for (t in 0 until T_IN) { val go = t * HALF; for (c in 0 until HALF) { val x = g[go + c]; g[go + c] = gg[c] * (x * gx[c]) + gbeta[c] + x } }
-        // 1x1 reduction 256 -> 128 into y
-        NetOps.linear(g, 0, HALF, T_IN, p2w, p2b, DIM, HALF, y, 0, DIM)
-        // squeeze-excite on the time mean, then the residual
-        java.util.Arrays.fill(sq, 0f)
-        for (t in 0 until T_IN) { val yo = t * DIM; for (c in 0 until DIM) sq[c] += y[yo + c] }
-        for (c in 0 until DIM) sq[c] = sq[c] / T_IN
-        for (o in 0 until SE) { var s = s1b[o]; for (c in 0 until DIM) s += s1w[o * DIM + c] * sq[c]; se1[o] = if (s > 0f) s else 0f }
-        for (c in 0 until DIM) { var s = s2b[c]; for (o in 0 until SE) s += s2w[c * SE + o] * se1[o]; se2[c] = sigmoid(s) }
-        for (t in 0 until T_IN) { val o = t * DIM; for (c in 0 until DIM) h[o + c] += y[o + c] * se2[c] }
+        NetOps.linear(u, t0 * DIM, DIM, ROWS_IN, b.p1w, b.p1b, HID, DIM, v, t0 * HID, HID)
+        for (t in t0 until t1) { val vo = t * HID; val go = t * HALF; for (o in 0 until HALF) g[go + o] = sigmoid(v[vo + o]) * v[vo + HALF + o] }
+    }
+
+    // a block's second half for the rows of one part: the response norm applied (with [gx] from all the rows), then the 1x1 reduction 256 -> 128 into y
+    private val blockBack = Gang.Job { part, _ ->
+        val b = blocks[bi]
+        val gg = b.gg; val gbeta = b.gbeta
+        val t0 = part * ROWS_IN; val t1 = t0 + ROWS_IN
+        for (t in t0 until t1) { val go = t * HALF; for (c in 0 until HALF) { val x = g[go + c]; g[go + c] = gg[c] * (x * gx[c]) + gbeta[c] + x } }
+        NetOps.linear(g, t0 * HALF, HALF, ROWS_IN, b.p2w, b.p2b, DIM, HALF, y, t0 * DIM, DIM)
     }
 }
