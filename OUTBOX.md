@@ -1855,3 +1855,7 @@
 ## 2026-12-11T22:44:20Z
 > The quick check passed on GitHub. The app tests and the real-swipe accuracy jobs are still running.
 <!-- sha:dc79a62118d4 -->
+
+## 2026-12-11T22:47:17Z
+> The signed build is running on GitHub. I'll publish the link once it's green.
+<!-- sha:c92f126c2e6b -->
