@@ -376,3 +376,9 @@
   - [x] R54-1 every claim read against the code at alpha27: agree / partly / disagree, with the reason; verdict table in research/R54-alpha27-audit-verdicts.md
   - [x] R54-2 (core :test 844 green here; DECODE_DUMP, NET_DUMP and the new DECODE_DUMP_PERSONAL byte-identical to alpha27) implement only agreed claims that fit the rules; speed changes bit-identical (DecodeDigestLab DECODE_DUMP/NET_DUMP, CTC old-vs-new test), bug fixes with a test; ranking/accuracy changes deferred unless a lab number shows them
   - [x] R54-3 (released swoop-v0.7.0-alpha28 code 39; lab run 48857823063, build run 48860214639 after one re-run for a Maven Central rate limit) :core tests (standalone build here: the Android plugin host is blocked), :ime tests + lint + real-swipe lab via android.yml lab=true; then bump, ship, release as 0.7.0-alpha28 (code 39), record, plain-words report
+
+## Owner batch R55 (2026-12-11): check two outside audits of alpha28 and ship only what the code proves
+- [ ] R55 OWNER 2026-12-11, his words: "Review the attached reports. Do not assume they are correct. Implement and build any good claims." (two audits of swoop-v0.7.0-alpha28 / 9f9bf9d attached: Mica's "Swoop audit alpha28" R1-R10 + new N1-N5 with F/A/S status tables, and "Swoop Keyboard Alpha28 Audit" F1-F7; reports NOT committed, only verdicts). Branch ccr-7b06ce39-wbxpzb (from alpha28 + record).
+  - [ ] R55-1 every claim read against the code at alpha28: VERIFIED / WRONG / STALE / UNPROVEN / LEFT with the reason; verdict table in research/R55-alpha28-audit-verdicts.md
+  - [ ] R55-2 implement only verified claims that fit the rules; speed changes bit-identical (DECODE_DUMP, NET_DUMP, DECODE_DUMP_PERSONAL vs alpha28), bug fixes with a test; ranking/accuracy changes deferred unless a lab number shows them
+  - [ ] R55-3 :core tests here; :ime tests + lint + real-swipe lab via android.yml lab=true; bump, ship, release as 0.7.0-alpha29 (code 40), record, plain-words report
