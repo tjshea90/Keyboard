@@ -65,9 +65,10 @@ class ShapeRescorer(
         repeat(2) { rescore(xs, ys, ts, n, listOf(GlideCandidate("a", 1f, 0f, 0f), GlideCandidate("b", 0.9f, 0f, 0f)), force = true) }
     }
 
+    /** The word's letters as key indexes, read the same way the decoder reads them ([GlideLetters.keyOf]: lower-cased, letters only), so "I'm" is scored as i-m and "I" as i, not as m and as nothing. */
     private fun letters(t: String): IntArray {
-        var n = 0; for (c in t) if (c in 'a'..'z') n++
-        val a = IntArray(n); var i = 0; for (c in t) if (c in 'a'..'z') a[i++] = c - 'a'
+        var n = 0; for (ch in t) { val c = ch.lowercaseChar(); if (c in 'a'..'z') n++ }
+        val a = IntArray(n); var i = 0; for (ch in t) { val c = ch.lowercaseChar(); if (c in 'a'..'z') a[i++] = c - 'a' }
         return a
     }
 
