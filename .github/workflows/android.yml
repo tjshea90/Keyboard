@@ -184,13 +184,14 @@ jobs:
       - name: After - this branch
         run: |
           ./gradlew --no-build-cache :core:cleanTest :core:test --tests '*R42RealTest.rareFirstChoices' -i --console=plain > after.log 2>&1 || { tail -80 after.log; exit 1; }
-          grep -E '^R42REAL' after.log | sed 's/^/AFTER  /' | tee -a lines.txt
+          grep -E 'R42REAL' after.log | sed 's/^ *//' | sed 's/^/AFTER  /' | tee -a lines.txt
       - name: Before - engine code from the compare commit
         run: |
           git checkout "$COMPARE" -- core/src/main
           git status --short | head -20
           ./gradlew --no-build-cache :core:cleanTest :core:test --tests '*R42RealTest.rareFirstChoices' -i --console=plain > before.log 2>&1 || { tail -80 before.log; exit 1; }
-          grep -E '^R42REAL' before.log | sed 's/^/BEFORE /' | tee -a lines.txt
+          grep -E 'R42REAL' before.log | sed 's/^ *//' | sed 's/^/BEFORE /' | tee -a lines.txt
+          if ! grep -q 'R42REAL [0-9]* swipes' after.log before.log; then echo "::error::the lab printed no result line (skipped?)"; grep -E 'SKIPPED|tests completed|R42Real' after.log | head; exit 1; fi
       - name: Summary
         if: always()
         run: |
