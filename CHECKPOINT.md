@@ -1,13 +1,13 @@
-# CHECKPOINT 1827 — read me first, then TASKS.md
+# CHECKPOINT 1828 — read me first, then TASKS.md
 
-**Written:** 2026-12-11T03:09:59Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/swoop-review-verdicts-r53` · **builds on:** `14df60eb` (this checkpoint is the commit after it)
+**Written:** 2026-12-11T03:13:02Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/swoop-review-verdicts-r53` · **builds on:** `b041cdf8` (this checkpoint is the commit after it)
 
 ## Just done
-R53 C3: FutoNet exact speedups committed (net digest identical)
+R53 C5+C6 engine failures and thread handoffs committed
 
 ## Do this next
-safety fixes C5 C6 C11 C12
+C7 alternatives plane, C8 context retry, C11 keysview, C12 commitGlide
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
@@ -16,6 +16,7 @@ safety fixes C5 C6 C11 C12
 
 ## Last ten checkpoints
 ```
+  56b18aee ckpt 1827: R53 C3: FutoNet exact speedups committed (net digest identical)
   1f068103 ckpt 1826: R53 C1: exact decoder speedups committed (digest identical)
   2eee4298 ckpt 1825: R53: baseline core tests 830/0 fail; decode digest lab written, baseline dum
   e4e31b43 ckpt 1824: R53 written into TASKS (owner: check the Gemini and Mica reviews of alpha26,
