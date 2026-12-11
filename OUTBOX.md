@@ -1847,3 +1847,7 @@
 ## 2026-12-11T22:36:34Z
 > The release gate is running (it repeats the test suites, then pushes). After that I'll run the check on your real swipes on GitHub, then the signed build.
 <!-- sha:73af899cc9ab -->
+
+## 2026-12-11T22:44:16Z
+> The real-swipe check is running on GitHub; it usually takes 20 to 30 minutes. I'll report each step as it finishes, then start the signed build.
+<!-- sha:41fa1563edc9 -->
