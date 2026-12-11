@@ -1,13 +1,13 @@
-# CHECKPOINT 1900 — read me first, then TASKS.md
+# CHECKPOINT 1911 — read me first, then TASKS.md
 
-**Written:** 2026-12-11T21:19:38Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `ccr-7b06ce39-wbxpzb` · **builds on:** `043c0599` (this checkpoint is the commit after it)
+**Written:** 2026-12-11T21:25:33Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `ccr-7b06ce39-wbxpzb` · **builds on:** `cb03e6e5` (this checkpoint is the commit after it)
 
 ## Just done
-R55-2 core: decoder trust numbers pass-local (B-F1), per-path visit table + pair segment cache (S1), stem via NetOps (B-F5), Suggester one-buffer variants + per-call context (B-F3); all 4 digests byte-identical vs alpha28, JVM 3.995->3.858 ms/glide. ime: forget done after io + Settings refresh (N1/B-F2), first-draw on detach (N2), preview glide serial (S7a), clipboard read only with history on (N5b)
+R55-2 all fixes in + tests: forget-done-after-io (UpdateSafetyTest), first-draw on detach (KeysViewTest x2), stale live guess (KeyboardPresenterTest, mutation-checked: fails without the fix), LM retry same size (ContextModelIntegrationTest x2), ClipboardStore.version test; Practice/Training save on Io; ClipboardPanel version key
 
 ## Do this next
-R55-2 rest: ClipboardStore.version + ClipboardPanel key (B-F6), GlideTyping.retryContext + GlideHost.prepare same-size retry (N4), Practice/Training save on Io (B-F4); then tests: GlideHost forget queued-io test, KeysView first-draw detach test, LM retry test; run :core:test :ime:testDebugUnitTest :ime:lintDebug
+wait for full gate (core test, tools build, eval compile, ime test, ime lint) background run; if green: bump ime/build.gradle.kts to 0.7.0-alpha29 code 40, bash ship.sh, dispatch android.yml full_build=true ref ccr-7b06ce39-wbxpzb, then record-release.sh
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
@@ -16,6 +16,7 @@ R55-2 rest: ClipboardStore.version + ClipboardPanel key (B-F6), GlideTyping.retr
 
 ## Last ten checkpoints
 ```
+  dffb014a ckpt 1900: R55-2 core: decoder trust numbers pass-local (B-F1), per-path visit table + 
   2df8841d ckpt 1890: R55-1 verdict draft research/R55-alpha28-audit-verdicts.md; new labs Suggest
   118a34c8 ckpt 1886: R55 request written into TASKS.md (two alpha28 audits)
   c71c7284 ckpt 1844: released swoop-v0.7.0-alpha28 (code 39), recorded
@@ -25,8 +26,7 @@ R55-2 rest: ClipboardStore.version + ClipboardPanel key (B-F6), GlideTyping.retr
   28703295 ckpt 1840: gated swoop-v0.7.0-alpha27 (code 38) by hand: ship.sh's local suite step can
   d3516ec8 ckpt 1839: R53 note final + bump to alpha27 code 38
   7f0a6d7f ckpt 1838: lab grep fix
-  9522b504 ckpt 1837: R53 verdict note drafted (lab result pending)
 ```
 
-(9 automatic checkpoint(s) since the last deliberate one — the
+(10 automatic checkpoint(s) since the last deliberate one — the
 session was still mid-step. `git diff` against it shows what changed.)
