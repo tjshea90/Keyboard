@@ -10,6 +10,21 @@ class ClipboardStoreTest {
     private fun store(max: Int = 30) = ClipboardStore({ t }, max)
     private fun ClipboardStore.texts() = items.map { it.text }
 
+    @Test fun theChangeCountMovesWithEveryChangeAndNeverWithAMereLook() {
+        // R55: the panel compares this number on every frame instead of a text made of every item
+        val s = store(); val v0 = s.version
+        s.items; s.size; s.isEmpty
+        assertEquals("looking changes nothing", v0, s.version)
+        s.add("a"); val v1 = s.version; assertTrue(v1 != v0)
+        s.pin("a", true); val v2 = s.version; assertTrue(v2 != v1)
+        s.add("b"); val v3 = s.version; assertTrue(v3 != v2)
+        t += s.ttlMs + 1                                                    // "b" expires (not pinned)
+        val v4 = s.version; assertTrue("an expiry is a change", v4 != v3)
+        assertEquals(listOf("a"), s.texts())
+        s.remove("a"); assertTrue(s.version != v4)
+        val v5 = s.version; s.remove("nothing"); s.clearAll(); assertEquals("removing what is not there changes nothing", v5, s.version)
+    }
+
     @Test fun newestFirstAndTheSameTextMovesToTheTop() {
         val s = store(); s.add("one"); t += 10; s.add("two"); t += 10; s.add("three"); t += 10
         assertEquals(listOf("three", "two", "one"), s.texts())
