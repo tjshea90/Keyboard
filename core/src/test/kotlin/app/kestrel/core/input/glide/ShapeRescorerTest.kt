@@ -109,6 +109,16 @@ class ShapeRescorerTest {
     }
 
     /** The word score is FUTO's: shipped + weight * (log P / letters^gamma + bonus * letters), with the log P of the refined emissions: recomputed here from the public pieces. */
+    /** A capital letter is a letter: "Im" and "im" drawn on the same path get the same network term (before, the capital was dropped and "Im" was scored as "m"). */
+    @Test fun aCapitalisedWordIsScoredOnAllItsLetters() {
+        val r = ShapeRescorer(net(), keys)
+        val (xs, ys, ts) = path("im")
+        val o = r.rescore(xs, ys, ts, xs.size, listOf(c("Im", 1.0f), c("im", 1.0f), c("on", 0.9f)), force = true)
+        assertTrue(o.ran)
+        val upper = o.candidates.first { it.text == "Im" }.score; val lower = o.candidates.first { it.text == "im" }.score
+        assertEquals(lower, upper, 1e-5f)
+    }
+
     @Test fun theScoreIsTheShippedOnePlusFutosWordScore() {
         val n = net(); val r = ShapeRescorer(n, keys)
         val (xs, ys, ts) = path("there")

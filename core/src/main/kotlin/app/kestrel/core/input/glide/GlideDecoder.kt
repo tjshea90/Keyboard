@@ -229,6 +229,9 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     private val qx = FloatArray(n); private val qy = FloatArray(n)     // the path as it was drawn (moved by the learned habit)
     private val wx = FloatArray(n); private val wy = FloatArray(n)     // the path as judged (moved a bit more for the second look)
     private val dKey = FloatArray(26)
+    // R53: the straight-line distance between every two keys, worked out once (the length price asked for it with a square root for every letter of every word)
+    private val keyDist = FloatArray(26 * 26).also { t -> for (a in 0 until 26) for (b in 0 until 26) t[a * 26 + b] = Math.sqrt(d2(kx[a] - kx[b], ky[a] - ky[b]).toDouble()).toFloat() }
+    private val startD = FloatArray(26); private val endD = FloatArray(26)
     // scratch for the careful pass: prefix sums of squared distance to each segment, two DP rows, the choices
     private val pre = FloatArray(MAX_LETTERS * (n + 1))
     private var fPrev = FloatArray(n); private var fCur = FloatArray(n)
@@ -299,6 +302,9 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         return strict
     }
 
+    /** R53: decode the path exactly as given, with neither the single shift nor the touch plane taken off (a made-up path, not a thumb's). Same thread as [decode]. */
+    var ignoreHabit = false
+
     /** True when the last [decode] had to relax its limits to find any word (Diagnostics / tests). */
     var lastRelaxed = false; private set
     /** R42: the last [decode] ran the relaxed pass because the strict answer was a rare word ([GlideParams.rescueBelow]) and it gave another first word (Diagnostics / tests). */
@@ -308,6 +314,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
 
     /** The resampled path in [qx]/[qy] moved by the learned habit (the single shift, then R20d: where this thumb lands on this part of the keyboard). */
     private fun applyHabit() {
+        if (ignoreHabit) return
         for (i in 0 until n) { qx[i] -= biasX; qy[i] -= biasY }
         if (p.touchField && !field.isEmpty) for (i in 0 until n) { field.at(fu(qx[i]), fv(qy[i]), fo); qx[i] -= fo[0]; qy[i] -= fo[1] }
     }
@@ -337,7 +344,6 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
             dKey[k] = best
         }
         val sx = qx[0]; val sy = qy[0]; val ex = qx[n - 1]; val ey = qy[n - 1]
-        val startD = FloatArray(26); val endD = FloatArray(26)
         for (k in 0 until 26) { startD[k] = d2(sx - kx[k], sy - ky[k]); endD[k] = d2(ex - kx[k], ey - ky[k]) }
 
         // ---- quick pass
@@ -360,25 +366,29 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         val ids = prevIds(lexicons, prev)
         val ids2 = prevIds(lexicons, prev2)                                                  // R42-5: the word two back, for the language model
         val costs = FloatArray(heapN); val priors = FloatArray(heapN); val rare = FloatArray(heapN); val rarity = FloatArray(heapN)
+        // R53: what the first look already knows, kept for the second look and the list (the same numbers as working them out again): how far the path sat off each word's letters, and its letter count
+        val offX = FloatArray(heapN); val offY = FloatArray(heapN); val offOk = BooleanArray(heapN); val distinct = IntArray(heapN)
         var bestPer = Float.MAX_VALUE
         for (h in 0 until heapN) {
             val lex = lexicons[heapLex[h]]; val id = heapId[h]
             costs[h] = careful(lex, id)
+            offOk[h] = cOffOk; offX[h] = cOffX; offY[h] = cOffY
+            distinct[h] = distinctLetters(lex, id)
             priors[h] = prior(lex, id, ids[heapLex[h]], prev, prev2, ids2[heapLex[h]])
             rarity[h] = if (p.rareByUnigram && lex.context != null && !prev.isNullOrEmpty()) unigramPrior(lex, id) else priors[h]
             rare[h] = if (p.rareW > 0f) p.rareW * Rarity.below(rarity[h], p.rareFloor, p.rareCap) else 0f
-            val per = costs[h] / distinctLetters(lex, id)
+            val per = costs[h] / distinct[h]
             if (per < bestPer) bestPer = per
         }
         var lm = if (p.lmA > 0f) (p.lmA * bestPer).coerceIn(p.lmMin, p.lmMax) else p.lmW
         // ---- the best ones again, with the path moved by the way the finger was off
         if (p.biasKeep > 0 && p.biasGain > 0f) {
-            val order = (0 until heapN).sortedByDescending { -costs[it] + lm * priors[it] - rare[it] }.take(p.biasKeep)
+            val order = topByScore(costs, priors, rare, lm, heapN, p.biasKeep)
             var best2 = Float.MAX_VALUE
             for (h in order) {
                 val lex = lexicons[heapLex[h]]; val id = heapId[h]
-                costs[h] = refine(lex, id, costs[h])
-                val per = costs[h] / distinctLetters(lex, id)
+                costs[h] = refineFrom(lex, id, costs[h], offOk[h], offX[h], offY[h])
+                val per = costs[h] / distinct[h]
                 if (per < best2) best2 = per
             }
             if (p.lmA > 0f && best2 < bestPer) lm = (p.lmA * best2).coerceIn(p.lmMin, p.lmMax)
@@ -387,7 +397,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         val out = ArrayList<GlideCandidate>(heapN)
         for (h in 0 until heapN) {
             val lex = lexicons[heapLex[h]]; val id = heapId[h]
-            val letters = distinctLetters(lex, id)
+            val letters = distinct[h]
             val per = costs[h] / letters
             if (costs[h] >= Float.MAX_VALUE / 8) continue                                    // the word cannot be laid on the path at all
             if (!relaxed && per > p.maxPerLetter) continue
@@ -414,7 +424,8 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         if (!loadLetters(lex, id)) return null
         setWork(0f, 0f)
         if (dp(mCount) >= Float.MAX_VALUE / 8) return null
-        return meanOffset(mCount)
+        meanOffset(mCount)
+        return floatArrayOf(mo0, mo1)
     }
 
     /** The habit learns from a glide whose word was accepted: the decoder expects the finger to land [rate] of the way more towards where that glide was off. */
@@ -450,6 +461,23 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     }
 
     private fun d2(dx: Float, dy: Float) = dx * dx + dy * dy
+
+    /**
+     * R53: the indexes of the [k] best of the first [count] words by score (-cost + lm * prior - rare), best first, a tie going to the lower index: the same list, in the same order, that sorting
+     * every index by that score and taking the first [k] gave, without boxing every index into a list.
+     */
+    private fun topByScore(costs: FloatArray, priors: FloatArray, rare: FloatArray, lm: Float, count: Int, k: Int): IntArray {
+        val key = FloatArray(count) { -costs[it] + lm * priors[it] - rare[it] }
+        val m = Math.min(k, count)
+        val taken = BooleanArray(count)
+        val out = IntArray(m)
+        for (r in 0 until m) {
+            var b = -1
+            for (i in 0 until count) if (!taken[i] && (b < 0 || java.lang.Float.compare(key[i], key[b]) > 0)) b = i
+            taken[b] = true; out[r] = b
+        }
+        return out
+    }
 
     private fun distinctLetters(lex: GlideLexicon, id: Int): Int { var m = 0; var p0 = -1; for (i in 0 until lex.length(id)) { val l = lex.letter(id, i); if (l != p0) { m++; p0 = l } }; return maxOf(m, 1) }
 
@@ -577,12 +605,18 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
 
     private fun setWork(dx: Float, dy: Float) { for (i in 0 until n) { wx[i] = qx[i] - dx; wy[i] = qy[i] - dy } }
 
+    // R53: how far the path sat off the letters of the word the last [careful] judged (valid when [cOffOk]): the second look starts from it rather than judging the word a second time
+    private var cOffX = 0f; private var cOffY = 0f; private var cOffOk = false
+
     /** The cost of the path as the word [id] (first look: the path as drawn). */
     private fun careful(lex: GlideLexicon, id: Int): Float {
+        cOffOk = false
         if (!loadLetters(lex, id)) return Float.MAX_VALUE / 8
         setWork(0f, 0f)
         val c = dp(mCount)
-        return if (c >= Float.MAX_VALUE / 8) c else c + lengthCost() + letterCost()
+        if (c >= Float.MAX_VALUE / 8) return c
+        meanOffset(mCount); cOffX = mo0; cOffY = mo1; cOffOk = true
+        return c + lengthCost() + letterCost()
     }
 
     /** R29: the price of the freedom of every letter beyond the second ([GlideParams.letterW]). Call after [loadLetters]. */
@@ -595,7 +629,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     private fun lengthCost(): Float {
         if (p.lengthW <= 0f || mCount < 2 || gestureLen <= 0f) return 0f
         var ideal = 0f
-        for (j in 1 until mCount) { val a = letters[j - 1]; val b = letters[j]; ideal += Math.sqrt(d2(kx[a] - kx[b], ky[a] - ky[b]).toDouble()).toFloat() }
+        for (j in 1 until mCount) ideal += keyDist[letters[j - 1] * 26 + letters[j]]
         if (ideal < 0.5f) return 0f
         val d = Math.log((gestureLen / (ideal * p.lengthExpect)).toDouble()).toFloat()
         val z = if (d < 0f) d / p.lengthSigmaLow else d / p.lengthSigmaHigh
@@ -607,18 +641,26 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         if (!loadLetters(lex, id)) return cost1
         setWork(0f, 0f)
         if (dp(mCount) >= Float.MAX_VALUE / 8) return cost1
-        val o = meanOffset(mCount)
-        val mx = o[0] * p.biasGain; val my = o[1] * p.biasGain
+        meanOffset(mCount)
+        return refineFrom(lex, id, cost1, true, mo0, mo1)
+    }
+
+    /** [refine] when the first look already measured how far the path sat off the word ([ok], [ox], [oy]: what [careful] left), so the word is not judged a second time to learn it. */
+    private fun refineFrom(lex: GlideLexicon, id: Int, cost1: Float, ok: Boolean, ox: Float, oy: Float): Float {
+        if (!ok || !loadLetters(lex, id)) return cost1
+        val mx = ox * p.biasGain; val my = oy * p.biasGain
         setWork(mx, my)
         val c2 = dp(mCount) + p.biasW * (mx * mx + my * my) * mCount + lengthCost() + letterCost()
         return if (c2 < cost1) c2 else cost1
     }
 
-    /** Mean (x, y) of the judged path's points minus the letters they were assigned to, in the last [dp]. */
-    private fun meanOffset(m: Int): FloatArray {
+    private var mo0 = 0f; private var mo1 = 0f
+
+    /** Mean (x, y) of the judged path's points minus the letters they were assigned to, in the last [dp], into ([mo0], [mo1]). */
+    private fun meanOffset(m: Int) {
         var sx = 0f; var sy = 0f
         for (j in 0 until m) { val i = assign[j]; sx += wx[i] - kx[letters[j]]; sy += wy[i] - ky[letters[j]] }
-        return floatArrayOf(sx / m, sy / m)
+        mo0 = sx / m; mo1 = sy / m
     }
 
     private fun visit(k: Int, i: Int): Float { val d = d2(wx[i] - kx[k], wy[i] - ky[k]); return if (d < p.visitCap) d else p.visitCap }

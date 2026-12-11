@@ -182,7 +182,8 @@ class KeyboardPresenter(
     var onToggleTranslate: () -> Unit = {}
 
     /** A clipboard card was tapped: its text goes in at the cursor. */
-    fun pasteText(text: String) { userMoved = false; session.settle(); learner.settle(); controller.paste(text); view?.setShift(controller.shift); refreshSuggestions() }
+    /** R53: a paste (clipboard panel or the copied-text chip) keeps its place behind a glide whose word is still being read, like a key does. */
+    fun pasteText(text: String) = inOrder { userMoved = false; session.settle(); learner.settle(); controller.paste(text); view?.setShift(controller.shift); refreshSuggestions() }
 
     // ------------------------------------------------------------------ translate (M7): Enter translates the box to Mexican Spanish, Enter again sends
 
@@ -342,7 +343,7 @@ class KeyboardPresenter(
     fun prepareGlide() {
         val v = view ?: return
         if (safeMode || (!glideOn && v.width <= 0)) return
-        glide.prepare(v.glideKeys(), "${v.width}x${v.height}")
+        glide.prepare("${v.width}x${v.height}") { v.glideKeys() }          // (R53: the key layout is only worked out when the size changed)
     }
 
     // ------------------------------------------------------------------ KeysView.Listener
@@ -392,7 +393,8 @@ class KeyboardPresenter(
         refreshSuggestions()
     }
 
-    override fun onCursor(steps: Int) { session.settle(); learner.settle(); controller.moveCursor(steps); userMoved = true; view?.setShift(controller.shift); refreshSuggestions() }
+    /** R53: a cursor move keeps its place behind a glide whose word is still being read (it used to move first, and the word then landed at the new place). */
+    override fun onCursor(steps: Int) = inOrder { session.settle(); learner.settle(); controller.moveCursor(steps); userMoved = true; view?.setShift(controller.shift); refreshSuggestions() }
 
     // ------------------------------------------------------------------ word suggestions while tapping (N4) and the automatic fix
 
@@ -625,10 +627,18 @@ class KeyboardPresenter(
     override fun onGlideEnd(xs: FloatArray, ys: FloatArray, ts: FloatArray, count: Int) {
         if (!glideOn) return
         session.glideLifted()
-        val (p2, p1) = session.context()
         val practice = practiceBox
         val step = Step({}, false, clock())                                                                         // R51: this glide's place in the line: what is typed after it waits for its word
-        lane.addLast(step)
+        // R53: the words before this glide are read when its turn in the line comes, not at the lift: a quick second glide lifted while the first one's word was still
+        // being read used to be decoded (and learned) with the word BEFORE the first glide as its context. With nothing waiting it starts at once, as before.
+        val begin = { startGlideDecode(step, xs, ys, ts, count, practice) }
+        if (lane.isEmpty()) { lane.addLast(step); begin() }
+        else { lane.addLast(Step(begin, true, clock())); lane.addLast(step) }
+    }
+
+    /** Reads the words before the glide now, sends the glide to the engine and starts [step]'s stall check; the answer makes [step] ready. */
+    private fun startGlideDecode(step: Step, xs: FloatArray, ys: FloatArray, ts: FloatArray, count: Int, practice: Boolean) {
+        val (p2, p1) = session.context()
         postLater(Runnable { unstick(step) }, LANE_STALL_MS)
         glide.engine.decode(xs, ys, count, p1, p2, ts) { res: GlideResult -> post(Runnable {
             if (step.cancelled) return@Runnable                                                                       // the field changed or the answer took too long: nothing is put in now

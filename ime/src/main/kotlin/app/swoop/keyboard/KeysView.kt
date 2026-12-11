@@ -282,7 +282,14 @@ class KeysView(context: Context) : View(context) {
         handler.removeCallbacks(repeat); handler.removeCallbacks(unlight); handler.removeCallbacks(hold); handler.removeCallbacks(spaceHold); handler.removeCallbacks(stripHold); toolDown = -1; stripLong = false; confirmWord = null; popup = null; spaceIsDown = false; spaceHeld = false; handler.removeCallbacks(noWordOff); removeCallbacks(fadeStep)
         armed = false; gliding = false; gn = 0; fadeStart = 0L; cands = emptyList(); clipChip = false; noWordUntil = 0L; stripDown = -1
         activeId = -1; waitId = -1; wtn = 0; down = null; pressedLetter = null; litKey = null; holdAlt = null; bubbleKey = null; spaceDown = false; sliding = false; lead = false
+        stopSideErase(); noTap = false; pendingTap = null                    // (R53: the other thumb's erase key kept repeating into the next field, and a resting-finger flag outlived the field)
         invalidate()
+    }
+
+    /** R53: the view left the window (the keyboard closed): nothing it started may keep running on the main thread (the second thumb's erase repeat stopped only on a touch event). */
+    override fun onDetachedFromWindow() {
+        stopSideErase(); handler.removeCallbacks(repeat)
+        super.onDetachedFromWindow()
     }
 
     private fun rebuildRows() {
