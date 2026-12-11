@@ -23,10 +23,10 @@ class R42RealTest {
 
     /** The shipped answer for every swipe of [files]: up to five guesses each. */
     fun run(files: List<File>, lexicon: BinaryLexicon = lex, params: GlideParams = GlideParams.forPitchDp(keys.pitchDp), withNet: Boolean = true, guard: Boolean = true): List<Row> {
-        val weights = File("../ime/src/main/assets/glide/swipe_encoder.bin").readBytes()
+        val weights = File("../ime/src/main/assets/glide/futo_encoder.bin").readBytes(); val decoder = File("../ime/src/main/assets/glide/futo_decoder.bin").readBytes()
         val threads = (System.getenv("REAL_THREADS")?.toIntOrNull() ?: Runtime.getRuntime().availableProcessors()).coerceAtLeast(1)
         val pool = Executors.newFixedThreadPool(threads)
-        val local = ThreadLocal.withInitial { Ctx(GlideDecoder(keys, params), ShapeRescorer(ShapeNet.load(weights), keys)) }
+        val local = ThreadLocal.withInitial { Ctx(GlideDecoder(keys, params), ShapeRescorer(FutoStack.load(weights, decoder), keys)) }
         val rows = ArrayList<Row>()
         for (f in files) {
             val sw = RealSwipe.read(f, System.getenv("REAL_SWIPES_N")?.toIntOrNull() ?: Int.MAX_VALUE)
