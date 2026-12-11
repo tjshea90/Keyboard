@@ -613,18 +613,23 @@ class KeyboardPresenter(
         }
     }
 
+    /** R55: how many glides have ended: a live guess carries the number it was asked under and is dropped when a glide ended since (it belonged to that one, not to the glide now on the glass). */
+    private var glidesEnded = 0
+
     override fun onGlideMove(xs: FloatArray, ys: FloatArray, count: Int) {
         if (!glideOn) return
         dismissClip()
         userMoved = false; editWord = null
         suggestSeq++; latest = null                                                        // a glide began: no tap suggestion may land on the strip now
         val (p2, p1) = session.context()
-        glide.engine.preview(xs, ys, count, p1, p2) { res -> post(Runnable { if (view?.isGliding == true) session.onPreview(res) }) }
+        val no = glidesEnded
+        glide.engine.preview(xs, ys, count, p1, p2) { res -> post(Runnable { if (view?.isGliding == true && no == glidesEnded) session.onPreview(res) }) }
     }
 
     override fun onGlideEnd(xs: FloatArray, ys: FloatArray, count: Int) = onGlideEnd(xs, ys, FloatArray(0), count)
 
     override fun onGlideEnd(xs: FloatArray, ys: FloatArray, ts: FloatArray, count: Int) {
+        glidesEnded++
         if (!glideOn) return
         session.glideLifted()
         val practice = practiceBox
