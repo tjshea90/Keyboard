@@ -145,6 +145,15 @@ ngram 3=1
         assertTrue(e.stats.line(), e.stats.line().contains("language model NOT loaded: only"))
     }
 
+    @Test fun aModelSkippedForMemoryIsTriedAgainAFewTimes() {
+        // R53: the memory check used to run once: a keyboard that started while memory was short never got the model for the rest of the run
+        val bytes = bytesOfModel(LexiconFile.read(listBytes))
+        val notes = ArrayList<String>()
+        val e = GlideTyping({ listBytes }, Executor { it.run() }, loadContext = { ByteArrayInputStream(bytes) }, contextMinFree = Long.MAX_VALUE, note = { notes.add(it) })
+        repeat(6) { e.prepare(GlideEval.keysFor(), null, null) }
+        assertEquals(notes.toString(), 3, notes.count { it.startsWith("context model NOT loaded: only") })
+    }
+
     @Test fun noFileADamagedFileOrAFileForAnotherListIsNoModel() {
         val good = bytesOfModel(LexiconFile.read(listBytes))
         for ((label, open) in listOf<Pair<String, () -> java.io.InputStream?>>(

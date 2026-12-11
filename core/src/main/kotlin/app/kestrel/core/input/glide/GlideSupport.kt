@@ -376,7 +376,7 @@ class GlideTyping(
                     val bytes = loadMain()
                     if (bytes != null) { main = LexiconFile.read(bytes); stats.onLoaded((System.nanoTime() - t0) / 1_000_000, main!!.size); attachContext() }
                     loading = false
-                }
+                } else attachContext()                                                  // (R53: a model skipped for want of memory is tried again when the keyboard is set up again, a few times)
                 ensurePersonal()
                 keys = k
                 decoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp)).also { it.biasX = bx; it.biasY = by; it.personal = personal; touchSaved?.let { a -> it.field.fromArray(a) } }
@@ -420,14 +420,14 @@ class GlideTyping(
     private fun attachContext() {
         val m = main ?: return
         val loader = loadContext ?: return                  // no loader (the Browser's copy, most tests): nothing is queued anywhere
-        if (m.context != null || contextRequested) return
-        contextRequested = true
+        if (m.context != null || contextRequested || contextTries >= CONTEXT_TRIES) return
+        contextRequested = true; contextTries++
         // on the preview thread (idle at start-up): the first glides after the keyboard starts are not held up for the second or two the model takes to read
         previewExecutor.execute {
             try {
                 val rt = Runtime.getRuntime()
                 val free = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory())
-                if (free < contextMinFree) { stats.onContextSkipped(free / (1024 * 1024)); note("context model NOT loaded: only ${free / (1024 * 1024)} MB of heap free"); return@execute }
+                if (free < contextMinFree) { stats.onContextSkipped(free / (1024 * 1024)); note("context model NOT loaded: only ${free / (1024 * 1024)} MB of heap free"); contextRequested = false; return@execute }   // (R53: not for good: memory is freed later)
                 val t0 = System.nanoTime()
                 val model = loader()?.use { ContextModelFile.read(it, m.size) }
                 if (model != null) { m.context = model; val ms = (System.nanoTime() - t0) / 1_000_000; stats.onContext(ms, model.bigramCount, model.trigramCount); note("context model loaded in $ms ms: ${model.bigramCount} pairs, ${model.trigramCount} triples") }
@@ -435,7 +435,8 @@ class GlideTyping(
             } catch (e: Throwable) { note("context model NOT loaded: ${e.javaClass.simpleName}") /* out of memory or a damaged file: the shipped scoring stays */ }
         }
     }
-    private var contextRequested = false
+    @Volatile private var contextRequested = false
+    @Volatile private var contextTries = 0
 
     /** The person's own words changed. */
     fun ownWords(own: UserWords) { executor.execute { setOwn(own) } }
@@ -930,6 +931,8 @@ class GlideTyping(
         private const val SAVE_EVERY_MS = 10_000L
         /** R48: how many recent glides keep their path and shape for a late lesson. */
         private const val PAST_KEPT = 4
+        /** R53: how many times the language model is tried when too little memory was free (each try is one look at the heap; the read itself only when there is room). */
+        private const val CONTEXT_TRIES = 3
         /** The engine is asked for this many more guesses than are shown, so that removing the words the person blocked still leaves a full strip. */
         private const val EXTRA_FOR_BLOCKED = 4
         /** R30: how many of the shipped decoder's words the shape network may re-rank (measured with 40: the right word is among them in 97 % of real swipes). */
