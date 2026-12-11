@@ -48,6 +48,7 @@ object Suggester {
         val pm = personal?.takeIf { !it.isEmpty }
         val total = main.totalCount
         val prevId = if (prev.isNullOrEmpty()) -1 else main.idOf(prev)
+        val cx = ctx(main, pm, prev, prev2)                                                     // R55: the words before, looked up once (not again for every candidate)
         val found = HashMap<String, Cand>()
         fun offer(text: String, score: Float, fix: Boolean, bonus: Float = 0f) {
             val l = text.lowercase()
@@ -66,15 +67,15 @@ object Suggester {
                 minAt = 0; for (i in 1 until POOL) if (topLp[i] < topLp[minAt]) minAt = i
             }
         }
-        for (i in 0 until POOL) if (topLp[i] > -Float.MAX_VALUE) { val id = topIds[i]; offer(main.text(id), logP(main, pm, id, null, prevId, prev, prev2, total), false) }
+        for (i in 0 until POOL) if (topLp[i] > -Float.MAX_VALUE) { val id = topIds[i]; offer(main.text(id), logP(main, pm, id, null, prevId, prev, prev2, total, cx), false) }
         // the words that follow the one before and start with these letters (a pair the shipped list knows can be rarer than the top of the list)
-        if (prevId >= 0) for (id in main.successors(prevId)) if (id in range) offer(main.text(id), logP(main, pm, id, null, prevId, prev, prev2, total), false)
+        if (prevId >= 0) for (id in main.successors(prevId)) if (id in range) offer(main.text(id), logP(main, pm, id, null, prevId, prev, prev2, total, cx), false)
         // R42-5: what the language model expects after the last two words and that starts with these letters (a word the top of the list lacks can be the likely one here)
         val cmx = main.context
         if (cmx != null && !prev.isNullOrEmpty() && !fixesOnly) {
             val ids = IntArray(FOLLOW_POOL); val lns = FloatArray(FOLLOW_POOL)
             val k = cmx.topFollowers(contextId(main, cmx, prev2, true), contextId(main, cmx, prev, false), FOLLOW_POOL, ids, lns)
-            for (j in 0 until k) if (ids[j] in range) offer(main.text(ids[j]), logP(main, pm, ids[j], null, prevId, prev, prev2, total), false)
+            for (j in 0 until k) if (ids[j] in range) offer(main.text(ids[j]), logP(main, pm, ids[j], null, prevId, prev, prev2, total, cx), false)
         }
 
         // 2. the person's own words with these letters (also those the shipped list lacks)
@@ -82,7 +83,7 @@ object Suggester {
             val id = main.idOf(w).takeIf { it >= 0 && main.text(it).lowercase() == w } ?: -1
             val knownToMain = id >= 0
             if (!knownToMain && pm.weightOf(w) < OWN_WORD_USES) continue   // a word typed once that nobody knows may be a slip
-            offer(if (knownToMain) main.text(id) else w, logP(main, pm, id, w, prevId, prev, prev2, total), false)
+            offer(if (knownToMain) main.text(id) else w, logP(main, pm, id, w, prevId, prev, prev2, total, cx), false)
         }
 
         // 3. typo fixes: one slip away (needs two letters; the keys' positions say which slips are likely)
@@ -94,13 +95,13 @@ object Suggester {
             if (shown.lowercase() == t) continue
             val conf = pm?.confusionWeight(t, shown.lowercase()) ?: 0f
             val bonus = if (conf > 0f) Math.min(2.5f, 1.2f * Math.log(1.0 + conf).toFloat()) else 0f
-            offer(shown, logP(main, pm, id, null, prevId, prev, prev2, total) - v.cost + bonus, true, bonus)
+            offer(shown, logP(main, pm, id, null, prevId, prev, prev2, total, cx) - v.cost + bonus, true, bonus)
         }
         // what the person corrected this exact string to before, even when it is further away than one slip
         if (pm != null) for ((w, c) in pm.correctionsOf(t)) {
             val id = main.idOf(w).takeIf { it >= 0 && main.text(it).lowercase() == w } ?: -1
             val bonus = Math.min(2.5f, 1.2f * Math.log(1.0 + c).toFloat())
-            offer(if (id >= 0) main.text(id) else w, logP(main, pm, id, w, prevId, prev, prev2, total) - FAR + bonus, true, bonus)
+            offer(if (id >= 0) main.text(id) else w, logP(main, pm, id, w, prevId, prev, prev2, total, cx) - FAR + bonus, true, bonus)
         }
 
         val exactId = main.idOf(t)
@@ -139,7 +140,7 @@ object Suggester {
                 if (id < 0 && pm.weightOf(w) < OWN_WORD_USES && w.length > 1) continue
                 out[w] = Math.log(share.toDouble()).toFloat() + START_BONUS; shown[w] = if (id >= 0) main.text(id) else w
             }
-            for (w in (pm?.topWords(6) ?: emptyList())) { if (w in out) continue; val id = main.idOf(w); out[w] = logP(main, pm, id.takeIf { it >= 0 && main.text(it).lowercase() == w } ?: -1, w, -1, null, null, total); shown[w] = w }
+            for (w in (pm?.topWords(6) ?: emptyList())) { if (w in out) continue; val id = main.idOf(w); out[w] = logP(main, pm, id.takeIf { it >= 0 && main.text(it).lowercase() == w } ?: -1, w, -1, null, null, total, Ctx.NONE); shown[w] = w }
             for (w in STARTERS) if (w.lowercase() !in out) { val id = main.idOf(w); if (id >= 0) { out[w.lowercase()] = main.logProb(id) - 1f; shown[w.lowercase()] = main.text(id) } }
             // R42-5: how sentences begin in chat, forums and tweets (the model's sentence-start context)
             main.context?.let { cm ->
@@ -149,20 +150,21 @@ object Suggester {
             }
         } else {
             val prevId = main.idOf(prev)
+            val cx = ctx(main, pm, prev, prev2)
             if (pm != null) for (w in pm.nextWords(prev, prev2, 10)) {
                 val id = main.idOf(w).takeIf { it >= 0 && main.text(it).lowercase() == w } ?: -1
                 if (id < 0 && pm.weightOf(w) < OWN_WORD_USES) continue
-                out[w] = logP(main, pm, id, w, prevId, prev, prev2, total); shown[w] = if (id >= 0) main.text(id) else w
+                out[w] = logP(main, pm, id, w, prevId, prev, prev2, total, cx); shown[w] = if (id >= 0) main.text(id) else w
             }
             main.context?.let { cm ->                       // R42-5: the likely next words by the model (two words of context)
                 val ids = IntArray(FOLLOW_POOL); val lns = FloatArray(FOLLOW_POOL)
                 val k = cm.topFollowers(contextId(main, cm, prev2, true), contextId(main, cm, prev, false), FOLLOW_POOL, ids, lns)
-                for (j in 0 until k) { val t = main.text(ids[j]); val l = t.lowercase(); if (l in out || (l in VULGAR && (pm?.weightOf(l) ?: 0f) <= 0f)) continue; out[l] = logP(main, pm, ids[j], null, prevId, prev, prev2, total); shown[l] = t }
+                for (j in 0 until k) { val t = main.text(ids[j]); val l = t.lowercase(); if (l in out || (l in VULGAR && (pm?.weightOf(l) ?: 0f) <= 0f)) continue; out[l] = logP(main, pm, ids[j], null, prevId, prev, prev2, total, cx); shown[l] = t }
             }
             if (prevId >= 0) {
                 val s = main.successors(prevId)
                 val order = s.sortedByDescending { main.bigramLogProb(prevId, it) }.filter { val t = main.text(it).lowercase(); t !in VULGAR || (pm?.weightOf(t) ?: 0f) > 0f }.take(12)
-                for (id in order) { val w = main.text(id).lowercase(); if (w !in out) { out[w] = logP(main, pm, id, null, prevId, prev, prev2, total); shown[w] = main.text(id) } }
+                for (id in order) { val w = main.text(id).lowercase(); if (w !in out) { out[w] = logP(main, pm, id, null, prevId, prev, prev2, total, cx); shown[w] = main.text(id) } }
             }
         }
         val words = out.entries.sortedByDescending { it.value }.take(limit).map { dress(shown[it.key] ?: it.key, "", pm, prev) }
@@ -188,11 +190,11 @@ object Suggester {
         val pm = personal?.takeIf { !it.isEmpty }
         val id = main.idOf(word).takeIf { it >= 0 && main.text(it).lowercase() == word } ?: -1
         val prevId = if (prev.isNullOrEmpty()) -1 else main.idOf(prev)
-        return logP(main, pm, id, if (id < 0) word else null, prevId, prev, prev2, main.totalCount)
+        return logP(main, pm, id, if (id < 0) word else null, prevId, prev, prev2, main.totalCount, ctx(main, pm, prev, prev2))
     }
 
     /** ln P(word | the words before): its own share (plus the person's use and recent use), mixed with how likely it is after them. [id] < 0 = not in the shipped list: only what the person wrote counts. */
-    private fun logP(main: BinaryLexicon, pm: PersonalModel?, id: Int, own: String?, prevId: Int, prev: String?, prev2: String?, total: Double): Float {
+    private fun logP(main: BinaryLexicon, pm: PersonalModel?, id: Int, own: String?, prevId: Int, prev: String?, prev2: String?, total: Double, cx: Ctx): Float {
         val text = (if (id >= 0) main.text(id) else own ?: return -30f).lowercase()
         var pu = if (id >= 0) Math.exp(main.logProb(id).toDouble()) else 0.0
         val puPersonal = if (pm != null) pm.unigramMass(text, total) + pm.recentMass(text, total) else 0.0
@@ -203,14 +205,14 @@ object Suggester {
         // wrote stays on top as before, so with nothing learned the score is exactly the model's
         val cm = main.context
         if (cm != null && id >= 0 && !prev.isNullOrEmpty() && cm.known(id)) {
-            val lmP = Math.exp(cm.lnProb(contextId(main, cm, prev2, true), contextId(main, cm, prev, false), id).toDouble())
+            val lmP = Math.exp(cm.lnProb(cx.c2, cx.c1, id).toDouble())
             pu = lmP; pb = lmP; known = true
         }
         pu += puPersonal
         if (pm != null && prev != null) {
-            val lam = pm.pairWeight(prev)
+            val lam = cx.lam
             if (lam > 0f) { pb = (1.0 - lam) * pb + lam * pm.pairProb(prev, text); known = true }
-            if (prev2 != null) { val lt = pm.tripleWeight(prev2, prev); if (lt > 0f) { pb = (1.0 - lt) * pb + lt * pm.tripleProb(prev2, prev, text); known = true } }
+            if (prev2 != null) { val lt = cx.lt; if (lt > 0f) { pb = (1.0 - lt) * pb + lt * pm.tripleProb(prev2, prev, text); known = true } }
         }
         val p = if (known) (1.0 - CONTEXT_MIX) * pu + CONTEXT_MIX * pb else pu
         if (p <= 0.0) return -30f
@@ -228,20 +230,55 @@ object Suggester {
         return if (id >= 0 && cm.known(id)) id else -1
     }
 
+    /**
+     * R55: what [logP] needs to know about the words before ([prev], [prev2]) that is the same for every candidate of one call: the language model's two context ids and the person's trust in their own pairs
+     * after [prev] and triples after [prev2] [prev]. Looked up once per call (each id is a search of the word list, each trust a lock on the person's model and a joined string).
+     */
+    private class Ctx(val c2: Int, val c1: Int, val lam: Float, val lt: Float) { companion object { val NONE = Ctx(-1, -1, 0f, 0f) } }
+
+    private fun ctx(main: BinaryLexicon, pm: PersonalModel?, prev: String?, prev2: String?): Ctx {
+        val cm = main.context
+        val lmCtx = cm != null && !prev.isNullOrEmpty()
+        return Ctx(
+            if (lmCtx) contextId(main, cm!!, prev2, true) else -1,
+            if (lmCtx) contextId(main, cm!!, prev, false) else -1,
+            if (pm != null && prev != null) pm.pairWeight(prev) else 0f,
+            if (pm != null && prev != null && prev2 != null) pm.tripleWeight(prev2, prev) else 0f,
+        )
+    }
+
     private class Variant(val text: String, val cost: Float)
 
     /** Every string one slip away from [t] with the price of that slip: two letters swapped, a letter beside the right one, a letter left out, a letter too many. */
     private fun variants(t: String, keys: GlideKeys?): List<Variant> {
+        // R55: each variant is written into one buffer and made a string once (it used to be two or three substrings joined), and a substitution too unlikely to offer is never built at all (it used to be built
+        // and then filtered out). The same variants in the same order (SuggestDigestLab).
         val out = ArrayList<Variant>(t.length * 40)
         val n = t.length
-        for (i in 0 until n - 1) if (t[i] != t[i + 1]) out.add(Variant(t.substring(0, i) + t[i + 1] + t[i] + t.substring(i + 2), SWAP))
-        for (i in 0 until n) out.add(Variant(t.substring(0, i) + t.substring(i + 1), if ((i > 0 && t[i - 1] == t[i]) || (i + 1 < n && t[i + 1] == t[i])) EXTRA_DOUBLE else EXTRA))      // one letter too many
-        for (i in 0..n) for (c in 'a'..'z') out.add(Variant(t.substring(0, i) + c + t.substring(i), if ((i > 0 && t[i - 1] == c) || (i < n && t[i] == c)) MISSING_DOUBLE else MISSING))  // a letter left out
-        for (i in 0 until n) {
-            val a = t[i]
-            for (c in 'a'..'z') if (c != a) out.add(Variant(t.substring(0, i) + c + t.substring(i + 1), if (near(keys, a, c)) NEIGHBOUR else if (n >= 4 && i > 0) FAR else Float.MAX_VALUE))
+        val src = t.toCharArray(); val buf = CharArray(n + 1)
+        for (i in 0 until n - 1) if (src[i] != src[i + 1]) {                                                       // two letters swapped
+            System.arraycopy(src, 0, buf, 0, n); buf[i] = src[i + 1]; buf[i + 1] = src[i]
+            out.add(Variant(String(buf, 0, n), SWAP))
         }
-        return out.filter { it.cost < Float.MAX_VALUE }
+        for (i in 0 until n) {                                                                                     // one letter too many
+            System.arraycopy(src, 0, buf, 0, i); System.arraycopy(src, i + 1, buf, i, n - i - 1)
+            out.add(Variant(String(buf, 0, n - 1), if ((i > 0 && src[i - 1] == src[i]) || (i + 1 < n && src[i + 1] == src[i])) EXTRA_DOUBLE else EXTRA))
+        }
+        for (i in 0..n) {                                                                                          // a letter left out
+            System.arraycopy(src, 0, buf, 0, i); System.arraycopy(src, i, buf, i + 1, n - i)
+            for (c in 'a'..'z') { buf[i] = c; out.add(Variant(String(buf, 0, n + 1), if ((i > 0 && src[i - 1] == c) || (i < n && src[i] == c)) MISSING_DOUBLE else MISSING)) }
+        }
+        System.arraycopy(src, 0, buf, 0, n)
+        for (i in 0 until n) {                                                                                     // a letter beside the right one (or, in a longer word, any other letter after the first)
+            val a = src[i]
+            for (c in 'a'..'z') {
+                if (c == a) continue
+                val cost = if (near(keys, a, c)) NEIGHBOUR else if (n >= 4 && i > 0) FAR else continue
+                buf[i] = c; out.add(Variant(String(buf, 0, n), cost))
+            }
+            buf[i] = a
+        }
+        return out
     }
 
     /** True when the keys of [a] and [b] touch (or nearly): the thumb may have meant one and hit the other. */
