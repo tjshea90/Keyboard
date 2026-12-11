@@ -57,8 +57,7 @@ class KeysService : InputMethodService() {
         if (r.clipboard.isOpen) { r.clipboard.close(); return }
         val on = Settings(this).clipboardHistory
         r.clipboard.historyOn = on
-        clips.ensureLoaded()
-        if (on) clips.capture()                                    // what was copied before the keyboard was open
+        if (on) { clips.ensureLoaded(); clips.capture() }          // what was copied before the keyboard was open (R55: with the history off the panel shows nothing, so the file is not read; turning it on reads it)
         r.clipboard.store = clips.store
         r.clipboard.open()
     }
@@ -153,7 +152,7 @@ class KeysService : InputMethodService() {
 
     override fun onFinishInput() { presenter.finishInput(); super.onFinishInput() }
 
-    /** The keyboard goes away (Back, another app): what was learned is written now, so a killed process loses nothing. */
+    /** The keyboard goes away (Back, another app): what was learned is handed to the disk thread now (R55: written there within moments, not between glides), so a later kill of the process loses nothing. */
     override fun onFinishInputView(finishingInput: Boolean) { presenter.saveLearned(); presenter.inputViewFinished(); super.onFinishInputView(finishingInput) }
     override fun onWindowHidden() { presenter.saveLearned(); presenter.inputViewFinished(); super.onWindowHidden() }
     override fun onDestroy() { presenter.saveLearned(); main.removeCallbacksAndMessages(null); try { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).removePrimaryClipChangedListener(clipListener) } catch (_: Exception) { }; super.onDestroy() }

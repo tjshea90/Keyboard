@@ -67,10 +67,10 @@ class GlideHost(
     init { io.execute { try { emails } catch (_: Exception) { } } }
 
     /** Writes the e-mail addresses when they changed (cheap when nothing did; the write runs off the UI thread). */
-    fun saveEmails() { val b = emails; if (!b.dirty) return; val text = b.serialize(); Io.exec { writeAtomically(emailFile, text) } }
+    fun saveEmails() { val b = emails; if (!b.dirty) return; val text = b.serialize(); io.execute { writeAtomically(emailFile, text) } }
 
     /** Settings > Forget my e-mail addresses (any thread). */
-    fun forgetEmails() { emails.clear(); emails.serialize(); Io.exec { writeAtomically(emailFile, "") } }
+    fun forgetEmails() { emails.clear(); emails.serialize(); io.execute { writeAtomically(emailFile, "") } }
 
     @Volatile private var typingLog: TypingLog? = null
     private var typingCleaned = false
@@ -102,11 +102,15 @@ class GlideHost(
         }
     }
 
-    /** Settings > Forget: the learned words, pairs, corrections, own words, e-mail addresses and thumb habit are gone (any thread). */
+    /**
+     * Settings > Forget: the learned words, pairs, corrections, own words, e-mail addresses and thumb habit are gone (any thread). [done] is called on the disk thread once the files really are deleted
+     * (R55: it used to be called while the deletions were still waiting there, so "Forgotten" and the "It knows ..." line could run ahead of them).
+     */
     fun forgetEverything(done: () -> Unit = {}) {
         typingLog?.let { it.clear(); it.flush() }
-        // (R53: the habit file is deleted on the thread that writes it, after any write still waiting; R54: the own words too, and with them their backup and any half-written copy)
-        engine.forgetAll { own.clear(); forgetEmails(); io.execute { deleteAll(ownFile); deleteAll(habitFile) }; done() }
+        // (R53: the habit file is deleted on the thread that writes it, after any write still waiting; R54: the own words too, and with them their backup and any half-written copy. One thread, first in
+        // first out: the learned words' deletion and the e-mail addresses' were queued before this task, so they have landed when it runs)
+        engine.forgetAll { own.clear(); forgetEmails(); io.execute { deleteAll(ownFile); deleteAll(habitFile); done() } }
     }
 
     /** Settings > Forget where my thumb lands (R27a): the thumb habit and the touch plane are gone, every learned word stays (any thread). */
