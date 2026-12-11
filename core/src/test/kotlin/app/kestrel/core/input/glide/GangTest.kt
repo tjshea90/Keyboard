@@ -80,6 +80,16 @@ class GangTest {
         }
     }
 
+    @Test fun theCoresAreCountedAsTheChipHasThemEvenWhenSomeAreSwitchedOff() {
+        assertEquals(4, Gang.possibleCores("0-3\n"))
+        assertEquals(8, Gang.possibleCores("0-7"))
+        assertEquals(1, Gang.possibleCores("0"))
+        assertEquals(6, Gang.possibleCores("0-3,6-7"))
+        assertEquals(0, Gang.possibleCores(null))
+        assertEquals(0, Gang.possibleCores("garbage"))
+        assertTrue(Gang.forThisDevice().helpers in 0..Gang.MAX_HELPERS)
+    }
+
     @Test fun theSearchGivesTheSameAnswersToTheBitWithHelpersAsAlone() {
         val lex = GlideEval.loadLexicon()
         val keys = GlideEval.keysFor()
