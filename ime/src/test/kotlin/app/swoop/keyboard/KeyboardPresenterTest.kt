@@ -45,7 +45,7 @@ class KeyboardPresenterTest {
         val et = EditText(act)
         val info = EditorInfo()
         val view = KeysView(app)
-        val host = GlideHost(app, engineExec, Executor { it.run() }) { words }
+        val host = GlideHost(app, engineExec, Executor { it.run() }, Executor { it.run() }) { words }
         val presenter: KeyboardPresenter
         val ic: android.view.inputmethod.InputConnection
         init {

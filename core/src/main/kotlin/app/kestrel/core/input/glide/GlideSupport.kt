@@ -350,6 +350,8 @@ class GlideTyping(
 
     /** True once a glide can be decoded. */
     @Volatile var ready = false; private set
+    /** R53: the last set-up ended without a working engine (the list could not be read, or it threw): worth asking for again. */
+    @Volatile var setupFailed = false; private set
 
     /** R27a: the same decoder with nothing learned (no habit, plane, own words, pairs or shapes): its first word is compared with the real one, after the real answer was handed out. */
     private var plainDecoder: GlideDecoder? = null
@@ -366,9 +368,16 @@ class GlideTyping(
     fun onEngine(block: () -> Unit) { executor.execute(block) }
 
     /** Load the list (once) and set the decoder up for [k] (again when the keyboard's size changed). [habit] is the saved thumb habit in pitches. */
-    fun prepare(k: GlideKeys, habit: FloatArray?, own: UserWords?) {
+    fun prepare(k: GlideKeys, habit: FloatArray?, own: UserWords?) = prepareFrom(k, { habit }, { own })
+
+    /**
+     * R53: [prepare] with the saved habit and the own words read by [habit] and [own] on the engine's thread (they are files: the keyboard used to read them on the UI thread as it opened).
+     * [setupFailed] tells the caller afterwards whether the engine could not be set up, so it can try again.
+     */
+    fun prepareFrom(k: GlideKeys, habit: () -> FloatArray?, own: () -> UserWords?) {
         executor.execute {
             try {
+                val habit = habit(); val own = own()
                 if (decoder == null && habit != null && habit.size >= 2) { bx = habit[0]; by = habit[1]; if (habit.size > 2) touchSaved = habit.copyOfRange(2, habit.size) } // the saved habit (and the touch map after it) starts the engine; later it keeps what it learned itself
                 if (main == null && !loading) {
                     loading = true
@@ -388,7 +397,8 @@ class GlideTyping(
                 ready = main != null
                 if (!warmed && ready) { warmed = true; warmUp(k) }
                 if (shapeModel && ready) warmShapeNow(k)
-            } catch (e: Exception) { loading = false; ready = false } catch (e: OutOfMemoryError) { loading = false; ready = false }   // (R53: out of memory too: an engine that cannot start leaves typing by taps working, it must not take the keyboard down)
+                setupFailed = !ready
+            } catch (e: Exception) { loading = false; ready = false; setupFailed = true } catch (e: OutOfMemoryError) { loading = false; ready = false; setupFailed = true }   // (R53: out of memory too: an engine that cannot start leaves typing by taps working, it must not take the keyboard down)
         }
     }
 
@@ -496,7 +506,7 @@ class GlideTyping(
             val wantShadow = pd != null && r.isNotEmpty() && (!personal.isEmpty || d.biasX != 0f || d.biasY != 0f || !d.field.isEmpty)
             if (wantShadow) shadowRunning = my                                                          // (R53: marked before the answer goes out, so a word kept at once knows to wait for it)
             done(GlideResult(r, ms, true, lm, ordered.drop(3), my))
-            if (wantShadow && pd != null) {
+            if (wantShadow) {
                 try {
                     val plain = try { cleaned(pd.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2), 3) } catch (e: Exception) { emptyList() }
                     val p0 = plain.firstOrNull()?.text

@@ -342,7 +342,7 @@ class KeyboardPresenter(
     fun prepareGlide() {
         val v = view ?: return
         if (safeMode || (!glideOn && v.width <= 0)) return
-        glide.prepare(v.glideKeys(), "${v.width}x${v.height}")
+        glide.prepare("${v.width}x${v.height}") { v.glideKeys() }          // (R53: the key layout is only worked out when the size changed)
     }
 
     // ------------------------------------------------------------------ KeysView.Listener

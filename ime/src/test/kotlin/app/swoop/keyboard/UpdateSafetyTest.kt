@@ -24,7 +24,7 @@ class UpdateSafetyTest {
     /** The learned-memory file exactly as version 0.3.0 wrote it (lines w/p/t/c/r/s). Never edit this text: a newer version must keep reading it. */
     private val v030 = "w hello 4.00\\nw kestrel 2.50\\np hello world 3.00\\nt good hello world 1.00\\nc hlelo hello 1.00\\nr hello 0.900\\n".replace("\\n", "\n")
 
-    private fun host() = GlideHost(app, direct, direct) { list }
+    private fun host() = GlideHost(app, direct, direct, direct) { list }
 
     @Test fun aMemoryFileFromAnOlderVersionIsReadAndKeptAfterANewSave() {
         File(app.filesDir, "glide_personal.txt").writeText(v030)

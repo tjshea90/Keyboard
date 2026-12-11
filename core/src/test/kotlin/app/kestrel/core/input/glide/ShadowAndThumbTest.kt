@@ -87,4 +87,15 @@ class ShadowAndThumbTest {
         e.decode(p.xs, p.ys, p.xs.size, null, null, ts) { r = it }
         assertEquals("hello", r!!.candidates[0].text)
     }
+
+    @Test fun aSetUpThatFailedSaysSoAndASecondOneCanSucceed() {
+        // R53: the keyboard set the engine up once per keyboard size and never again, even when that set-up failed
+        var fail = true; var habitReads = 0
+        val e = GlideTyping({ if (fail) null else bytes }, Executor { it.run() }, savePersonal = { })
+        e.prepareFrom(keys, { habitReads++; null }, { null })
+        assertTrue(e.setupFailed); assertTrue(!e.ready); assertEquals("the habit is read by the engine, as it sets up", 1, habitReads)
+        fail = false
+        e.prepareFrom(keys, { habitReads++; null }, { null })
+        assertTrue(e.ready); assertTrue(!e.setupFailed)
+    }
 }
