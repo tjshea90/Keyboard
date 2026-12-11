@@ -21,6 +21,7 @@ class DecodeDigestLab {
             val picks = GlideEval.contextPick(lex, 250, rnd)
             val sim = GestureSim(keys, Random(77L + ni))
             val dec = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp))
+            System.getenv("GLIDE_GANG")?.let { dec.gang = Gang(it.toInt()) }   // GLIDE_GANG (R56: the same file with helpers sharing the careful pass)
             val lexicons = listOf<GlideLexicon>(lex)
             for ((k, pk) in picks.withIndex()) {
                 val word = lex.text(pk.id)
@@ -44,15 +45,20 @@ class DecodeDigestLab {
         val enc = listOf("../ime/src/main/assets/glide/futo_encoder.bin", "ime/src/main/assets/glide/futo_encoder.bin").map { File(it) }.first { it.isFile }
         val decF = File(enc.parentFile, "futo_decoder.bin")
         val stack = FutoStack.load(enc.readBytes(), if (decF.isFile) decF.readBytes() else null)
+        System.getenv("GLIDE_GANG")?.let { stack.gang = Gang(it.toInt()) }   // GLIDE_GANG
         val rnd = Random(5)
         val keysA = FloatArray(52) { rnd.nextFloat() }
         val keysB = FloatArray(52) { rnd.nextFloat() }
+        // R56: the QWERTY letter keys the refinement decoder runs on (the model card's table), so the decoder's numbers are in the file too (random keys only ever reach the encoder)
+        val keysQ = floatArrayOf(
+            0.10f, 0.500f, 0.60f, 0.833f, 0.40f, 0.833f, 0.30f, 0.500f, 0.25f, 0.167f, 0.40f, 0.500f, 0.50f, 0.500f, 0.60f, 0.500f, 0.75f, 0.167f, 0.70f, 0.500f, 0.80f, 0.500f, 0.90f, 0.500f, 0.80f, 0.833f,
+            0.70f, 0.833f, 0.85f, 0.167f, 0.95f, 0.167f, 0.05f, 0.167f, 0.35f, 0.167f, 0.20f, 0.500f, 0.45f, 0.167f, 0.65f, 0.167f, 0.50f, 0.833f, 0.15f, 0.167f, 0.30f, 0.833f, 0.55f, 0.167f, 0.20f, 0.833f)
         val sb = StringBuilder()
         for (i in 0 until 24) {
             val xy = FloatArray(2 * FutoNet.T_IN)
             val ax = rnd.nextFloat(); val ay = rnd.nextFloat(); val bx = rnd.nextFloat(); val by = rnd.nextFloat(); val w = rnd.nextFloat() * 6f
             for (t in 0 until FutoNet.T_IN) { val f = t / (FutoNet.T_IN - 1f); xy[t] = ax + (bx - ax) * f + 0.1f * Math.sin(w * f * 3.0).toFloat(); xy[FutoNet.T_IN + t] = ay + (by - ay) * f }
-            val keys = if (i % 5 == 4) keysB else keysA
+            val keys = if (i % 5 == 4) keysB else if (i % 3 == 1) keysQ else keysA
             val em = stack.emissions(xy, keys, 26)
             sb.append(i)
             for (v in em) sb.append(' ').append(java.lang.Float.floatToRawIntBits(v))

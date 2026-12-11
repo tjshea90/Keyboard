@@ -20,6 +20,7 @@ class DecodeTimeLab {
         val picks = GlideEval.contextPick(lex, 300, Random(4242L))
         val paths = picks.mapNotNull { pk -> sim.path(lex.text(pk.id), SimNoise.NORMAL)?.let { Triple(it, if (pk.prev >= 0) lex.text(pk.prev) else null, pk) } }
         val dec = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp))
+        System.getenv("GLIDE_GANG")?.let { dec.gang = Gang(it.toInt()) }   // GLIDE_GANG
         dec.personal = pm
         val lexicons = listOf<GlideLexicon>(lex)
         var best = Long.MAX_VALUE

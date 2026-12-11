@@ -23,6 +23,7 @@ class DecodeDigestPersonalLab {
         for ((i, pk) in learn.withIndex()) { val w = lex.text(pk.id); pm.add(p1, w, 1f + (i % 3), p2); p2 = p1; p1 = w }
         val sim = GestureSim(keys, Random(78L))
         val dec = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp))
+        System.getenv("GLIDE_GANG")?.let { dec.gang = Gang(it.toInt()) }   // GLIDE_GANG
         dec.personal = pm
         val lexicons = listOf<GlideLexicon>(lex)
         var prev2: String? = null
