@@ -1,13 +1,13 @@
-# CHECKPOINT 1838 — read me first, then TASKS.md
+# CHECKPOINT 1839 — read me first, then TASKS.md
 
-**Written:** 2026-12-11T03:32:12Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/swoop-review-verdicts-r53` · **builds on:** `57e48db51` (this checkpoint is the commit after it)
+**Written:** 2026-12-11T03:51:08Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/swoop-review-verdicts-r53` · **builds on:** `ff1d0d2b3` (this checkpoint is the commit after it)
 
 ## Just done
-lab grep fix
+R53 note final + bump to alpha27 code 38
 
 ## Do this next
-re-dispatch lab on HEAD
+ship.sh then dispatch full_build
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
@@ -16,6 +16,7 @@ re-dispatch lab on HEAD
 
 ## Last ten checkpoints
 ```
+  7f0a6d7f8 ckpt 1838: lab grep fix
   9522b5047 ckpt 1837: R53 verdict note drafted (lab result pending)
   2c5272483 ckpt 1836: R53 C13b paste + cursor through the lane
   e267ab733 ckpt 1835: R53 C13 lane context read at the glide's turn (ime test added; CI lab check
@@ -25,5 +26,4 @@ re-dispatch lab on HEAD
   cac52e7c7 ckpt 1831: R53 C11 KeysView side erase stop, C12 refused glide commit, committed
   eb4e7d4bb ckpt 1830: R53 C8 context model retry committed
   0bd74dd85 ckpt 1829: R53 C7 alternatives ignore whole habit committed
-  4098f7b2e ckpt 1828: R53 C5+C6 engine failures and thread handoffs committed
 ```
