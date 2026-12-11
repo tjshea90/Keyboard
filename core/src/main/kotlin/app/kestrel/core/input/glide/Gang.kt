@@ -87,6 +87,7 @@ class Gang(helpers: Int) {
             if (r != null && r !== last) { last = r; work(r, worker); idleSince = System.nanoTime(); continue }
             if (System.nanoTime() - idleSince < SPIN_NS) continue           // the next job of the same glide is microseconds away: stay awake for a moment
             LockSupport.park(this)                                          // then sleep (no processor use) until [run] wakes this helper
+            Thread.interrupted()                                            // R57 (audit R3-07): an interrupt would make every later park return at once (a helper spinning forever): drop it
             idleSince = System.nanoTime()
         }
     }

@@ -195,6 +195,18 @@ object Suggester {
         return logP(main, pm, id, if (id < 0) word else null, prevId, prev, prev2, main.totalCount, ctx(main, pm, prev, prev2))
     }
 
+    /**
+     * R57 (audit R3-08): [contextLogP] for many words after the same [prev] / [prev2] (the other words for a tapped word): the words before are looked up once for all of them, not once per word.
+     * The same number for each word as [contextLogP] while the person's model does not change in between.
+     */
+    fun contextScorer(main: BinaryLexicon, personal: PersonalModel?, prev: String?, prev2: String?): (String) -> Float {
+        val pm = personal?.takeIf { !it.isEmpty }
+        val prevId = if (prev.isNullOrEmpty()) -1 else main.idOf(prev)
+        val cx = ctx(main, pm, prev, prev2)
+        val total = main.totalCount
+        return { word -> val id = main.idOf(word).takeIf { it >= 0 && main.text(it).lowercase() == word } ?: -1; logP(main, pm, id, if (id < 0) word else null, prevId, prev, prev2, total, cx) }
+    }
+
     /** ln P(word | the words before): its own share (plus the person's use and recent use), mixed with how likely it is after them. [id] < 0 = not in the shipped list: only what the person wrote counts. */
     private fun logP(main: BinaryLexicon, pm: PersonalModel?, id: Int, own: String?, prevId: Int, prev: String?, prev2: String?, total: Double, cx: Ctx): Float {
         val text = (if (id >= 0) main.text(id) else own ?: return -30f).lowercase()

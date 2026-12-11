@@ -48,4 +48,17 @@ class R57ExactnessTest {
             assertEquals("prefix '$pre'", hi, r.last + 1)
         }
     }
+
+    @Test fun contextScorerMatchesContextLogP() {
+        val pm = PersonalModel()
+        val words = (0 until 400).map { lex.text(it * 37 % lex.size).lowercase() }
+        var p1: String? = null; var p2: String? = null
+        for (w in words) { pm.add(p1, w, 1f, p2); p2 = p1; p1 = w }
+        pm.add("going", "home", 1f, "am"); pm.add("going", "homeward", 1f, null)
+        val probe = words.take(60) + listOf("home", "homeward", "the", "zzqx", "don't")
+        for (personal in listOf<PersonalModel?>(null, pm)) for ((prev2, prev) in listOf(null to null, null to "going", "am" to "going", "of" to "the", null to "")) {
+            val score = Suggester.contextScorer(lex, personal, prev, prev2)
+            for (w in probe) assertEquals("$prev2 $prev $w", Suggester.contextLogP(lex, personal, w, prev, prev2), score(w), 0f)
+        }
+    }
 }
