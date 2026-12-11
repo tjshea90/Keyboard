@@ -105,9 +105,11 @@ class ContextModel internal constructor(
         }
         for (t in triFrom until triTo) offer(triId[t], triLp[t] / SCALE)
         for (j in biOff[prev] until biOff[prev + 1]) {
+            val ln = bow + biLp[j] / SCALE
+            if (n == limit && ln <= lns[n - 1]) continue                                    // R57 (audit R3-01): [offer] would turn it down anyway; skip the trigram search for it (the same list)
             val id = biId[j]
             if (triTo > triFrom && trigramIndexIn(triFrom, triTo, id) >= 0) continue         // already offered with its trigram probability
-            offer(id, bow + biLp[j] / SCALE)
+            offer(id, ln)
         }
         return n
     }

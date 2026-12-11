@@ -158,13 +158,15 @@ object Suggester {
             }
             main.context?.let { cm ->                       // R42-5: the likely next words by the model (two words of context)
                 val ids = IntArray(FOLLOW_POOL); val lns = FloatArray(FOLLOW_POOL)
-                val k = cm.topFollowers(contextId(main, cm, prev2, true), contextId(main, cm, prev, false), FOLLOW_POOL, ids, lns)
+                val k = if (cx.cm === cm) cm.topFollowers(cx.c2, cx.c1, FOLLOW_POOL, ids, lns)          // R57 (audit R3-02): the ids [ctx] already looked up (the same model; prev is not empty here)
+                    else cm.topFollowers(contextId(main, cm, prev2, true), contextId(main, cm, prev, false), FOLLOW_POOL, ids, lns)
                 for (j in 0 until k) { val t = main.text(ids[j]); val l = t.lowercase(); if (l in out || (l in VULGAR && (pm?.weightOf(l) ?: 0f) <= 0f)) continue; out[l] = logP(main, pm, ids[j], null, prevId, prev, prev2, total, cx); shown[l] = t }
             }
             if (prevId >= 0) {
-                val s = main.successors(prevId)
-                val order = s.sortedByDescending { main.bigramLogProb(prevId, it) }.filter { val t = main.text(it).lowercase(); t !in VULGAR || (pm?.weightOf(t) ?: 0f) > 0f }.take(12)
-                for (id in order) { val w = main.text(id).lowercase(); if (w !in out) { out[w] = logP(main, pm, id, null, prevId, prev, prev2, total, cx); shown[w] = main.text(id) } }
+                // R57 (audit R3-02): the best 12 straight from the pair table, not every follower sorted (the same 12 in the same order; this sort was most of a next-word lookup)
+                val order = IntArray(12)
+                val k = main.topSuccessors(prevId, 12, order) { val t = main.text(it).lowercase(); t !in VULGAR || (pm?.weightOf(t) ?: 0f) > 0f }
+                for (q in 0 until k) { val id = order[q]; val w = main.text(id).lowercase(); if (w !in out) { out[w] = logP(main, pm, id, null, prevId, prev, prev2, total, cx); shown[w] = main.text(id) } }
             }
         }
         val words = out.entries.sortedByDescending { it.value }.take(limit).map { dress(shown[it.key] ?: it.key, "", pm, prev) }
