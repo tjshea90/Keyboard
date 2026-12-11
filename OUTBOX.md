@@ -1863,3 +1863,7 @@
 ## 2026-12-11T22:56:27Z
 > The release run's first check passed. Its tests and the signed build are next.
 <!-- sha:55c39fa6eb3e -->
+
+## 2026-12-11T22:56:31Z
+> On GitHub the app tests and lint also passed. Now waiting for the signed build.
+<!-- sha:8c4efdfdcf76 -->
