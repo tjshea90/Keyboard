@@ -234,6 +234,15 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     private val startD = FloatArray(26); private val endD = FloatArray(26)
     // scratch for the careful pass: prefix sums of squared distance to each segment, two DP rows, the choices
     private val pre = FloatArray(MAX_LETTERS * (n + 1))
+    // R55 (audit S1): in the first look of the careful pass the path is not moved, so how far each step is from each key, and the sums along the path for one letter PAIR, are the same for every one of the
+    // ~400 words judged: worked out once per path (lazily, per pair), not once per word. The same expressions on the same numbers: every cost is the same to the bit (DecodeDigestLab). [pathVersion] changes
+    // whenever [qx]/[qy] do; [workIsPath] says [wx]/[wy] are the path as drawn (copied from it for this version). The second look moves the path and computes as before.
+    private var pathVersion = 0
+    private var workIsPath = false
+    private val visitTab = FloatArray(26 * n); private var visitStamp = -1
+    private var segCache: FloatArray? = null                                    // 26 x 26 rows of n + 1 prefix sums (about 130 KB), made at the first careful pass
+    private val segStamp = IntArray(26 * 26) { -1 }
+    private val segBase = IntArray(MAX_LETTERS)
     private var fPrev = FloatArray(n); private var fCur = FloatArray(n)
     private val from = IntArray(MAX_LETTERS * n)
     private val assign = IntArray(MAX_LETTERS)
@@ -314,6 +323,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
 
     /** The resampled path in [qx]/[qy] moved by the learned habit (the single shift, then R20d: where this thumb lands on this part of the keyboard). */
     private fun applyHabit() {
+        pathChanged()
         if (ignoreHabit) return
         for (i in 0 until n) { qx[i] -= biasX; qy[i] -= biasY }
         if (p.touchField && !field.isEmpty) for (i in 0 until n) { field.at(fu(qx[i]), fv(qy[i]), fo); qx[i] -= fo[0]; qy[i] -= fo[1] }
@@ -431,7 +441,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
      */
     fun offsetFor(lex: GlideLexicon, id: Int): FloatArray? {
         if (!loadLetters(lex, id)) return null
-        setWork(0f, 0f)
+        setWorkAtPath()
         if (dp(mCount) >= Float.MAX_VALUE / 8) return null
         meanOffset(mCount)
         return floatArrayOf(mo0, mo1)
@@ -462,7 +472,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     /** Where the careful pass put every letter of word [id] on the path, and what it cost. */
     internal fun debugTrace(lex: GlideLexicon, id: Int): String {
         if (!loadLetters(lex, id)) return "?"
-        setWork(0f, 0f)
+        setWorkAtPath()
         val c = dp(mCount)
         val sb = StringBuilder("cost %.3f len=%.1f pitches  ".format(c, gestureLen))
         for (j in 0 until mCount) sb.append("%c@%d(v=%.2f) ".format('a' + letters[j], assign[j], visit(letters[j], assign[j])))
@@ -492,6 +502,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
 
     /** Cut the path into [n] equal steps in pitches; false when it is too short to be a glide. */
     private fun resample(xs: FloatArray, ys: FloatArray, count: Int): Boolean {
+        pathChanged()
         val inv = 1f / keys.pitch
         // drop repeated points
         var m = 0
@@ -612,7 +623,13 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         return m >= 2
     }
 
-    private fun setWork(dx: Float, dy: Float) { for (i in 0 until n) { wx[i] = qx[i] - dx; wy[i] = qy[i] - dy } }
+    private fun setWork(dx: Float, dy: Float) { workIsPath = false; for (i in 0 until n) { wx[i] = qx[i] - dx; wy[i] = qy[i] - dy } }
+
+    /** R55: [setWork] (0, 0), done once per path rather than once per word: [wx]/[wy] already hold exactly that when [workIsPath]. */
+    private fun setWorkAtPath() { if (workIsPath) return; setWork(0f, 0f); workIsPath = true }
+
+    /** R55: [qx]/[qy] are about to change: every table worked out from the old path is stale. */
+    private fun pathChanged() { pathVersion++; workIsPath = false }
 
     // R53: how far the path sat off the letters of the word the last [careful] judged (valid when [cOffOk]): the second look starts from it rather than judging the word a second time
     private var cOffX = 0f; private var cOffY = 0f; private var cOffOk = false
@@ -621,7 +638,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     private fun careful(lex: GlideLexicon, id: Int): Float {
         cOffOk = false
         if (!loadLetters(lex, id)) return Float.MAX_VALUE / 8
-        setWork(0f, 0f)
+        setWorkAtPath()
         val c = dp(mCount)
         if (c >= Float.MAX_VALUE / 8) return c
         meanOffset(mCount); cOffX = mo0; cOffY = mo1; cOffOk = true
@@ -648,7 +665,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     /** The second look: move the whole path by [GlideParams.biasGain] of how far it sat off the word's letters, and judge again (the better of the two, with the move charged). */
     private fun refine(lex: GlideLexicon, id: Int, cost1: Float): Float {
         if (!loadLetters(lex, id)) return cost1
-        setWork(0f, 0f)
+        setWorkAtPath()
         if (dp(mCount) >= Float.MAX_VALUE / 8) return cost1
         meanOffset(mCount)
         return refineFrom(lex, id, cost1, true, mo0, mo1)
@@ -674,44 +691,62 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
 
     private fun visit(k: Int, i: Int): Float { val d = d2(wx[i] - kx[k], wy[i] - ky[k]); return if (d < p.visitCap) d else p.visitCap }
 
+    /** The prefix sums of the squared distance of every step of [wx]/[wy] to the straight segment from key [la] to key [lb], into [out] from [base] (n + 1 values, the first 0). */
+    private fun segmentRow(out: FloatArray, base: Int, la: Int, lb: Int) {
+        val ax = kx[la]; val ay = ky[la]; val bx = kx[lb]; val by = ky[lb]
+        val vx = bx - ax; val vy = by - ay; val vv = vx * vx + vy * vy
+        out[base] = 0f
+        for (i in 0 until n) {
+            var t = if (vv > 0f) ((wx[i] - ax) * vx + (wy[i] - ay) * vy) / vv else 0f
+            if (t < 0f) t = 0f else if (t > 1f) t = 1f
+            val dx = wx[i] - (ax + vx * t); val dy = wy[i] - (ay + vy * t)
+            out[base + i + 1] = out[base + i] + dx * dx + dy * dy
+        }
+    }
+
     /**
      * The best way to put the [m] letters on the path, in order: letter j at step i_j, the first at the start and the last at the end, minimising how far each step is from its letter plus how far
      * the path strays from the straight line between two neighbouring letters. Fills [assign]; returns the cost.
      */
     private fun dp(m: Int): Float {
         val shapeScale = gestureLen / n // every step stands for this many pitches of path
-        // squared distance of every step to each straight segment between two letters, as prefix sums
-        for (j in 0 until m - 1) {
-            val ax = kx[letters[j]]; val ay = ky[letters[j]]; val bx = kx[letters[j + 1]]; val by = ky[letters[j + 1]]
-            val vx = bx - ax; val vy = by - ay; val vv = vx * vx + vy * vy
-            val base = j * (n + 1)
-            pre[base] = 0f
-            for (i in 0 until n) {
-                var t = if (vv > 0f) ((wx[i] - ax) * vx + (wy[i] - ay) * vy) / vv else 0f
-                if (t < 0f) t = 0f else if (t > 1f) t = 1f
-                val dx = wx[i] - (ax + vx * t); val dy = wy[i] - (ay + vy * t)
-                pre[base + i + 1] = pre[base + i] + dx * dx + dy * dy
+        // squared distance of every step to each straight segment between two letters, as prefix sums (R55: on the path as drawn, one row per letter pair and path, shared by every word)
+        val atPath = workIsPath
+        val sp: FloatArray
+        if (atPath) {
+            val sc = segCache ?: FloatArray(26 * 26 * (n + 1)).also { segCache = it }
+            for (j in 0 until m - 1) {
+                val pair = letters[j] * 26 + letters[j + 1]
+                val base = pair * (n + 1)
+                if (segStamp[pair] != pathVersion) { segmentRow(sc, base, letters[j], letters[j + 1]); segStamp[pair] = pathVersion }
+                segBase[j] = base
             }
+            sp = sc
+            if (visitStamp != pathVersion) { for (k in 0 until 26) for (i in 0 until n) visitTab[k * n + i] = visit(k, i); visitStamp = pathVersion }
+        } else {
+            for (j in 0 until m - 1) { val base = j * (n + 1); segmentRow(pre, base, letters[j], letters[j + 1]); segBase[j] = base }
+            sp = pre
         }
+        val vt = visitTab
         val inf = Float.MAX_VALUE / 4
         val k0 = letters[0]
-        for (i in 0 until n) fPrev[i] = if (i <= p.slack) p.endW * visit(k0, i) else inf
+        for (i in 0 until n) fPrev[i] = if (i <= p.slack) p.endW * (if (atPath) vt[k0 * n + i] else visit(k0, i)) else inf
         for (j in 1 until m) {
             val kj = letters[j]
             val last = j == m - 1
             val w = if (last) p.endW else 1f
-            val base = (j - 1) * (n + 1)
+            val base = segBase[j - 1]
             for (i in 0 until n) {
                 if (i < j || (last && i < n - 1 - p.slack)) { fCur[i] = inf; from[j * n + i] = -1; continue }
                 var best = inf; var arg = -1
                 for (a in j - 1 until i) {
                     val fa = fPrev[a]
                     if (fa >= inf) continue
-                    val c = fa + p.shapeW * (pre[base + i] - pre[base + a]) * shapeScale
+                    val c = fa + p.shapeW * (sp[base + i] - sp[base + a]) * shapeScale
                     if (c < best) { best = c; arg = a }
                 }
                 from[j * n + i] = arg
-                fCur[i] = if (best >= inf) inf else best + w * visit(kj, i)
+                fCur[i] = if (best >= inf) inf else best + w * (if (atPath) vt[kj * n + i] else visit(kj, i))
             }
             val t = fPrev; fPrev = fCur; fCur = t
         }
