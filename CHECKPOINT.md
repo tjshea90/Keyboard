@@ -1,21 +1,22 @@
-# CHECKPOINT 1844 — read me first, then TASKS.md
+# CHECKPOINT 1886 — read me first, then TASKS.md
 
-**Written:** 2026-12-11T19:55:54Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/swoop-audit-verdicts-r54` · **builds on:** `0697cadc` (this checkpoint is the commit after it)
+**Written:** 2026-12-11T21:08:57Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `ccr-7b06ce39-wbxpzb` · **builds on:** `cb62b0de` (this checkpoint is the commit after it)
 
 ## Just done
-released swoop-v0.7.0-alpha28 (code 39), recorded
+R55 request written into TASKS.md (two alpha28 audits)
 
 ## Do this next
-final report to owner
+R55-1: read every claim against code at alpha28, write research/R55-alpha28-audit-verdicts.md
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
 ## Uncommitted right now
-     M TASKS.md
+    (nothing — the tree is clean as of this checkpoint)
 
 ## Last ten checkpoints
 ```
+  c71c7284 ckpt 1844: released swoop-v0.7.0-alpha28 (code 39), recorded
   9f9bf9de ckpt 1843: gated swoop-v0.7.0-alpha28 (code 39) by hand: ship.sh's local suite step can
   29115f3a ckpt 1842: R54 fixes in: core tests green here, all three decode digests byte-identical
   f90e2a8a ckpt 1841: released swoop-v0.7.0-alpha27 (code 38), recorded
@@ -25,5 +26,7 @@ final report to owner
   9522b504 ckpt 1837: R53 verdict note drafted (lab result pending)
   2c527248 ckpt 1836: R53 C13b paste + cursor through the lane
   e267ab73 ckpt 1835: R53 C13 lane context read at the glide's turn (ime test added; CI lab checks
-  af07778f ckpt 1834: lab switch moved into android.yml (lab=true, compare_ref)
 ```
+
+(2 automatic checkpoint(s) since the last deliberate one — the
+session was still mid-step. `git diff` against it shows what changed.)
