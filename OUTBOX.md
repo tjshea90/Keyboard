@@ -1843,3 +1843,7 @@
 ## 2026-12-11T22:31:04Z
 > The full check is still running: all the engine tests, the app tests and lint. When it passes I'll build and publish the new version, then send you the link and what to look for in Diagnostics.
 <!-- sha:4063113d3c7f -->
+
+## 2026-12-11T22:36:34Z
+> The release gate is running (it repeats the test suites, then pushes). After that I'll run the check on your real swipes on GitHub, then the signed build.
+<!-- sha:73af899cc9ab -->
