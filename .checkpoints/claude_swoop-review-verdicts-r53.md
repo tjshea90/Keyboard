@@ -1,13 +1,13 @@
-# CHECKPOINT 1839 — read me first, then TASKS.md
+# CHECKPOINT 1840 — read me first, then TASKS.md
 
-**Written:** 2026-12-11T03:51:08Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/swoop-review-verdicts-r53` · **builds on:** `ff1d0d2b3` (this checkpoint is the commit after it)
+**Written:** 2026-12-11T03:52:19Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/swoop-review-verdicts-r53` · **builds on:** `b8fad6352` (this checkpoint is the commit after it)
 
 ## Just done
-R53 note final + bump to alpha27 code 38
+gated swoop-v0.7.0-alpha27 (code 38) by hand: ship.sh's local suite step cannot run here (Android build host blocked); the same :core:test :ime:testDebugUnitTest :ime:lintDebug passed on GitHub lab run 48706569760 at this code. NOT yet built.
 
 ## Do this next
-ship.sh then dispatch full_build
+TRIGGER THE BUILD: android.yml full_build=true ref claude/swoop-review-verdicts-r53; when green: bash tools/record-release.sh swoop-v0.7.0-alpha27 "note". NEVER ship alpha27 twice. Browser sync not possible here (no Browser checkout).
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
@@ -16,6 +16,7 @@ ship.sh then dispatch full_build
 
 ## Last ten checkpoints
 ```
+  d3516ec87 ckpt 1839: R53 note final + bump to alpha27 code 38
   7f0a6d7f8 ckpt 1838: lab grep fix
   9522b5047 ckpt 1837: R53 verdict note drafted (lab result pending)
   2c5272483 ckpt 1836: R53 C13b paste + cursor through the lane
@@ -25,5 +26,4 @@ ship.sh then dispatch full_build
   217a25431 ckpt 1832: R53 C9/C10 file IO off UI/engine threads + setup retry committed (ime not c
   cac52e7c7 ckpt 1831: R53 C11 KeysView side erase stop, C12 refused glide commit, committed
   eb4e7d4bb ckpt 1830: R53 C8 context model retry committed
-  0bd74dd85 ckpt 1829: R53 C7 alternatives ignore whole habit committed
 ```
