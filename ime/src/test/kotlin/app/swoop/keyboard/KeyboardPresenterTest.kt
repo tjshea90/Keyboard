@@ -45,7 +45,7 @@ class KeyboardPresenterTest {
         val et = EditText(act)
         val info = EditorInfo()
         val view = KeysView(app)
-        val host = GlideHost(app, engineExec, Executor { it.run() }) { words }
+        val host = GlideHost(app, engineExec, Executor { it.run() }, Executor { it.run() }) { words }
         val presenter: KeyboardPresenter
         val ic: android.view.inputmethod.InputConnection
         init {
@@ -131,6 +131,23 @@ class KeyboardPresenterTest {
         val g2 = Gate(); val r2 = Rig(engineExec = g2)
         g2.hold = true; r2.glide("hello"); r2.glide("world"); r2.tapLetter("a"); g2.release()
         assertEquals("two glides and a letter come out in the order made", "hello world a", r2.text)
+    }
+
+    @Test fun aQuickSecondGlideIsReadWithTheFirstGlidedWordBeforeIt() {              // R53: the context is read when the glide's turn comes, not at the lift
+        val calm = Rig(); calm.glide("hello"); calm.glide("world")
+        assertTrue("glided one after the other, the pair is learned: ${calm.memory()}", calm.memory().lines().any { it.startsWith("p hello world ") })
+        val g = Gate(); val r = Rig(engineExec = g)
+        g.hold = true; r.glide("hello"); r.glide("world"); g.release()
+        assertEquals("hello world ", r.text)
+        assertTrue("the second glide, lifted before the first word was in, still has hello before it: ${r.memory()}", r.memory().lines().any { it.startsWith("p hello world ") })
+    }
+
+    @Test fun aPasteKeepsItsPlaceBehindAGlide() {                                    // R53: a paste used to go in first, and the glided word then landed after it
+        val g = Gate(); val r = Rig(engineExec = g)
+        g.hold = true; r.glide("hello"); r.presenter.pasteText("Xyz")
+        assertEquals("the paste waits behind the glide", "", r.text)
+        g.release()
+        assertTrue("hello first, then the paste: '${r.text}'", r.text.indexOf("hello") in 0 until r.text.indexOf("Xyz"))
     }
 
     @Test fun aGlideThatNeverAnswersIsGivenUpSoTypingNeverFreezes() {

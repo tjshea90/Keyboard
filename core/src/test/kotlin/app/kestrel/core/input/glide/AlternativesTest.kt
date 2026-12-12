@@ -78,4 +78,19 @@ class AlternativesTest {
         assertTrue(Alternatives.find(lex, null, null, decoder, keys, "12ab", null, null, null, 3).isEmpty())
         assertTrue(Alternatives.find(lex, null, null, decoder, keys, "x1", null, null, null, 3).isEmpty())
     }
+
+    @Test fun aLearnedThumbDoesNotMoveTheExactPath() {
+        // R53: the made-up path of the typed word was moved by the learned touch plane (only the single shift was set aside); a strong plane must change nothing
+        val learned = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp))
+        val plane = FloatArray(TouchField.SIZE); plane[0] = 0.5f; plane[1] = 0.5f; plane[3] = -0.5f; plane[6] = 1000f
+        assertTrue(learned.field.fromArray(plane)); assertFalse(learned.field.isEmpty)
+        learned.biasX = 0.3f; learned.biasY = -0.2f
+        val plain = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp))
+        for (k in cases.take(12)) {
+            val a = Alternatives.find(lex, null, null, learned, keys, k.typed, k.prev2, k.prev, k.next, 3)
+            val b = Alternatives.find(lex, null, null, plain, keys, k.typed, k.prev2, k.prev, k.next, 3)
+            assertEquals(k.typed, b, a)
+        }
+        assertEquals(0.3f, learned.biasX, 0f); assertFalse(learned.ignoreHabit)
+    }
 }

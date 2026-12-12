@@ -451,9 +451,12 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         autoCaps()
     }
 
-    /** A glide ended on [word] (already ranked by the decoder). It is inserted at the cursor with a space after it, and one before it when the text does not end in a space. */
-    fun commitGlide(word: String) {
-        if (word.isEmpty()) return
+    /**
+     * A glide ended on [word] (already ranked by the decoder). It is inserted at the cursor with a space after it, and one before it when the text does not end in a space. False when nothing went in
+     * (R53: an editor that refused the text: the caller must not treat the word as typed).
+     */
+    fun commitGlide(word: String): Boolean {
+        if (word.isEmpty()) return false
         settle()
         endComposing()
         swapAt = -1
@@ -462,11 +465,12 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         val w = written(when (shiftWithLead(lead)) { ShiftState.LOCK -> word.uppercase(); ShiftState.ONCE -> if (form != null && form.first().isUpperCase()) form else (form ?: word).replaceFirstChar { it.uppercase() }; ShiftState.OFF -> form ?: word })
         val tail = lead + w + " "
         typedTail = ""
-        if (!commit(tail)) return
+        if (!commit(tail)) return false
         stats.glides++
         lastGlide = GlideTail(tail, w); autoTrailAt = if (selStart >= 0) selStart else -1
         if (shift == ShiftState.ONCE) shift = ShiftState.OFF
         ensureWindow()
+        return true
     }
 
     /** A candidate from the strip replaces the word the last glide put in. False (nothing changed) when the last thing was not a glide or the text is no longer there. */

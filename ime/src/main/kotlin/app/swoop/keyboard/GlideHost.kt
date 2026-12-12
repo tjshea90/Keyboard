@@ -21,6 +21,8 @@ class GlideHost(
     private val context: Context,
     private val engineExecutor: Executor = idleThread("swoop-glide"),
     previewExecutor: Executor = idleThread("swoop-preview"),
+    /** R53: where the thumb habit file is written (the disk thread; tests pass a direct one): the engine thread used to write it itself after every kept glide. */
+    private val io: Executor = Executor { r -> Io.exec { r.run() } },
     loadMain: (() -> ByteArray?)? = null,
 ) {
     private val personalFile = File(context.filesDir, "glide_personal.txt")
@@ -46,6 +48,7 @@ class GlideHost(
     )
 
     private var preparedFor = ""
+    private var prepareRetries = 0
 
     /** What the keyboard knows about this person, in words, read from the saved memory (numbers only; any thread). */
     fun learnedSummary(): String {
@@ -60,6 +63,8 @@ class GlideHost(
      * R32c: the e-mail addresses this person typed (kept on this device only, never exported or logged), loaded on first use. The keyboard reads and changes it on the UI thread; every method of the book is synchronized.
      */
     val emails: app.kestrel.core.input.glide.EmailBook by lazy { try { app.kestrel.core.input.glide.EmailBook.parse(readWithBackup(emailFile)) } catch (e: Exception) { app.kestrel.core.input.glide.EmailBook() } }
+    // R53: the saved e-mail addresses are read on the disk thread as the keyboard starts, not on the UI thread at the first e-mail field (the book is loaded once either way)
+    init { io.execute { try { emails } catch (_: Exception) { } } }
 
     /** Writes the e-mail addresses when they changed (cheap when nothing did; the write runs off the UI thread). */
     fun saveEmails() { val b = emails; if (!b.dirty) return; val text = b.serialize(); Io.exec { writeAtomically(emailFile, text) } }
@@ -100,7 +105,7 @@ class GlideHost(
     /** Settings > Forget: the learned words, pairs, corrections, own words, e-mail addresses and thumb habit are gone (any thread). */
     fun forgetEverything(done: () -> Unit = {}) {
         typingLog?.let { it.clear(); it.flush() }
-        engine.forgetAll { own.clear(); forgetEmails(); try { ownFile.delete(); habitFile.delete() } catch (_: Exception) { }; done() }
+        engine.forgetAll { own.clear(); forgetEmails(); try { ownFile.delete() } catch (_: Exception) { }; io.execute { try { habitFile.delete() } catch (_: Exception) { } }; done() }   // (R53: the habit file is deleted on the thread that writes it, after any write still waiting)
     }
 
     /** Settings > Forget where my thumb lands (R27a): the thumb habit and the touch plane are gone, every learned word stays (any thread). */
@@ -111,10 +116,18 @@ class GlideHost(
     fun saveOwn(text: String) { writeAtomically(ownFile, text) }
 
     /** The decoder needs the real key positions: known once the keys view has a size (and again when it changes). Cheap when nothing changed. */
-    fun prepare(keys: GlideKeys?, tag: String) {
-        if (keys == null || tag == preparedFor) return
+    fun prepare(keys: GlideKeys?, tag: String) = prepare(tag) { keys }
+
+    /**
+     * R53: [keys] is only worked out when [tag] (the keyboard's size) changed, or when the last set-up failed (a few tries per size: it used to be asked for once and never again). The saved habit and the
+     * own words are read on the engine's thread, not on the UI thread as the keyboard opens.
+     */
+    fun prepare(tag: String, keys: () -> GlideKeys?) {
+        if (tag == preparedFor && !(engine.setupFailed && prepareRetries < PREPARE_RETRIES)) return
+        val k = keys() ?: return
+        if (tag == preparedFor) prepareRetries++ else prepareRetries = 0
         preparedFor = tag
-        engine.prepare(keys, loadHabit(), own)
+        engine.prepareFrom(k, { loadHabit() }, { own })
     }
 
     /** The thumb habit (where this person's finger lands, in key pitches), kept between sessions. */
@@ -126,7 +139,7 @@ class GlideHost(
     fun habitOrNull(): FloatArray? = loadHabit()
 
     /** [h] is the thumb habit (x, y in pitches), optionally followed by the touch map ([app.kestrel.core.input.glide.TouchField.toArray]); one line of numbers. */
-    fun saveHabit(h: FloatArray) { if (h.size >= 2 && h.all { it.isFinite() }) writeAtomically(habitFile, h.joinToString(" ")) }
+    fun saveHabit(h: FloatArray) { if (h.size >= 2 && h.all { it.isFinite() }) { val line = h.joinToString(" "); io.execute { writeAtomically(habitFile, line) } } }   // (R53: on the disk thread, in order)
 
     /**
      * Owner (M14): "ensure that any keyboard learning or data is saved and doesn't get removed or deleted by an app update". An update keeps the app's private files (same signing key, same package); on top of that
@@ -150,6 +163,8 @@ class GlideHost(
     }
 
     companion object {
+        /** R53: how many more times one keyboard size is set up after a set-up that failed. */
+        private const val PREPARE_RETRIES = 3
         /** One worker thread that exits after 20 s without work (core size 0: the queue starts it on demand). */
         fun idleThread(name: String): Executor = ThreadPoolExecutor(0, 1, 20, TimeUnit.SECONDS, LinkedBlockingQueue()) { r -> Thread(r, name).also { it.isDaemon = true } }
     }

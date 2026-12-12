@@ -1,13 +1,13 @@
-# CHECKPOINT 1823 — read me first, then TASKS.md
+# CHECKPOINT 1841 — read me first, then TASKS.md
 
-**Written:** 2026-12-10T06:43:52Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `ccr-1aea65d8-lrmn24` · **builds on:** `5ad1f8a` (this checkpoint is the commit after it)
+**Written:** 2026-12-11T04:03:41Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/swoop-review-verdicts-r53` · **builds on:** `239349ee2` (this checkpoint is the commit after it)
 
 ## Just done
-R51 done and shipped: gated swoop-v0.7.0-alpha26 (code 37), dispatched android.yml run 48489652998
+released swoop-v0.7.0-alpha27 (code 38), recorded
 
 ## Do this next
-wait until run 48489652998 conclusion=success (gh api repos/tjshea90/Keyboard/actions/runs/48489652998 --jq .conclusion), then bash tools/record-release.sh swoop-v0.7.0-alpha26 'Typing check keeps words and numbers in private tabs too (never passwords), up to 5000 entries; fixes a tapped word landing before a glided word when typing fast', then give owner https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha26 in plain words
+final report to owner; browser keyboard sync still owed in a session with the Browser repo
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
@@ -16,14 +16,14 @@ wait until run 48489652998 conclusion=success (gh api repos/tjshea90/Keyboard/ac
 
 ## Last ten checkpoints
 ```
-  5ad1f8a ckpt 1822: gated swoop-v0.7.0-alpha26 (ime code 37) and pushed it: handoff self-test, un
-  7457e0d ckpt 1821: pre-ship: Typing check keeps words and numbers in private tabs too (never pas
-  45e25b6 ckpt 1819: R51-1/2/3 coded: diary in private tabs + numbers + 5000; KeyboardPresenter la
-  dc7a9ba ckpt 1811: R51-1/2 coded+core tests green (diaryAllowed in FieldInfo, TypingLog digits+5
-  e0e37ac ckpt 1805: R51 written into TASKS (owner: typing check keeps private-tab words+numbers, 
-  e1a45e5 ckpt 1785: dispatched android.yml for swoop-v0.7.0-alpha25 (code 36): run id 48477760069
-  e7184da ckpt 1784: gated swoop-v0.7.0-alpha25 (ime code 36) and pushed it: handoff self-test, un
-  9849978 ckpt 1783: R50-1..6 DONE and green: :core 826 tests 0 failures, :ime 401 tests (1 real b
-  0f8998b ckpt 1778: R50-6 coded (not yet compiled): TypingLog.blocks/context + 2 core tests, Typi
-  3b68a12 ckpt 1774: R50-6 written into TASKS (owner: words in typed order with a time every ~20 w
+  287032958 ckpt 1840: gated swoop-v0.7.0-alpha27 (code 38) by hand: ship.sh's local suite step ca
+  d3516ec87 ckpt 1839: R53 note final + bump to alpha27 code 38
+  7f0a6d7f8 ckpt 1838: lab grep fix
+  9522b5047 ckpt 1837: R53 verdict note drafted (lab result pending)
+  2c5272483 ckpt 1836: R53 C13b paste + cursor through the lane
+  e267ab733 ckpt 1835: R53 C13 lane context read at the glide's turn (ime test added; CI lab check
+  af07778fa ckpt 1834: lab switch moved into android.yml (lab=true, compare_ref)
+  0a057201b ckpt 1833: R53 C4 capital letters in the shape network (lab pending) + lab.yml
+  217a25431 ckpt 1832: R53 C9/C10 file IO off UI/engine threads + setup retry committed (ime not c
+  cac52e7c7 ckpt 1831: R53 C11 KeysView side erase stop, C12 refused glide commit, committed
 ```

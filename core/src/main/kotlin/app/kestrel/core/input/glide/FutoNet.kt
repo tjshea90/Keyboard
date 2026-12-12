@@ -91,6 +91,23 @@ class FutoNet private constructor(private val w: Map<String, FloatArray>) : Emis
 
     override fun trajectory(xs: FloatArray, ys: FloatArray, ts: FloatArray, n: Int): FloatArray? = trajectoryOf(xs, ys, ts, n)
 
+    // R53: the weights looked up once, not by name (a string built and hashed for every tensor) on every glide
+    private val sgD1 = w.getValue("savgol.d1"); private val sgD2 = w.getValue("savgol.d2")
+    private val stemW = w.getValue("stem.w"); private val stemB = w.getValue("stem.b")
+    private val adapterW = w.getValue("adapter.w"); private val adapterB = w.getValue("adapter.b")
+    private val lambdaW = w.getValue("lambda.w"); private val lambdaB = w.getValue("lambda.b")
+    private val coeffW = w.getValue("coeff.w"); private val coeffB = w.getValue("coeff.b")
+    private class Block(w: Map<String, FloatArray>, i: Int) {
+        val dww = w.getValue("b$i.dw.w"); val dwb = w.getValue("b$i.dw.b")
+        val p1w = w.getValue("b$i.pw1.w"); val p1b = w.getValue("b$i.pw1.b")
+        val gg = w.getValue("b$i.grn.g"); val gbeta = w.getValue("b$i.grn.b")
+        val p2w = w.getValue("b$i.pw2.w"); val p2b = w.getValue("b$i.pw2.b")
+        val s1w = w.getValue("b$i.se1.w"); val s1b = w.getValue("b$i.se1.b"); val s2w = w.getValue("b$i.se2.w"); val s2b = w.getValue("b$i.se2.b")
+    }
+    private val blocks = Array(BLOCKS) { Block(w, it) }
+    // R53: the spatial read-out of the keys depends only on where the keys are, which is the same glide after glide: kept for the last key positions seen
+    private var phiKeys = FloatArray(0); private var phi = FloatArray(0)
+
     // scratch (one set per instance)
     private val feat = FloatArray(8 * T_IN)                  // channel-major: x, y, dx, dy, d2x, d2y, speed, heading change
     private val th = FloatArray(T_IN)
@@ -120,7 +137,7 @@ class FutoNet private constructor(private val w: Map<String, FloatArray>) : Emis
      * `sqrt(dx^2 + dy^2 + 1e-8)`, and the change of the (unwrapped) heading, its first derivative, clamped to +-2. Exposed for the tests.
      */
     fun features(xy: FloatArray): FloatArray {
-        val d1 = w.getValue("savgol.d1"); val d2 = w.getValue("savgol.d2")
+        val d1 = sgD1; val d2 = sgD2
         System.arraycopy(xy, 0, feat, 0, 2 * T_IN)
         conv7(xy, 0, d1, feat, 2 * T_IN); conv7(xy, T_IN, d1, feat, 3 * T_IN)
         conv7(xy, 0, d2, feat, 4 * T_IN); conv7(xy, T_IN, d2, feat, 5 * T_IN)
@@ -149,7 +166,7 @@ class FutoNet private constructor(private val w: Map<String, FloatArray>) : Emis
         java.util.Arrays.fill(stemIn, 0f)
         for (t in 0 until T_IN) for (c in 0 until 8) stemIn[(t + 3) * 8 + c] = f[c * T_IN + t]
         // stem: convolution 8 -> 128, 7 taps, zero padding 3, hardswish: one dot product of 56 inputs per output (the taps of one time step are contiguous in the padded rows)
-        val sw = w.getValue("stem.w"); val sb = w.getValue("stem.b")
+        val sw = stemW; val sb = stemB
         for (t in 0 until T_IN) {
             val xo = t * 8
             for (o in 0 until DIM) {
@@ -160,16 +177,12 @@ class FutoNet private constructor(private val w: Map<String, FloatArray>) : Emis
         }
         for (bi in 0 until BLOCKS) block(bi, DILATIONS[bi])
         // adapter: convolution 128 -> 256, 2 taps, stride 2 (T_IN -> T_OUT); the two taps of a frame are the 256 contiguous values of h at rows 2t, 2t + 1
-        NetOps.linear(h, 0, 2 * DIM, T_OUT, w.getValue("adapter.w"), w.getValue("adapter.b"), HEAD, 2 * DIM, ad, 0, HEAD)
-        val gw = w.getValue("lambda.w"); val gb = w.getValue("lambda.b")[0]
+        NetOps.linear(h, 0, 2 * DIM, T_OUT, adapterW, adapterB, HEAD, 2 * DIM, ad, 0, HEAD)
+        val gw = lambdaW; val gb = lambdaB[0]
         for (t in 0 until T_OUT) { var s = gb; val ao = t * HEAD; for (i in 0 until HEAD) s += gw[i] * ad[ao + i]; gate[t] = s }
-        NetOps.linear(ad, 0, HEAD, T_OUT, w.getValue("coeff.w"), w.getValue("coeff.b"), N_COEFF, HEAD, coeff, 0, N_COEFF)
+        NetOps.linear(ad, 0, HEAD, T_OUT, coeffW, coeffB, N_COEFF, HEAD, coeff, 0, N_COEFF)
         // spatial read-out: phi[key][u * 8 + v] = cos(pi u x) cos(pi v y)
-        val phi = FloatArray(k * N_COEFF)
-        for (kk in 0 until k) for (uu in 0 until 8) {
-            val cx = cos(PI * keys[2 * kk] * uu).toFloat()
-            for (vv in 0 until 8) phi[kk * N_COEFF + uu * 8 + vv] = cx * cos(PI * keys[2 * kk + 1] * vv).toFloat()
-        }
+        val phi = phiFor(keys, k)
         val out = FloatArray(T_OUT * (k + 1)); val z = FloatArray(k)
         for (t in 0 until T_OUT) {
             var mx = -1e30f
@@ -184,12 +197,24 @@ class FutoNet private constructor(private val w: Map<String, FloatArray>) : Emis
         return out
     }
 
+    /** The spatial read-out for the [k] keys in [keys]: worked out again only when the keys moved (the same numbers either way). */
+    private fun phiFor(keys: FloatArray, k: Int): FloatArray {
+        var same = phiKeys.size == 2 * k
+        if (same) for (i in 0 until 2 * k) if (java.lang.Float.floatToRawIntBits(phiKeys[i]) != java.lang.Float.floatToRawIntBits(keys[i])) { same = false; break }
+        if (same) return phi
+        val f = FloatArray(k * N_COEFF)
+        for (kk in 0 until k) for (uu in 0 until 8) {
+            val cx = cos(PI * keys[2 * kk] * uu).toFloat()
+            for (vv in 0 until 8) f[kk * N_COEFF + uu * 8 + vv] = cx * cos(PI * keys[2 * kk + 1] * vv).toFloat()
+        }
+        phi = f; phiKeys = keys.copyOf(2 * k)
+        return f
+    }
+
     private fun block(i: Int, d: Int) {
-        val dww = w.getValue("b$i.dw.w"); val dwb = w.getValue("b$i.dw.b")
-        val p1w = w.getValue("b$i.pw1.w"); val p1b = w.getValue("b$i.pw1.b")
-        val gg = w.getValue("b$i.grn.g"); val gbeta = w.getValue("b$i.grn.b")
-        val p2w = w.getValue("b$i.pw2.w"); val p2b = w.getValue("b$i.pw2.b")
-        val s1w = w.getValue("b$i.se1.w"); val s1b = w.getValue("b$i.se1.b"); val s2w = w.getValue("b$i.se2.w"); val s2b = w.getValue("b$i.se2.b")
+        val b = blocks[i]
+        val dww = b.dww; val dwb = b.dwb; val p1w = b.p1w; val p1b = b.p1b; val gg = b.gg; val gbeta = b.gbeta; val p2w = b.p2w; val p2b = b.p2b
+        val s1w = b.s1w; val s1b = b.s1b; val s2w = b.s2w; val s2b = b.s2b
         // depthwise convolution (7 taps, dilation d, zero padding 3 d, bias): u[t][c]
         for (t in 0 until T_IN) {
             val uo = t * DIM
@@ -204,14 +229,20 @@ class FutoNet private constructor(private val w: Map<String, FloatArray>) : Emis
         NetOps.linear(u, 0, DIM, T_IN, p1w, p1b, HID, DIM, v, 0, HID)
         for (t in 0 until T_IN) { val vo = t * HID; val go = t * HALF; for (o in 0 until HALF) g[go + o] = sigmoid(v[vo + o]) * v[vo + HALF + o] }
         // global response norm over time: root mean square per channel, divided by its mean over the channels
+        // (R53: walked time-major, the way the values lie in memory; every channel still adds its times in the same order, so the sums are the same to the bit)
+        java.util.Arrays.fill(gx, 0f)
+        for (t in 0 until T_IN) { val go = t * HALF; for (c in 0 until HALF) { val x = g[go + c]; gx[c] += x * x } }
         var mean = 0f
-        for (c in 0 until HALF) { var s = 0f; for (t in 0 until T_IN) { val x = g[t * HALF + c]; s += x * x }; gx[c] = sqrt(s / T_IN + GRN_EPS); mean += gx[c] }
+        for (c in 0 until HALF) { gx[c] = sqrt(gx[c] / T_IN + GRN_EPS); mean += gx[c] }
         mean /= HALF
-        for (c in 0 until HALF) { val nx = gx[c] / (mean + GRN_EPS); for (t in 0 until T_IN) { val x = g[t * HALF + c]; g[t * HALF + c] = gg[c] * (x * nx) + gbeta[c] + x } }
+        for (c in 0 until HALF) gx[c] = gx[c] / (mean + GRN_EPS)
+        for (t in 0 until T_IN) { val go = t * HALF; for (c in 0 until HALF) { val x = g[go + c]; g[go + c] = gg[c] * (x * gx[c]) + gbeta[c] + x } }
         // 1x1 reduction 256 -> 128 into y
         NetOps.linear(g, 0, HALF, T_IN, p2w, p2b, DIM, HALF, y, 0, DIM)
         // squeeze-excite on the time mean, then the residual
-        for (c in 0 until DIM) { var s = 0f; for (t in 0 until T_IN) s += y[t * DIM + c]; sq[c] = s / T_IN }
+        java.util.Arrays.fill(sq, 0f)
+        for (t in 0 until T_IN) { val yo = t * DIM; for (c in 0 until DIM) sq[c] += y[yo + c] }
+        for (c in 0 until DIM) sq[c] = sq[c] / T_IN
         for (o in 0 until SE) { var s = s1b[o]; for (c in 0 until DIM) s += s1w[o * DIM + c] * sq[c]; se1[o] = if (s > 0f) s else 0f }
         for (c in 0 until DIM) { var s = s2b[c]; for (o in 0 until SE) s += s2w[c * SE + o] * se1[o]; se2[c] = sigmoid(s) }
         for (t in 0 until T_IN) { val o = t * DIM; for (c in 0 until DIM) h[o + c] += y[o + c] * se2[c] }
