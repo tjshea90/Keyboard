@@ -1909,3 +1909,20 @@
 > - After a day of normal use, please send the Diagnostics text again. The lines that matter: how long the word takes after you lift, how often the shape model was asked and how long it took, and the new "4 cores" line.
 > - Tell me if the swipe trail or the keys ever stutter while you swipe. If they don't, the next step is to put the live guesses on all four cores too.
 <!-- sha:f80cbe48b97f -->
+
+## 2026-12-12T20:42:59Z
+> CLOUD-RESULT-BEGIN
+> Read-only check. I changed nothing and pushed nothing. The only commands were reads and one push dry run.
+> 1) Repositories: I can see one, `tjshea90/Keyboard`. It is public (private = false).
+>    - Tool: `gh api repos/tjshea90/Keyboard`.
+>    - Listing the account's repositories (`gh api user/repos`) is refused with HTTP 403. This session is bound to its configured repository only, so I can't say whether the account has others, private ones included.
+>    - CLAUDE.md names `tjshea90/Browser` and `tjshea90/LinkMeter`, but I did not check them. This session's GitHub access is limited to `tjshea90/Keyboard`.
+> 2) Checkout:
+>    - Default branch: `ccr-c57dc9d3-149psl`, from the GitHub API. There is no `main`. `origin/HEAD` is not set locally.
+>    - Current branch: `claude/effort-auto-gx8kk1`.
+>    - Last commit subject: `auto-checkpoint: 2026-12-12T20:42:45Z`.
+>    - `git push --dry-run origin HEAD:refs/heads/worker/test` was accepted. It reported `[new branch] HEAD -> worker/test`, so a real push of that new branch would be allowed. I did not create it.
+> Branch and commit names: no new branch or commit from me. The session's own branch already existed.
+> Nothing is left.
+> CLOUD-RESULT-END
+<!-- sha:a32d8aa235a7 -->
