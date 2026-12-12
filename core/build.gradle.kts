@@ -30,3 +30,7 @@ kotlin {
 dependencies {
     testImplementation(libs.junit)
 }
+
+// R42-7: the lab can load the 309 MB "large" language model into the test JVM: TEST_HEAP=3g ./gradlew ... (unset = Gradle's default; env is not a cache input, so use --no-build-cache and :core:cleanTest)
+tasks.withType<Test>().configureEach { System.getenv("TEST_HEAP")?.let { maxHeapSize = it } }
+

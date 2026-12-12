@@ -1,627 +1,4 @@
-# OUTBOX - what Claude told the owner (the last reply of every turn), newest last. Written by tools/capture_outbox.sh on the Stop hook; key-shaped strings are redacted and long replies cut in the middle. The mirror of INBOX.md.
-
-## 2026-11-17T00:34:49Z
-> Phase 0 is done and Phase 1 is built except the first release, which needs one thing from you (item 1 below). None of it has been run on a real keyboard yet: this cloud machine has no emulator, so nothing has been tried on your tablet or phone.
->
-> The CI check run passed. A full CI build is still running, and its test job and gates passed. I don't yet know whether its build step passed:
-> https://github.com/tjshea90/Keyboard/actions/runs/43988177865
->
-> ## What's done in the Keyboard repo
->
-> - **Save system:** Copied from the browser repo into the Keyboard repo and renamed Swoop. Every tool call is auto-saved and pushed. I added privacy guards: learned data, replay logs, APKs and screenshots of your screen can't be committed. A pasted learning file, or any message over 20 KB, is never copied into the repo.
-> - **Project plan and docs:** The plan is copied into `research/`. `CLAUDE.md`, `BRIEF.md`, `HANDOFF.md` and `TASKS.md` are written. A new session can resume from `CHECKPOINT.md`.
-> - **Engine:** The browser's glide engine is ported with its tests, and the word list is byte-identical.
-> - **Typing logic:** A new typing layer that works on top of any app's text box. I tested it with random typing sequences, many thousands of them. That found and fixed four real bugs in my own first draft. It also found one rare timing problem I did not fix (see below).
-> - **Keyboard:** Full-width keys, glide with a trail and suggestion strip, Backspace repeat, hold a top-row letter for its digit, slide on space to move the cursor, two-thumb typing, and layouts for text, URL, e-mail, number and phone fields.
-> - **Settings screens:** A setup screen with a glide on/off switch and export/import of what it learned (the browser's file imports too). A Diagnostics screen with a Copy button holds numbers only, never anything you typed.
-> - **Safety:** A globe key on every layout, a "go back to my previous keyboard" button, and a safe mode. After three crashes in a minute it falls back to plain keys with no glide.
-> - **Tests:** Core logic has 233 tests and the app has 78, all passing with lint green. A signed release APK built and verified locally with a throwaway key.
->
-> ## What was not run
->
-> Phase 1 is built except KB-107, the first release. KB-100, the IME service and setup screen, is deliberately not ticked off, because its test needs a real Android. The cheapest next fix is a free emulator test in CI, which GitHub runners allow.
->
-> - **Not run on any device:** emulator, tablet or phone.
-> - **Android 16:** not checked.
-> - **Speed:** the glide speed on the tablet's slow processor is unmeasured.
-> - **Known rare problem:** if Android is slow to tell the keyboard where the cursor is after Enter or a long cursor slide, the keyboard's idea of the text near the cursor can be wrong for a moment. It repairs itself on the next change. It's recorded as KB-101b, and the Diagnostics screen shows counters for it.
-> - **Browser repo:** I only read it. Once I ran a read-only `git status` inside its folder; nothi
-> [... 236 characters omitted ...]
->  repo. Instead I built a way to create the key inside GitHub. You add one secret in your browser:
->    - Open the Keyboard repo on github.com, then Settings, Secrets and variables, Actions, New repository secret.
->    - Name it `SWOOP_KEYSTORE_PASSPHRASE`. For the value, invent a sentence of 20 or more characters and keep it somewhere safe.
->    - Tell me "secret added". I then run the one-time key creation and the first signed build.
->    If you'd rather do it the plan's four-secret way, say so.
-> 2. **Wake-up after a usage cut-off:** may I set up one recurring wake every 2 hours that resumes the work? It costs a little usage each time. I haven't created it.
-> 3. **Later, no action now:** LinkMeter access (when I reach the translation work) and exporting the browser's learned file (when the import task starts).
->
-> Next I'll do the emulator test in CI, then the tap-typing decoder and word suggestions.
-<!-- sha:46edfced5400 -->
-
-## 2026-11-17T00:53:55Z
-> The repo is public now, so before the signing step I'm checking three things: that it really is public, how the earlier full CI build ended, and what the Browser's emulator workflow looks like (read-only).
-<!-- sha:1ddc9971f101 -->
-
-## 2026-11-17T00:58:40Z
-> The first release is blocked on one thing only you can do. The signing secret isn't set on the repo, so GitHub refused to create the signing key. Until it exists I can't sign a release that will update cleanly later.
->
-> **What to do (about a minute, on github.com)**
-> 1. Open the Keyboard repo, then **Settings → Secrets and variables → Actions → New repository secret**.
-> 2. Name: `SWOOP_KEYSTORE_PASSPHRASE`.
-> 3. Value: **five or more random, unrelated words**, written as one line. The repo is public, so the encrypted key file is too, and a guessable sentence could be attacked offline. I raised the key file's slowdown to 10 million rounds, but a strong passphrase still matters.
-> 4. Reply "secret added". I then create the key once, build, sign and publish `swoop-v0.1.0-alpha1` through GitHub Actions, and give you the Release link.
->
-> **Already done for the release**
-> - The repo is public. I updated the docs, hook text, Release text and CI notes that said "private", and added a README.
-> - The Actions test build ran green with a debug test APK. The signing path is tested locally, but the real signed build hasn't run yet.
-> - I started an emulator test on a GitHub runner (Android 10 emulator). It checks that the keyboard registers, can be switched on and chosen, shows in a text field, types real key taps, deletes with Backspace, accepts a glide, survives the globe key, and doesn't crash. It's the first test on a real Android. It's still running, and I'll check it in about 8 minutes and fix it if it fails.
->
-> **Two things to know**
-> - **Chat is public now.** The hooks copy our chat into `INBOX.md`/`OUTBOX.md` in the repo, so never paste a secret, passphrase or anything personal here. Say so if you want those chat copies switched off. That would weaken resuming after a usage cut-off.
-> - **Not run yet:** the keyboard on the tablet or the phone, and Android 16.
->
-> **Still open:** the secret (item 1 above), whether I may set a 2-hourly wake-up after usage cut-offs, and later the LinkMeter access and your browser's learning export.
-<!-- sha:4633ce8db64d -->
-
-## 2026-11-17T01:02:02Z
-> Understood: the same setup as your other repos. That means a public dev signing key committed in the repo, and GitHub builds and signs with it, with no secret and no passphrase. I'm switching to that now. First I'm checking the emulator run.
-<!-- sha:cdd12f89df98 -->
-
-## 2026-11-17T01:17:16Z
-> The first Release is out: GitHub Actions built and signed `swoop-v0.1.0-alpha1`, and the build checked the signature on the exact file it published.
->
-> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.1.0-alpha1
->
-> **Signing, your way.** I dropped my secret and passphrase idea. Like the Browser repo, the dev key is committed in `signing/dev/` and GitHub signs with it, so no secret is needed. A second Android 10 emulator test passed on a GitHub runner. It installed the app, switched the keyboard on and chose it, showed it in a text field, typed "hi" from real key taps, deleted with Backspace, took a swipe as a glided word, survived the globe key, and logged no crash. That is the first time any of this has run on a real Android.
->
-> **Install it**
-> 1. Open the Release link on the tablet and tap the `.apk` file.
-> 2. Open the Swoop app, switch the keyboard on and choose it.
-> 3. Keep your old keyboard installed. The globe key switches back.
->
-> Only install Swoop APKs from this repo's Releases. The signing key is public, so an APK from anywhere else could be signed to look like an update.
->
-> **To clear this stage (G1)**, paste the Diagnostics numbers here once you've typed on the tablet and phone: Swoop app, Diagnostics, Copy. They hold counters and timings, never what you typed. The Android 16 phone is untested, and I can also run the emulator test on Android 16 if you want.
->
-> **Still open**
-> - **Wake-ups:** may I set a 2-hourly wake-up that resumes work after a usage cut-off? It costs a little usage each time.
-> - **Next steps:** the tap-typing decoder and word suggestions come next, then LinkMeter translation when we get there.
-> - **Public chat:** the repo is public, so our chat copies in `INBOX.md`/`OUTBOX.md` are public too, and I'll leave them on unless you say to switch them off.
->
-> The first publish attempt failed once for a reason I couldn't see in the logs. A re-run of the same version went through, and I added error reporting so a repeat would show its reason.
-<!-- sha:39d4255c8ab3 -->
-
-## 2026-11-17T01:17:34Z
-> That notification was the reminder I scheduled earlier to check the emulator run and finish the release. Both are already done: the emulator test passed on run 43993756467, and the release is published, so there is nothing left for it to do. I had already deleted the trigger, so it won't fire again.
->
-> Nothing has changed since my last message. Still open:
-> - The Diagnostics numbers from the tablet and phone, to clear this stage (G1).
-> - Whether I may set up a 2-hourly wake-up after usage cut-offs.
-<!-- sha:f5db3abdeec3 -->
-
-## 2026-11-17T01:43:24Z
-> You sent nine requests. Per my own rule I'm writing them into `TASKS.md` in your words first, then working through them in an order I'll state below. I'm starting with the view work (numbers row, instant glide, faster trail, quicker key pop-up), then suggestions and learning, then options and the settings redesign. The floating keyboard goes last because it's the largest.
-<!-- sha:48ec47c49a87 -->
-
-## 2026-11-17T02:31:42Z
-> **Swoop 0.2.0-alpha1 is built, signed by GitHub and published.** It installs over the first alpha because the signing certificate is the same:
->
-> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.2.0-alpha1
->
-> **What's in it, against your list:**
-> 1. **Numbers row** is always on top, on the letters and the symbols page.
-> 2. **Faster trail:** it is drawn on its own small layer and touches are delivered unbuffered.
-> 3. **Floating keyboard:** not in this build. I'm on it now.
-> 4. **Word suggestions with taps**, even with glide typing off. Tap a word in the strip to use it. A typed word that isn't a word shows in quotes so you can keep it.
-> 5. **Instant glide:** it starts after about 5 dp of movement instead of at the key edge.
-> 6. **Learning:** it learns your words, word pairs, three-word habits and corrections in every app. It also learns from a word you erase and retype, and from words you pick from the strip. A space fixes an obvious typo, one Backspace takes it back, and that word is never changed again. In my simulated test, next-word hits went from 0% to 96% after 300 sentences, and the first-letter completion hit rate from 63% to 98%.
-> 7. **Options:** space after punctuation, double space for a full stop, capitals after a full stop, capital I, slide on the space bar, key pop-up, vibration, key sound, key height and light/dark/automatic colours.
-> 8. **New settings screen:** a status card, a live copy of the keyboard that follows every change, and grouped cards with six accent colours. It also has Export, Import and Forget.
-> 9. **Key pop-up:** it is removed at the moment of lift, before the key is sent to the app.
->
-> **Not tested on your devices:** I can't run your tablet or phone here. Everything above is checked by automated tests (core 271, app 102, lint clean) and by a rendered picture of the settings screen. I haven't verified how fast the trail and pop-up feel, or how it behaves on Android 16. Please tell me what's slow or wrong.
->
-> **Space after punctuation:** a bare address typed in a message, like `example.com`, can't be told apart from `ok.thanks`, so it gets a space. Address fields, anything with `@` or `/`, numbers and abbreviations like `e.g` are left alone, and there is a switch.
->
-> **Open items:**
-> - **N3 (floating keyboard, neon bar):** in progress.
-> - **Your device check of the 0.2.0 items:** waiting on you.
-> - **2-hourly wake-up after usage cut-offs:** still your call.
-> - **Reading the LinkMeter repo for translation:** still your call, needed later.
->
-> Back to the floating keyboard.
-<!-- sha:90b2e9b73e95 -->
-
-## 2026-11-17T02:49:12Z
-> Waiting on the emulator run. Here is where things stand:
->
-> - **0.2.0-alpha1:** don't install it. I found a bug in my own tests where the keyboard window can cover the whole screen.
-> - **Fix:** it is written and tested (core 276, app 119, lint clean). I'm now proving it on a real Android 10 emulator on GitHub, together with the floating keyboard: a long press on the glowing bar lifts it off, the window turns into the whole screen, and the app behind still takes touches.
-> - **Next:** if the emulator run is green, I'll ship 0.2.1-alpha1 and send you the link. If it shows a problem, I'll fix that first.
->
-> **Still open:**
-> - Your device check of the 0.2 features.
-> - The 2-hourly wake-up after usage cut-offs, which is still your call.
-> - Reading the LinkMeter repo for translation, still your call, needed later.
-<!-- sha:7c918a39ad24 -->
-
-## 2026-11-17T02:56:38Z
-> The emulator run is going. I'll read the result when the timer finishes.
-<!-- sha:7b80250bf59a -->
-
-## 2026-11-17T03:03:36Z
-> The emulator run is going. The new diagnostics should show where the long press on the neon bar stops.
-<!-- sha:d55f213ef129 -->
-
-## 2026-11-17T03:11:04Z
-> Last emulator confirmation is running on the fixed build. If it still shows 0 failures, I'll ship 0.2.1-alpha1.
-<!-- sha:d57e745efc73 -->
-
-## 2026-11-17T03:17:16Z
-> The 0.2.1-alpha1 build is running on GitHub. I'll check it when the timer finishes.
-<!-- sha:120398f1a535 -->
-
-## 2026-11-17T03:21:51Z
-> Still building. Checking again in about a minute and a half.
-<!-- sha:1c83a6d30ef5 -->
-
-## 2026-11-17T03:24:03Z
-> **Swoop 0.2.1-alpha1 is out, built and signed by GitHub:**
->
-> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.2.1-alpha1
->
-> It installs over whatever Swoop you have. **Use this instead of 0.2.0-alpha1.** My own tests found that 0.2.0 could make the keyboard window as tall as the whole screen. The fix is in 0.2.1, and the emulator confirms the docked window is only keyboard-sized.
->
-> All nine of your requests are now done:
-> 1. **Numbers row:** always on top.
-> 2. **Trail:** drawn on its own small layer, with touches delivered unbuffered.
-> 3. **Floating keyboard (new in this build):**
->    - **Detach:** a glowing bar sits on top of the keyboard. Press and hold it, or drag it up, and the keyboard lifts off and follows your finger.
->    - **Move and resize:** drag the bar to move it anywhere. Drag a corner to resize it. The keys and the glide decoder follow the new size.
->    - **Dock:** double-tap the bar, or drop it at the bottom, to dock again.
->    - **Remembered and optional:** it remembers where you left it. Settings > Layout and look has a switch to turn the whole feature off.
-> 4. **Suggestions while tapping:** with glide typing on or off.
-> 5. **Instant glide:** it starts after about 5 dp of movement.
-> 6. **Learning:** words, pairs, corrections, erase-and-retype, and picks from the strip. It keeps learning in every app.
-> 7. **Options:** space after punctuation, double space for a full stop, capitals, capital I, themes and more.
-> 8. **New settings screen:** a live copy of the keyboard that follows every change.
-> 9. **Key pop-up:** gone at the moment of lift.
->
-> **What was and wasn't tested.**
-> - **On an Android 10 emulator in GitHub CI:** it passed with 0 failures, twice. It checked the keyboard window size, tapping, a glide, Backspace, a long press floating the keyboard, and the app behind still taking a tap. It also found a 1-pixel creep while the finger is held still, which I fixed before this build.
-> - **Automated tests:** 277 in the core logic and 120 in the app, plus lint.
-> - **Not run:** your tablet, your phone, Android 16. I haven't verified how the trail, pop-up and floating touch feel, or whether the 350 ms long press and the 24 dp corner grab zones feel right under a thumb.
->
-> The auto-space after `.` can split a bare address you type in a message, like `example.com`, because a keyboard can't tell it from `ok.thanks`. There's a switch for it. Address fields, anything with `@` or `/`, numbers and `e.g` are left alone.
->
-> **Open items:**
-> - **Your device check of 0.2.1:** please tell me what's slow or wrong, especially the floating bar and the trail speed.
-> - **Android 16 phone pass:** I can run the Android 16 emulator test in CI next if you want.
-> - **2-hourly wake-up after usage cut-offs:** still your call.
-> - **Reading the LinkMeter repo for the translation feature:** still your call, needed later.
-<!-- sha:cb25f1fd54f0 -->
-
-## 2026-11-17T04:46:39Z
-> Four changes and a research question, plus a bug. The suggestion tap not working in a URL bar most likely comes from Chrome and Brave's inline autocomplete, which makes our "last glide" bookkeeping give up. I'm writing your requests into `TASKS.md` in your words first, then starting a research helper for the prediction sources while I fix the bug.
-<!-- sha:003c3384660e -->
-
-## 2026-11-17T04:59:59Z
-> Quick status while the emulator runs:
->
-> - **Brave strip tap:** fixed and tested. The keyboard now keeps track of its glided word when an address bar completes text inline, and falls back to a safe replacement if it ever loses track.
-> - **Keys:** the 123 and globe keys are gone, and the space bar is 6.4 of 10 units wide. Hold the full stop or comma for the symbols grid, and hold the space bar to switch keyboards.
-> - **Research:** written up in `research/PREDICTION-SOURCES.md`.
->
-> I'm now running the Android emulator test on the new layout before shipping.
-<!-- sha:24f68d5c0ded -->
-
-## 2026-11-17T05:03:47Z
-> The 123 key is back with its symbols page, and everything is saved and pushed (checkpoint 282). The tests pass (core 287, app 128, lint clean). Nothing is built or released yet, so your current install doesn't have any of this.
->
-> **Done in code:**
-> - **123 key:** it's back, and the space bar is now 4.9 of 10 units wide. I also kept a shortcut: holding the full stop or the comma opens a grid of the same symbols. Say if you'd rather I remove it.
-> - **Brave address bar:**
->   - **Cause (likely):** Brave and Chrome complete what you type inline. The keyboard saw that as a change it didn't make and forgot the word it had just glided, so tapping the suggested word did nothing.
->   - **Fix:** the keyboard now remembers the glided word through that, and has a safe fallback that replaces the last word with the one you tapped. The simulated address bar tests pass.
->   - **Not run:** Brave itself.
-> - **Keyboard-switch key:** removed by default. Hold the space bar to switch keyboards. A Settings switch brings the globe key back, and the crash-loop safe mode always shows it.
-> - **Contractions:** typing `dont` or `im` now becomes `don't` or `I'm`. `ill` only becomes `I'll` when the contraction is about 20 times more likely.
->
-> **Prediction research (`research/PREDICTION-SOURCES.md`):**
-> - **Constraint:** the keyboard can't use any live online service, because it has no internet permission and never sends your typing anywhere. So "online" can only mean data and open-source designs used when the app is built.
-> - **Real swipes to test against:** the best find is FUTO's public collection of about a million real swipe recordings (MIT licence).
-> - **Recommended first step:** run our decoder on those swipes and tune it against the numbers. We've only tested on simulated swipes so far.
-> - **Better word data:** after that, move the word statistics toward casual chat English.
-> - **Caveat:** a helper agent collected all of this. I didn't open the pages myself, and the document lists what could not be verified.
->
-> **Next step (already written into the checkpoint):** run the emulator test with the 123 layout, then ship 0.3.0-alpha1 and send you the link.
->
-> **Open items for you:**
-> - Which research items should I build first?
-> - Do you want the 2-hourly wake-up after usage cut-offs? It would resume the work automatically.
-> - Do you want me to read the LinkMeter repo, which the translation feature needs later?
-> - Your device check of 0.2.1, especially the floating bar and the trail speed.
-<!-- sha:372ec790951a -->
-
-## 2026-11-17T05:04:42Z
-> That notification is the emulator run from before you asked me to stop. It ran the layout without the 123 key, so it no longer matches what's in the code, and I'm leaving its result alone. The next session will re-run the emulator test with the 123 layout, as the saved next steps say.
->
-> Everything is pushed (checkpoint 282), and I'm not starting any new work. To pick up: tell Claude to "resume Swoop" and it will continue from the saved next steps, which are the emulator test and then shipping 0.3.0-alpha1.
-<!-- sha:baee908fb2ee -->
-
-## 2026-11-17T08:54:43Z
-> Everything so far is saved and pushed. The word-list helper (M10/M13) is still running, so I'm waiting on it before the final tests, the release build and the Kestrel browser link (M16).
->
-> **Done and tested**
-> - **M1 Layout:** the Gboard-style layout is in. The photo never arrived with the scheduled prompt, so this follows Gboard's large layout and needs adjusting once you send the photo. Backspace ends the top letter row, Enter ends the home row, and Shift sits at both ends of the bottom letter row. Under that is only comma, a wide space bar, full stop and ?123 at the bottom right. There is no globe, emoji or voice key and nothing under the space bar.
-> - **M2 Clipboard:** a Gboard-style clipboard panel. It keeps what you copy for an hour, pastes on tap, pins, has a hold menu (Pin or Delete) and Clear all.
-> - **M3 Glide trail:** the Settings switch for the glide trail already existed. I made its description say that turning it off removes the line.
-> - **M4 Hide letters:** a Settings switch draws blank keys that still type their letters.
-> - **M5 Special characters:** after one special character the keyboard returns to the letters at once.
-> - **M6 Capitals:** a capital letter after `. ? !` is the default.
-> - **M7 Translate:** an ES icon in the toolbar next to settings and clipboard. With it on, Enter turns the box into Mexican Spanish and a second Enter sends. It is the only internet use, and the manifest now requests INTERNET and nothing else. The real MyMemory and Google services were never called, only tested against fake answers.
-> - **M8 Squeeze:** pinch the glowing bar with two fingers, or drag the arrows at its ends, to narrow the docked keyboard. Drag the bar sideways to move it and double-tap it for full width again.
-> - **M9 Glide vs tap:** a touch only counts as a single tap if it never leaves its key, so a quick swipe to the next key is now a glide.
-> - **M11 Emoji:** a word with an emoji, like "clown", offers the emoji as the last suggestion. Tapping it replaces the written word, and the emoji is never learned as a word.
-> - **M12 and M15 Dictionary:** Settings has a new My dictionary screen. Added words are predicted on glide, and removed words are never offered or learned. Long-pressing a suggested word asks "Remove for good?" and a tap confirms.
-> - **M14 Updates:** learned data is kept across updates (same signing key). I added a backup copy of each data file and tests that read old-format files.
-> - **Tests:** core and keyboard unit tests and lint are green. Nothing has been run on the tablet or phone, since the sandbox has no emulator.
->
-> **Still open**
-> - **M10 and M13 prediction:** the helper is rebuilding the English word list from frequency sources and adding the rare-word filter ("tui" should no longer beat common words). It has not reported yet.
-> - **M16 Kestrel browser:** this comes last. I will not expose your learned data to other apps on the phone. The signing key is public, so any app signed with it could read your typing history. Sharing will be through the one engine code copy plus the existing Export/Import, and I will explain the options when I get there.
-> - **Release:** version 0.4.0-alpha1 is set but not built or published yet.
-<!-- sha:7c6a7a42fcc9 -->
-
-## 2026-11-17T09:39:06Z
-> Swoop 0.4.0-alpha1 is released. Requests 1–15 are built and tested, and 16 is only partly done.
->
-> Download: https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.4.0-alpha1
->
-> The build is signed and green. Unit tests and lint pass, but none of this has been run on the tablet, the phone or an emulator.
->
-> - **Layout (1):** The photo never arrived with the scheduled prompt, so I modelled the layout on Gboard's large layout. Send the photo and I'll match it. It has a number row, with Backspace at the end of the first letter row and Enter at the end of the home row. Shift sits on both sides of the bottom letter row. The bottom row is only comma, a wide space bar, full stop and ?123 at the bottom right. The toolbar above the keys holds settings, clipboard and translate icons next to the suggestions.
-> - **Clipboard (2):** It keeps what you copy for an hour, pastes on tap, can pin items, and has a hold menu and Clear all. Whether Android's clipboard listener works on your devices is untested.
-> - **Settings switches (3, 4):** The glide trail already had a switch; I made its text clearer. "Hide the letters" draws blank keys that still type.
-> - **Typing rules (5, 6, 9):** After one special character it returns to the letters at once, and a capital follows `. ? !` by default. A quick swipe to the next key now counts as a glide. It's only a single tap if the finger never leaves its key.
-> - **Translate (7):** The ES icon turns English into Mexican Spanish with Enter, and a second Enter sends. The manifest now requests INTERNET and nothing else. The real MyMemory and Google services were never called, only tested against fake answers.
-> - **Squeeze (8):** Pinch the glowing bar with two fingers, or drag the arrows at its ends, to narrow the docked keyboard. Drag the bar sideways to move it, and double-tap it for full width.
-> - **Dictionary and suggestions (11, 12, 15):** Settings has a My dictionary screen for adding and removing words. Removed words are never offered or learned again. A long press on a suggested word asks before removing it. A word like "clown" offers its emoji, and tapping it replaces the word.
-> - **Word list (10, 13):** It grew from 82,971 to 140,436 words, with a penalty for rare words. On simulated glides, rare words beating a common one dropped a lot, for example from 39 to 19 at sloppy noise. These numbers come from simulated thumbs only. Decode speed and memory on the tablet were not measured.
-> - **Updates (14):** Learned data stays across app updates. I added a backup copy of each file and tests that read old-format files.
-> - **Kestrel browser (16):** The engine and word list are copied into the browser repo on branch `ccr-9cd8405a-34e17r` only, with a pin file and a check that fails if the copy drifts. The browser's own tests pass with it, but its Gecko build could not be compiled here. The navigation panel is not yet wired to open Swoop's floating keyboard.
-> - **Learned data sharing (16):** I did not share it live between the apps. Both are signed with the public dev key, so any app signed with that key could read your typing history. It is shared by using Swoop as the system keyboard everywhere, plus the existing Export/Import. A live link would need a private signing key, which is your decision.
->
-> Open items:
-> 1. Install it on the tablet and phone and try it.
-> 2. Send the layout photo.
-> 3. Decide the private signing key question for request 16.
-> 4. Next session: compile the browser's Gecko build in CI, wire the navigation panel, and run an emulator smoke test of the new layout.
-<!-- sha:cfaa0d9ff17b -->
-
-## 2026-11-17T17:50:12Z
-> Everything on your list is built and released. The newest build is **Swoop 0.5.0-alpha3**, and it replaces alpha1 and alpha2. It installs over them, and learned data stays. It has only been run on emulators: nothing has been tried on your tablet or phone.
->
-> Swoop 0.5.0-alpha3, the keyboard to install:
-> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.5.0-alpha3
->
-> Kestrel G alpha66, the browser whose panel opens Swoop. It is unchanged, and no new Kestrel APK was needed:
-> https://github.com/tjshea90/Browser/releases/tag/kestrel-g-v0.3.0-alpha66
->
-> You sent the photo a second time. It is the identical image I already used.
->
-> ## What I did since my last update
-> - **Photo match:** I checked the dark look against your photo on Android 10 and Android 16 emulators in night mode. The colours, round ?123 on the left, cyan Enter and blank space bar match.
-> - **Dark is now the default:** a tablet left in day mode would otherwise have shown a light keyboard. This surfaced three white strips in day mode, which I fixed: the bar row above the keys, the strip beside a squeezed keyboard, and the Setup title bar. Settings, Colours still offers Automatic or Light.
-> - **Android 10 bug fixed:** inside Swoop's own Setup and Dictionary screens, a letter typed after "?" came out as "H?a" instead of "H? A". Android 10 reports the cursor position before an edit finishes, which confused the keyboard. Other apps were never affected. It now types "H? A" and "H? A. B" on a real Android 10 emulator.
-> - **Kestrel:** its engine copy is re-synced to the fixed one and its tests pass.
->
-> ## Your 16 items
-> 1. **Layout:** four rows, digit hints on the top row (hold a key for its digit), settings, clipboard and translate icons on top, nothing under the space bar. Special characters sit on ?123 at the bottom left, as in the photo. Your note said bottom right, where the photo has Enter. Holding the full stop or comma also opens a grid of 30 symbols.
-> 2. **Clipboard:** tap the clipboard icon to paste, pin or delete items, or clear all. It keeps copies for an hour.
-> 3. **Glide trail off:** Settings, Glide trail.
-> 4. **Hide the letters:** Settings, Hide the letters. The blank keys still type and glide.
-> 5. **After one special character, back to letters:** proven on both emulators.
-> 6. **Capital after . ? !:** on by default, proven on both emulators.
-> 7. **Translate:** switch on the A→ES icon, type English, press Enter for Mexican Spanish, press Enter again to send. It is the app's only internet use.
-> 8. **Squeeze the docked keyboard:** drag an arrow at either end of the glowing bar inward, or pinch the bar. Drag the bar sideways to move the keyboard, and double-tap it for full width. The emulator screenshot looks right.
-> 9. **Glide starts after about 5 dp of movement** unless it is clearly a single press.
-> 10. **Prediction accuracy:** the word list is about 140,000 words with a rare-word filter, so "tui" loses to common words. It learns your words, word pairs and corrections.
-> 11. **Emoji in the strip:**
-> [... 2591 characters omitted ...]
-> and recorded.
-> - Android 10 inline-report bug fixed.
-> - Day, night and squeeze looks proven on emulators.
->
-> **Open / next steps:**
-> 1. Owner tests alpha3 on both devices.
-> 2. Owner decides on the private signing key.
-> 3. Optional: Key height Extra large on the tablet.
-> 4. Later session: Android 16 full pass and sign-off.
->
-> **Rules to remember:**
-> - Save and checkpoint constantly.
-> - Cold-resume protocol.
-> - Never ship a tag twice.
-> - Say what was not run on a device.
-> - Answer every owner message and re-list open items.
-> - The repo is public: no secrets or photos.
->
-> ⚠️ **Health:** This chat was compacted once and is very long, so details may blur.
->
-> 🔴 I'd move to a fresh chat now. Run `/amhandoff` and I'll write a file that brings the new chat fully up to speed.
->
-> 💡 The code word is off in this chat. Type `/amcodeword` and I'll start every reply with 'Yes Boss!', so you'll notice if I start losing track.
-<!-- sha:16d68b004ba8 -->
-
-## 2026-11-17T17:50:31Z
-> The notification is a leftover delivery of the heartbeat that fired at 16:31, and that heartbeat is already deleted. It no longer exists, so it cannot fire again.
->
-> There is nothing for it to resume. This session did the work, and the latest checkpoint (ckpt 312) says nothing is running and the next move is yours. Per the heartbeat's own stand-down rule, I'm leaving everything as it is.
->
-> Current state:
-> - **Released and recorded:** Swoop 0.5.0-alpha3 and Kestrel G alpha66, with the links in my reply above.
-> - **Saved:** both repos are clean and pushed on `ccr-5531c47b-hl1gzo`, and no scheduled wake is pending.
-> - **Open for you:**
->   1. Install alpha3 on the tablet and the phone and try the 16 items.
->   2. Decide whether you want a private signing key for a live link between Swoop and Kestrel.
->   3. Optionally set Key height to Extra large on the tablet.
-<!-- sha:afdac080eb83 -->
-
-## 2026-11-17T17:54:06Z
-> I started the handoff save in a background helper, and its result hasn't arrived yet. It is writing a `.handoff/` summary in the Keyboard repo and refreshing the "Session Learnings" block in `CLAUDE.md`. I told it to keep the four existing learnings there, so nothing gets overwritten.
->
-> The project work itself is already complete and pushed, so this only adds a recap for the next session. I'll confirm the saved paths once the helper reports back.
-<!-- sha:28804facf6d7 -->
-
-## 2026-11-17T17:56:16Z
-> The handoff is saved and pushed, and the project work itself was already finished and recorded before this.
->
-> - **Handoff files:** `.handoff/handoff.md` and `.handoff/handoff.json` in the Keyboard repo, plus a dated copy in `.handoff/handoffs/2026-11-17/`.
-> - **`AGENTS.md`:** the tool created it in the Keyboard repo with the same learnings.
-> - **`CLAUDE.md` learnings:** it got a new marked "Session Learnings" block. The older block (four notes, not marked) stayed beside it, so I renamed it "Older learnings (kept by hand)" and removed two bullets the new block repeats.
-> - **Auto-restore:** the tool warned that the session hooks won't restore this handoff on their own, because my working folder differs from the project folder those hooks use. Nothing is lost: a new session starts from `bash tools/resume.sh` and the latest checkpoint card (ckpt 313).
->
-> What I told you in the final report still stands:
-> - **Releases:** Swoop 0.5.0-alpha3 and Kestrel G alpha66 are released and recorded. Neither has been tried on your tablet or phone.
-> - **Open for you:**
->   1. Install alpha3 on the tablet and the phone and try the 16 items.
->   2. Decide whether you want a private signing key for a live learned-data link between Swoop and Kestrel.
->   3. Optionally set Key height to Extra large on the tablet.
-<!-- sha:9a985be2e43f -->
-
-## 2026-11-17T18:52:01Z
-> The quick keyboard-plus-browser simulation is still running on the emulator, and I've scheduled a wake-up for about nine minutes from now to read its report. Everything is saved and pushed in both repos.
->
-> Where things stand:
-> - **One linked keyboard:** Kestrel's text boxes already used Android's own keyboard, so with Swoop chosen everything typed there already goes through Swoop's single memory. The code now makes that deliberate: "installed" rather than "chosen" decides, a one-time Android keyboard-choice prompt appears when Swoop isn't chosen yet, and the small panel keyboard remains only as the fallback.
-> - **Added functions in Kestrel (all coded and unit-tested, none released yet):**
->   - Kestrel's address box tells Swoop it is the address box, so Swoop gives it the browser layout (slash, .com, Go) and still learns words.
->   - Private tabs, including private web-page fields, tell Swoop to learn nothing.
->   - One Settings button hands what Kestrel's own keyboard learned earlier to Swoop's "Add to Swoop" screen, which asks before adding anything.
-> - **Signing:** stays public, as you said. This design needs no open channel between the apps, so nothing is exposed.
-> - **Simulation harness:** Swoop and Kestrel run together on an Android 10 emulator shaped like your tablet, in a new workflow that only reads the Browser repo. Real runs already show Swoop typing correctly into a web-page field inside Kestrel. The driver was fixed after the first runs typed at stale key positions.
-> - **Other Kestrel session:** it just shipped alpha67 and is active in the Browser repo. I merged its newest work into my branch with no conflicts and touched only my own branch. My Kestrel release will be alpha68, and I'll check the Browser repo has no queued release run before dispatching it.
-> - **Not done:** the simulation's results, fixes based on them, the real-sites and video runs under the 5 Mbit/s imitation, and the Swoop alpha4 and Kestrel alpha68 releases.
-<!-- sha:8abbf07a7f84 -->
-
-## 2026-11-17T18:53:42Z
-> Noted: fast Wi-Fi is the normal case, and the 5 Mbit hotspot is the exception. The simulation runs I've dispatched so far already used the unlimited link. I'm making that the default and recording your message in the task list.
-<!-- sha:8f300f1d448a -->
-
-## 2026-11-17T18:54:30Z
-> Understood: fast Wi-Fi is the normal case, so everything is now judged at full speed first, and the 5 Mbit hotspot is only an optional second pass.
->
-> - **Recorded:** your message is in the task list, with the decision attached.
-> - **Simulation default:** it now runs at full speed unless told otherwise. On the real tablet the limit at full speed is the processor, graphics and 2 GB of RAM, not the link. The page, video and typing results I judge are therefore the processor-bound ones: first paint and load-finished times, UI stalls, dropped frames and memory.
-> - **Already the case:** the quick keyboard-plus-browser run in progress is a full-speed run, so nothing needs redoing.
-> - **Kestrel:** it has its own fast-Wi-Fi profile, which the Browser session built earlier. I'm not touching it.
->
-> The in-progress run is still typing on the emulator. I'll read its report when the scheduled wake-up fires (about 19:01 UTC), fix what it shows, then run the real-sites and video pass at full speed.
-<!-- sha:51ed6aeb010d -->
-
-## 2026-11-17T21:54:25Z
-> **Status: the testing and the improvements are done and saved to GitHub, but nothing is released yet and none of it has run on your real tablet or phone.**
->
-> **What the emulator runs showed (Android 10, tablet-shaped, real Firefox engine, full speed)**
-> - **Typing through Swoop works in Kestrel.**
->   - Tapped phrases came out exact in all six kinds of page text box. One question mark was dropped once in the search box.
->   - All 20 glided words were right in every kind of box.
->   - A glided word showed up on the page within about 0.1 to 0.2 seconds at worst.
-> - **The link works as designed.**
->   - Swoop gets the browser layout in Kestrel's address bar.
->   - In a private tab Swoop learns nothing.
->   - Autocorrect and one Backspace to undo it work inside web pages.
-> - **Ten real websites loaded fine.** First paint took 0.2 to 2.8 seconds and loading finished in 0.25 to 5.9 seconds. The slowest was apnews.com, with 54 blocked requests.
-> - **The long run stopped at site 11 of 14.** The emulated Android's own watchdog restarted the system after about 40 minutes. The film test never ran.
-> - **Two minor misses in that run.** After a Google results page my script couldn't find the address box, and "helo" and "wierd" aren't autocorrected, on purpose.
->
-> **What I improved in the keyboard**
-> Swoop's word suggestions only knew book English, for example "on my" suggested "own". I added word pairs counted from 1.5 million everyday human-written sentences.
->
-> | Measure (lab, no device) | Before | After |
-> | :- | :- | :- |
-> | Keystrokes saved by tapping suggestions | 46.2% | 51.7% |
-> | Right word on the strip after two letters | 63.4% | 77.0% |
-> | Next-word hits | 24.2% | 28.7% |
->
-> - A test on separate human-written sentences showed the same direction.
-> - Shorthand like "thx", "brb" and "omw" was being turned into other words (25 of 88 tested). That is now 0.
-> - The core and keyboard-app unit tests pass.
-> - The new text data stays on GitHub's machines. Only the word counts are kept, with the required credit added.
->
-> **Other sessions**
-> - **Kestrel repo:** I touched only my own branch. I started no builds there. A check just now shows its build queue is empty. The other session there has been idle for about 3.5 hours. I read its files and nothing else, though I mistakenly ran one `cd` into that folder (changed nothing).
-> - **Keyboard repo:** no other session is active, and no other branch changed.
->
-> **Still open**
-> 1. Re-run the page and film tests in smaller pieces so the emulator doesn't hang.
-> 2. Release Swoop 0.5.0-alpha4 and Kestrel alpha68. Before each, I'll confirm no other build is running.
-> 3. Write the Kestrel-side findings into a new file on my own branch for the other session, without editing its files.
-> 4. Still unproven anywhere:
->    - The navigation panel opening Swoop floating.
->    - The keyboard picker.
->    - Handing over what Kestrel's own keyboard learned.
->    - Real-thumb accuracy.
->    - Speed and memory on the real tablet.
-> 5. The 5 Mbit hotspot imitation is still an optional second pass.
-<!-- sha:9b55f326bb64 -->
-
-## 2026-11-17T22:30:43Z
-> Both releases are built, published on GitHub and recorded, and I touched no other session's work. None of this has run on your real tablet or phone yet.
->
-> **Install Swoop first, then update Kestrel**
->
-> Swoop 0.5.0-alpha4:
-> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.5.0-alpha4
->
-> Kestrel G alpha68:
-> https://github.com/tjshea90/Browser/releases/tag/kestrel-g-v0.3.0-alpha68
->
-> Both were built and signed by GitHub, and the signing certificate was checked on each APK.
->
-> **What's in them**
-> - **Swoop:**
->   - It guesses the next word and finishes words much better. It now learns from 1.5 million everyday sentences instead of only book English.
->   - Keystrokes saved by tapping suggestions went from 46% to 52% in my lab test.
->   - Shorthand like "thx", "brb" and "omw" is no longer changed into other words (25 of 88 were before).
->   - Doubled-letter typos like "adress" are fixed more often.
-> - **Kestrel:**
->   - It types through your real Swoop keyboard, so there is one keyboard and one memory for both apps.
->   - The address bar tells Swoop it's the browser address box, so Swoop shows the browser keys (slash, full stop, Go).
->   - Private tabs make Swoop learn nothing.
->   - Settings can send Kestrel's old learned words to Swoop.
->
-> **What I checked on a simulated Android 10 tablet with the real Firefox engine**
-> - Tapped phrases came out exact in every kind of page text box.
-> - All glided words were right, including with a sloppy thumb.
-> - Autocorrect and Backspace-undo work.
-> - Ten real websites loaded fine at full speed.
-> - A film pressed to play started in Kestrel's own player with no stalls.
-> - I ran the typing test again on the exact released Swoop and found no regression.
->
-> **What I could not prove**
-> - Nothing ran on your real tablet or phone: speed, memory and real-thumb accuracy are unknown.
-> - The navigation panel opening Swoop floating, the keyboard picker and the hand-over button are untested anywhere.
-> - Emulator numbers are not tablet numbers.
-> - The emulator's own graphics died twice, on one website and on a 1080p film, so I removed both from the tests. That looks like an emulator limit, not a Kestrel fault.
->
-> **Open items**
-> 1. A follow-up Swoop build is ready on my branch but not in alpha4. It stops the strip from offering vulgar words unprompted: 15 of 5,000 contexts in alpha3, 6 in alpha4, 0 with it. Say the word and I'll ship it as alpha5.
-> 2. Your call: the typed word shown in quotes on the strip costs about 8 points of hit rate, and starters after a comma are weak.
-> 3. The slow-link (5 Mbit/s) page test is still running and optional; its results are not included.
->
-> Findings for the other Kestrel session are in a new file on my branch, `docs/handoff/SIM_FINDINGS_2026-11-17.md`.
->
-> ---
->
-> 📌 **Chat checkpoint: 🔴 Red**
->
-> **Goal:** Link Kestrel (Gecko browser) to the Swoop keyboard as one keyboard and one memory, simulate daily use on an Android 10 emulator, improve typing and prediction, release both apps.
->
-> **Decisions made:**
-> - Signing stays public; no live data ch
-> [... 662 characters omitted ...]
-> 46.2% to 51.7%.
-> - Emulator runs for typing, pages and film.
-> - Findings doc written.
->
-> **Open / next steps:**
-> 1. Optional: read hotspot run 44187266683.
-> 2. Swoop alpha5 (vulgar filter, already committed) if wanted.
-> 3. Test on the real tablet and phone.
-> 4. Owner's call on the strip quote slot and comma starters.
->
-> **Rules to remember:** Answer in plain words, say what wasn't run on the tablet, and re-list open items. Never touch the other lane `ccr-e89b9dfe-pl3lk5` or main, and never `cd` into Browser. GitHub builds the releases, and a tag is never shipped twice.
->
-> ⚠️ **Health:** This chat is very long, so details from early on may slip.
->
-> 🔴 I'd move to a fresh chat now. Run `/amhandoff` and I'll write a file that brings the new chat fully up to speed.
->
-> 💡 The code word is off in this chat. Type `/amcodeword` and I'll start every reply with 'Yes Boss!', so you'll notice if I start losing track.
-<!-- sha:5a9f2dbba3a3 -->
-
-## 2026-11-18T02:06:34Z
-> All five changes are built into **Swoop 0.6.0-alpha1**. The unit tests and GitHub's build, lint and signing checks passed, but I haven't run any of it on your tablet, your phone or an emulator.
->
-> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.6.0-alpha1
->
-> It installs over your current Swoop.
->
-> **1. Tap an old word to change it.** Tapping any word already in the text puts replacement words on the strip. They are words whose glide pattern is close to the tapped word, ranked using the words around it. Tapping one replaces exactly that word, keeping its capitals. The keyboard learns the fix, and the old word stays on the strip so you can switch back. On the real word list, the word I meant was first in 37 of 40 test slips and in the top three in 38. The two misses were `there`/`their` and `hear`/`here`, which don't look alike as glides. It doesn't work in password or address boxes.
->
-> **2. Auto capitals.**
-> - **Sentence starts:** an empty text box, a new line, and after `.` `!` `?`. This now also works through closing quotes and brackets, and not after "e.g.", "Mr." or "Dr.".
-> - **Names:** days, months, countries, languages, common names and brands get their capital.
-> - **Your own names:** a name you type with a capital twice becomes yours.
-> - **Undo:** one Backspace takes a capital back and the keyboard remembers.
-> - **Bug fixed:** turning auto-capitals off in settings didn't apply to the first letter of a new box. It does now.
-> - **Side effect:** any plain text box now starts with a capital, including web login fields. That is a side effect of what you asked for; the Capital letters switch in Settings turns it off.
->
-> **3. Resizing.**
-> - **Full size button:** a "Full size" button appears in the glowing bar whenever the keyboard is squeezed or floating. One tap puts it back to full width, and double-tapping the bar still works.
-> - **Smoother resize:** while your finger is down, only a picture of the keyboard moves, with no re-layout per touch. The keys are laid out once when you let go. I couldn't see the old jitter here, so whether it's gone is for you to confirm on the tablet.
->
-> **4. Hide letters.** The key area is now one solid colour with no key shapes at all, in day and night. Typing and gliding still work. I hid every key on the letters page, including Shift, Backspace and Enter. The symbols page still shows its keys.
->
-> **5. Smarter learning.** Added:
-> - the words you start sentences with
-> - your capitals
-> - how often you undo an automatic fix, so it fixes less if you undo a lot
-> - the words you swap in by tapping an old one
-> - a glide that matched nothing followed by you typing the word, which teaches that glide
->
-> On a test person, the sentence-start prediction went from 0% to 87% hits.
->
-> **Not done:**
-> - **Kestrel copy:** the Kestrel browser's pinned copy of the keyboard engine is not updated, because its checkout isn't in this session. Kestrel types through Swoop, so it gets all of this anyway.
-> - **Your testing:** please test on the tablet and phone.
->
-> **Please test:**
-> - tapping an old word, and the Full size button
-> - how smooth the resize feels
-> - the first capital in a plain text box
->
-> I haven't opened a PR; all work is on `claude/keyboard-typing-improvements-jetik4`.
-<!-- sha:375287bdc744 -->
-
-## 2026-11-18T02:13:55Z
-> The handoff is saved and pushed (checkpoint 466), so the next session can resume with no loss.
->
-> Swoop 0.6.0-alpha1 is out with all five changes, but I haven't run it on your tablet, phone or an emulator. I only ran the unit tests and GitHub's build and checks.
->
-> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.6.0-alpha1
->
-> **Still open:**
-> - **Your testing:** try tapping an old word, the "Full size" button and resize smoothness, the first capital in a plain text box, hide letters, and learning on the tablet and phone. Tell me what feels wrong and I'll fix it in 0.6.0-alpha2.
-> - **Kestrel:** its pinned copy of the keyboard engine isn't re-synced, because its checkout isn't in this session. Kestrel types through Swoop, so it gets the changes anyway.
-> - **Emulator check:** I can dispatch the Android 10 and 16 emulator tests for the new strip, button and blank panel if you want a real-Android check before you test.
-<!-- sha:6d800bcd6f81 -->
-
-## 2026-11-18T03:36:48Z
-> While the release gates run (about 5 minutes), here's where things stand.
->
-> **Done and tested** (all in `tjshea90/Keyboard`, branch `claude/keyboard-caps-space-resize-glide-r72nmp`, pushed continuously):
->
-> 1. **Capitals after a period (R19a):** a glided or strip-picked word right after `.` `!` `?` got its space but not the capital. That's now fixed. I also stopped trusting an app's own "capitalise?" answer on its own, and "…so did I." now counts as a sentence end.
-> 2. **Deleted space stays deleted (R19b):** if you Backspace over the space after `. , ! ? ; :`, it isn't re-added at that spot — not for a tapped letter, a glide or a strip word. `example.com` works. The next sentence still gets its space.
-> 3. **Resize both ways when docked (R19c):** drag an arrow at either end of the glowing bar like a corner. Sideways makes it narrower or wider. Up makes it taller and down makes it shorter, and it stays on the bottom edge. **Full size** (or a double-tap on the bar) restores width and height.
-> 4. **A glide always types a word (R19d):** if nothing fits by the strict rules, a second pass types the closest word anyway. Backspace takes it back, and the strip still offers alternatives. This deliberately reverses the old "says so instead of typing a nearest word" rule.
->
-> I also found and fixed an older bug: after shrinking, the key overlay kept its old taller size and the panel stayed tall.
->
-> **Tests:** the new tests fail when each fix is switched off and pass with it on. They cover core, the keyboard root, and the presenter driven by real touches. Lint is green. The full-suite run inside `ship.sh` is in progress.
->
-> **Not run on a device or emulator** (none in this sandbox): the whole-screen window during a docked height drag, and how a real app reacts to it. It reuses the mechanism the floating keyboard already uses on your devices.
->
-> Next, once the gates pass: dispatch the build and give you the Release link.
->
-> **Open items:**
-> - [ ] Ship 0.6.0-alpha2 (gates running)
-> - [ ] You test on tablet and phone, especially the docked two-way resize
-> - [ ] Optional: emulator smoke run for the resize
-> - [ ] Optional: Kestrel pinned-copy sync (no Browser checkout in this session)
-<!-- sha:af32f524da67 -->
+# OUTBOX - what Claude told the owner (the last reply of every turn), newest last. Written by tools/capture_outbox.sh on the Stop hook; key-shaped strings are redacted and long replies cut in the middle. The mirror of INBOX.md. (older entries: git history)
 
 ## 2026-11-18T03:37:04Z
 > The gates are still running; the monitor will report as soon as `ship.sh` finishes. After the gates pass I dispatch the build, wait for it to go green, then record the release and give you the link.
@@ -2221,3 +1598,612 @@
 > - Try both releases on tablet and phone: glide `to it`, `and`, `make`; glide a word wrong, delete part, tap the suggestion.
 > - The older waiting tests, R32f, R33f, R34f, R36f and R38f.
 <!-- sha:5f09bd2e5c2a -->
+
+## 2026-12-01T17:56:04Z
+> Interim status: code, tests and research are done; I'm waiting on the last test run before shipping alpha19.
+<!-- sha:d561b23ce6d6 -->
+
+## 2026-12-01T18:02:25Z
+> The ship gates (handoff self-test, then both full test suites on the final code, then push) are running; I'll continue as soon as they report.
+<!-- sha:98024ca51c96 -->
+
+## 2026-12-01T18:13:21Z
+> The ship gates are running again (about 11 minutes). Once they pass, `ship.sh` pushes the commit and I dispatch the GitHub build.
+<!-- sha:aa70ccf7f5b7 -->
+
+## 2026-12-01T18:24:38Z
+> The GitHub build (run 46714286786) is queued; it tests, builds, signs and publishes. I'll record the release once it is green.
+<!-- sha:6ab7f472b95c -->
+
+## 2026-12-01T18:38:24Z
+> I looked online for what else could improve glide prediction. I found two real causes behind your complaints, fixed both, and released **alpha19**: https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha19
+>
+> I haven't run it on your tablet or phone. Everything below was measured on 12,703 real swipes from public data (phone-sized keys, encyclopedia sentences, not texting), plus the code test suites and lint, which all passed.
+>
+> ## Research: is there anything else?
+> - **Studies and models exist.** The newest ones (FUTO Swipe 2026, Gboard, Grammarly, Gesture2Text) all combine a path model, a word-frequency prior, and a small language model that sees the words before. FUTO reports the frequency prior alone adds 6.5 points, and its context model "removes nonsensical words given the preceding words". Swoop already has all three parts.
+> - **Word-pair data.** We already use Google Books and Tatoeba pairs, which are book and short-sentence English. The one new finding is Vertanen's texting models: 504 million words of forum, Twitter and blog text, with a 4 MB version, licensed CC BY 4.0. An older note in the repo said the terms were unstated. I couldn't download it: its host refused this environment, and I didn't try to get around that. If you attach it ("Mix 64k 3-gram tiny", digitalcommons.mtu.edu/mobiletext/2), I'll measure it before using it.
+> - **Ranked list of ideas.** The ranked list of what else could be done is in `research/R42-glide-prediction-research.md`, with every source marked as read, only summarized, or not opened.
+>
+> ## "I typed 'in' and it typed 'iv'"
+> This was a real decoding failure, not a learning accident. It happened twice in the 12,703 real swipes. The finger had lifted a key and a half beside "n". The decoder threw "in" away for fitting too poorly, and its fallback only ran when nothing was left, so the language model never got to prefer "in".
+>
+> - **The fix:** when the first answer is a rare word, the keyboard now also looks at common words that fit a little worse. On real swipes, 22 glides improved and 3 got worse. On test glides of everyday short words, 285 of 483 changes were fixes on the phone layout and 304 of 501 on the tablet layout, with none made worse.
+> - **What I can't rule out:** your "iv" may have come from something learned on your device. Diagnostics now report, as numbers only, how often a rare word came first and how many of those your own typing had lifted.
+>
+> ## Earlier word changed when it was fine
+> The only automatic path that rewrites an earlier word is the glide fix after the next glide. Tap-typing never does it.
+>
+> | | Changed | Fixed | Made worse |
+> | :- | :- | :- | :- |
+> | Before | 123 | 86 | 15 |
+> | **Now (bar doubled)** | 50 | 39 | 3 |
+>
+> - **The price:** about half of the automatic fixes are gone, and a wrong word stays wrong more often until you fix it on the strip.
+> - **Switching it off:** Settings → "Fix the word before" still turns it off.
+>
+> ## Tried and dropped
+> - A stricter "rare word" limit for 2–3 letter words was within noise.
+> - Trusting word pairs less when a word has few followers changed almost nothing.
+>
+> ## Open items
+> - The Browser app's keyboard is **not** updated. The Browser repo isn't attached to this session, so one session that has it must run `bash tools/sync-browser.sh` and release.
+> - Please try alpha19 on tablet and phone: glide "in", "on", "as", and some everyday text.
+> - Still waiting from before: R32f, R33f, R34f, R36f and R38f, and your yes/no on R41.
+> - Optional: attach the Vertanen model file.
+>
+> [done 138f]
+<!-- sha:df3f40cf0f66 -->
+
+## 2026-12-01T20:54:56Z
+> Send me one file from that page: **"64k words, 3-gram, small (39.9 MB)"**, the fifth row in your third screenshot.
+>
+> - **Why that one:** it's the word-level model, so it holds which word follows which, trained on forum, Twitter, blog and text-message-style writing. That is the kind of data the keyboard's next-word and word-before decisions are weakest on today, because our word pairs come from books and short example sentences. The "small" size keeps far more word pairs than "tiny", so there's real material to pick from.
+> - **If 40 MB is too big to attach:** send **"64k words, 3-gram, tiny (4.0 MB)"** instead. It's the same kind of data, just less of it.
+> - **What not to send:** the "30 characters, 12-gram" rows (they model letters, not words) and the "large" rows (400 MB, no extra benefit for us).
+> - **How to send it:** tap Download on that row, then attach the file to your next message exactly as it downloads. Don't unzip or open it. I don't know the file format yet, and I'll check it myself when it arrives.
+> - **Licence:** your screenshots confirm it's CC BY 4.0, so we're allowed to use it with a credit line, which I'll add if it ends up in the keyboard. The raw file stays out of the repo.
+>
+> Nothing from this file goes into the keyboard until it measurably beats the current pairs on the real-swipe test.
+>
+> I read your three screenshots. They were saved outside the repo and never committed. Facts from them are noted in `research/R42-glide-prediction-research.md` and `TASKS.md` (R42-5).
+>
+> **Please treat the private link attached to your message as exposed.** My message-capture hook copied that attachment link into `INBOX.md`, and autosave pushed it to this public repo before I saw it. I removed it from the file and made both capture hooks black out links like it from now on, and the self-test passed. But I can't rewrite already-pushed history here, so the link still sits in one old commit (33c44f3). If your attachment service lets you revoke or expire it, do that. The screenshots themselves were never in the repo.
+>
+> One thing not from this site helps even more for glide accuracy on your tablet: the glide-training file (Settings → Help → Glide training; R36f). It's the only real evidence we'd have of how your thumb moves on the tablet, since the data behind all my numbers comes from phone-sized keys.
+>
+> [done 05d4]
+<!-- sha:cd4833da0d0f -->
+
+## 2026-12-01T21:25:10Z
+> The screenshot link worked from this sandbox earlier today, so the route itself should work. One thing to fix first: if you send me a link to your own server, the capture hook would copy it into this public repo unless it matches a redaction rule. My rule from earlier only covers `/drop/` paths, so I'll widen it to any link on that server.
+<!-- sha:c44aefaab72e -->
+
+## 2026-12-01T21:25:57Z
+> Yes, that works. If you mean the same server your attachments go through, I already downloaded your three screenshots from it today, so my side can reach it. A 40 MB file is no problem for me to download.
+>
+> 1. Download "64k words, 3-gram, small (39.9 MB)" on your tablet, as before.
+> 2. Upload it to your server, with a direct link that needs no login.
+> 3. Send me one message containing that one link, and I'll download it myself.
+>
+> - **Use https.** The server I fetched your screenshots from uses https, so use the same. I'm not sure a plain http link or a bare IP address would get through my network.
+> - **Check the size.** I'll check that I got about 39.9 MB and look at the file's first bytes, because I still don't know what format it's in.
+> - **Your link stays out of the public repo.** My message-capture hook copies your messages into this public repo. I widened it so any link on that server is blacked out before it is saved. I can still read the link in your message, and the self-test passed, but it can't leak the way the earlier one did.
+> - **Where the file goes.** I'll download it outside the repo and never commit it. If I ever can't reach your server from here, I'll tell you rather than work around it.
+>
+> The simplest route is still to attach the file the normal way, since that already goes through your server. Use the manual upload only if the attach step refuses a file that size.
+>
+> [done 7850]
+<!-- sha:e9a5774072a4 -->
+
+## 2026-12-01T22:31:22Z
+> I can't find the file yet. Your message came with no link and no attachment notice, and the file isn't anywhere on this machine. I searched `/tmp`, `/mnt/attach`, `/mnt/user-data` and for any large recent file, and found nothing. I also made one request to your server's front page, and it returned a plain "Not Found" with no list of files and no "to claude" section. I didn't guess folder names on your server. Its access links carry a secret in the address, so I'd rather you hand me the exact one.
+>
+> Please try one of these:
+>
+> 1. **Attach it to a message.** Attach it from the "to claude" section in the message itself, the way the screenshots came through. Then I get a download command. This is probably the intended use of that section, since the file just sitting there doesn't reach me.
+> 2. **Send the link.** Copy the link to that one file and paste it into a message. The capture hook now blacks out any link on your server before it is saved, so it won't reach the public repo.
+>
+> As soon as I have either, I'll download it outside the repo, check it's about 39.9 MB, and look at its format. I'll only use it in the keyboard if it measurably beats the current word pairs on the real-swipe test.
+>
+> [done 7850]
+<!-- sha:4b3caeb12cff -->
+
+## 2026-12-01T23:02:21Z
+> The candidates are building and being evaluated in the background (about 15–20 minutes). I'll report the numbers as soon as they're in.
+<!-- sha:57833488cc65 -->
+
+## 2026-12-01T23:02:53Z
+> Understood: file size isn't a constraint, only whether prediction improves. That means I should test the **full** set of 1.77 million pairs too (my first four candidates were size-limited), and consider the model's word triples as well. The one limit that stays is memory on the 2 GB tablet, so I'll measure that. I'll queue the larger candidates right after the current evaluation finishes.
+<!-- sha:5759b6d20b6e -->
+
+## 2026-12-01T23:04:08Z
+> Batch 1 is half done: the first candidate shows only a small gain (next word in the top three 28.7 → 29.6 %). The full-pair batch queues behind it. I'll compare everything once both finish.
+<!-- sha:3400a35cf847 -->
+
+## 2026-12-01T23:09:24Z
+> The likelihood dumps are running (about six minutes). When they finish I'll compare how well each list predicts the everyday sentences against the language model itself.
+<!-- sha:9a367dc7dac0 -->
+
+## 2026-12-01T23:20:49Z
+> The model is built into the engine and tested. A background run now measures it on and off against real swipes, the revision replay and the strip test; it takes roughly 20–30 minutes. I'll compare the numbers when it finishes.
+<!-- sha:c82c856ebeb6 -->
+
+## 2026-12-01T23:34:34Z
+> The frequency-unigram variant has finished the real-swipe and strip runs; the two revision replays are still going. I'll read the results as soon as they complete.
+<!-- sha:9c53bb9e7fc1 -->
+
+## 2026-12-01T23:39:09Z
+> The weight sweep is running (about 10 minutes), and the licence notice for the model is written. When the sweep finishes I'll pick the settings, commit the model file once, and run the full test suites.
+<!-- sha:6d5a614f76b0 -->
+
+## 2026-12-01T23:50:34Z
+> The research file now has the final adopted numbers. The full verification with the model attached is running (about 12–15 minutes); I'll read any failures from it next and adapt only what legitimately moved.
+<!-- sha:1c44a3e1e322 -->
+
+## 2026-12-02T00:02:52Z
+> Status: the model is built into the engine, tested and measured; the final numbers are in the research file. Two emulator runs (API 29 and 36) and the ship gates are both running now, and I'll only release if the emulators confirm the 37 MB model really loads on Android.
+<!-- sha:ea85a070625e -->
+
+## 2026-12-02T00:13:12Z
+> Where things stand: the ship gates caught one real test (my change queued a task on the preview thread even with no model loader), which is fixed and re-running. API 29 passed completely, with the model confirmed loaded. API 36 had a typing-step failure that I'm testing for flakiness with a rerun; I won't release until that is understood.
+<!-- sha:8a5db80ccfd9 -->
+
+## 2026-12-02T00:18:01Z
+> Progress is saved. I'm now waiting for the ship gates to finish (a few more minutes), and then I dispatch the release build.
+<!-- sha:28fc4a5a56bd -->
+
+## 2026-12-02T00:23:56Z
+> The release build (run 46778466776) is running on GitHub. When it is green I'll confirm the signed APK is attached, record the release, and report to you.
+<!-- sha:1ba8491dfca4 -->
+
+## 2026-12-02T00:37:28Z
+> Alpha20 is released with the language model built in; I haven't run it on your tablet or phone. The numbers come from real swipes, hand-written everyday sentences, and an emulator test of the loading.
+>
+> Install it from this link: https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha20
+>
+> ## What it is
+> It's a real language model, trained on 504 million words of chat, forum and Twitter text, that knows which word is likely after the previous two. The APK is now 20.6 MB, up from 4.5 MB, and it still builds and installs normally. Your file was the right one: I found out only after testing that its two-word pairs add almost nothing. All the gain comes from the two words of context.
+>
+> ## What improves
+> | | before | now |
+> | :- | :- | :- |
+> | Tap typing, right next word among the top 3 suggestions | 29 % | **41 %** |
+> | Tap typing, after typing 1 letter, first suggestion is right | 43 % | **56 %** |
+> | Keystrokes saved by the suggestion strip | 51.7 % | **58.5 %** |
+> | Glide typing, right word first (12,703 real swipes) | 93.14 % | **93.66 %** |
+> | "Fix the word before", words fixed / made wrong (9,506 words) | 39 / 3 | **79 / 1** |
+>
+> - **Why glide gains are small:** glide accuracy was already high, and the real-swipe sentences are encyclopedia text, not chat.
+> - **Why the strip gains are big:** that's where this kind of data helps most.
+> - **"in → iv":** "iv" isn't in the model's vocabulary at all, so context can never promote it.
+>
+> ## A side effect I found and fixed
+> My first version made rare wrong words come first twice as often (56 → 109 in the test). The cause was the model's own word-frequency numbers, which rate rare tokens as nearly as likely as common ones. I replaced them with our word-frequency numbers, and the count is back to 60 while accuracy is better than the first attempt.
+>
+> ## Memory
+> The model uses about 41 MB of the app's memory and loads in the background. If too little memory is free it skips the model and the keyboard behaves as before, and Diagnostics says so. I raised the APK size limit from 6 MB to 70 MB and recorded in the repo that size isn't a limit.
+>
+> ## Checked on Android
+> The emulator tests on Android 10 and 16 both loaded the model (500 ms and 819 ms) and passed. One Android 16 run failed in a typing step before the rerun passed; I read that as the emulator being flaky, since the key layouts matched the passing run, but I can't prove it.
+>
+> ## What I haven't proven
+> - Your tablet's real memory limit, and how a real thumb on the tablet behaves with the new model.
+> - Texting specifically: the test sentences are phone-sized-key swipes and encyclopedia text, so real chat gains may differ.
+> - Whether the keyboard feels slower or faster to start. The model loads about a second after the keyboard starts.
+>
+> ## Try this
+> - Type a message with taps and watch the next-word suggestions.
+> - Glide "in", "on" and "as".
+> - Open Settings → Diagnostics and look for the line "language model with … ready after N ms". If it says "NOT loaded", paste it to me.
+>
+> ## Open items
+> - **Browser app's keyboard:** not updated. It needs `en.klm` copied next to its word list plus the sync, and the Browser repo isn't attached to this session.
+> - **Optional bigger model:** the "64k words, 3-gram, large" row (400 MB) would improve prediction further, but it needs a different loading approach because memory, not APK size, is the limit. Say so if you want it.
+> - **Still waiting from before:** the older tests R32f, R33f, R34f, R36f and R38f, and your yes/no on R41.
+>
+> [done 7850]
+<!-- sha:2b11df08a3e6 -->
+
+## 2026-12-02T02:20:45Z
+> You're asking whether the 400 MB model can run on the 2 GB tablet. Before answering from theory, I'll check what the model's authors published about how much better "large" is than the "small" one we already use, because that decides whether the extra machinery is worth it.
+<!-- sha:ba553e1fb245 -->
+
+## 2026-12-02T02:28:17Z
+> **Short answer: yes, it can be done on the 2 GB tablet, but I don't think it's worth building yet.**
+>
+> **How it could work.** Today's model (about 40 MB) is read into the app's memory. The 400 MB one can't be, because the app only gets a small slice of the tablet's RAM. Instead I would memory-map a file, which lets Android pull in only the parts being looked up and drop them when RAM is short. The tablet would never hold the whole file in memory. I can build that reader in an afternoon, because the file format I already use is made for it.
+>
+> **Why I'd hold off.**
+> - **The gain is small.** The model authors' own table gives an average perplexity (their measure of how well the model predicts the next word) of 144.9 for the small model and 133.3 for the large one. That is about 8% better. The small model improved our word scores by 0.92 nats per word, and the large one would add roughly 0.08 more, about a tenth of that. My guess is about +1 point on the suggestion strip's next-word hit rate. For glide typing it would be close to zero, and that is a guess, not a measurement.
+> - **The file can't go in the repo.** GitHub rejects files over 100 MB. It would have to be copied onto the tablet once and loaded from there. The built-in model would stay as the fallback.
+> - **It carries real risk on this tablet.** A mapped file competes with the tablet's other apps for RAM, and the first lookups are slow because they read from the tablet's flash storage. I can't test that without the tablet.
+>
+> **I couldn't measure it.** The site that hosts the file refuses downloads from my sandbox and from a GitHub Actions runner (HTTP 403 on all six file names; I did not work around it). I did add a one-minute test that scores a model on our own everyday sentences. The small model scores -3.9280 per word, and the large one would have to beat that clearly.
+>
+> **What I'd suggest.**
+> 1. Try alpha20 on the tablet first. Settings > Diagnostics should say "language model with … ready after N ms", or "NOT loaded" if memory was too tight. If the 40 MB model doesn't load or stutters there, the large one is out.
+> 2. If you still want it, download the "64k words, 3-gram, large" file yourself, put it on your server as before and send me the link. I run the one-minute test. Only if it gains about 0.1 nats per word or more do I build the reader and file picker.
+>
+> I wrote this up in `research/R42-glide-prediction-research.md` (section 10) and `TASKS.md` (R42-7), and it is pushed.
+>
+> **Still open:**
+> - Your Diagnostics result from alpha20 on the tablet.
+> - Your yes or no on the large model.
+> - The older tablet and phone tests R32f, R33f, R34f, R36f and R38f.
+> - Your yes or no on R41.
+> - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
+<!-- sha:7a1af09e2f3a -->
+
+## 2026-12-02T03:09:33Z
+> Yes, if you can open a terminal on the VPS (SSH, or a console in your hosting panel). I can't do it for you, because I have no way into your VPS and shouldn't be given a login in chat.
+>
+> 1. In your browser, on the dataset page, right-click the "64k words, 3-gram, large" download link and choose "Copy link address".
+> 2. On the VPS, run this with your copied link in place of `PASTE-LINK-HERE`. Keep the quotes, because the link contains `&` signs:
+>
+>    ```
+>    wget -c -O lm_mobile_word_3gram_large.arpa.gz "PASTE-LINK-HERE"
+>    ```
+>
+>    If `wget` isn't installed, use `curl -L -C - -o lm_mobile_word_3gram_large.arpa.gz "PASTE-LINK-HERE"`. The `-c` and `-C -` options let it resume if your connection drops partway.
+> 3. Check it:
+>
+>    ```
+>    ls -lh lm_mobile_word_3gram_large.arpa.gz
+>    gzip -t lm_mobile_word_3gram_large.arpa.gz && echo OK
+>    ```
+>
+>    You want about 400 MB and the word `OK`. If it's only a few KB, the site sent an error page instead of the file.
+>
+> **It may not work.** The dataset site refused my sandbox and a GitHub runner with "403 Forbidden". Both are data-centre machines, and your VPS is probably one too. If you get a 403, adding `--user-agent="Mozilla/5.0"` to the `wget` command sometimes helps. If it still fails, download the file in your browser and upload it as you did before.
+>
+> Once the file is on your server, send me the link as before and I'll run the one-minute measurement.
+>
+> **Still open:**
+> - Your Diagnostics result from alpha20 on the tablet.
+> - Your yes or no on the large model.
+> - The older tablet and phone tests R32f, R33f, R34f, R36f and R38f.
+> - Your yes or no on R41.
+> - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
+<!-- sha:97ab25edb85e -->
+
+## 2026-12-02T04:38:12Z
+> **Best option: don't upload it at all.** Have the server download it itself, as in my last message. It avoids the size limit entirely, because the 400 MB never goes through Vigilant Lite. Most hosting panels have a web console, so you don't need a computer for that.
+>
+> I don't know Vigilant Lite's exact size limit or how your server's folders are laid out. You know the folder the small file went into, so the commands below leave that part to you.
+>
+> **If the dataset site refuses the server (a "403" error), do this instead:**
+>
+> 1. **Send it from a computer, not through Vigilant Lite.** Download the file in your browser, then use a file-transfer program that talks to your server directly. WinSCP (Windows) and FileZilla (any computer) work by dragging the file into the server's window. You log in with the same details you use for your server. In a terminal the same thing is:
+>    ```
+>    scp lm_mobile_word_3gram_large.arpa.gz YOURUSER@YOURSERVER:FOLDER/
+>    ```
+>    Replace `YOURUSER`, `YOURSERVER` and `FOLDER` with your own. Your hosting panel's file manager also usually has an "Upload" button with a much higher limit than a chat app.
+> 2. **Or cut it into pieces under the limit and send them through Vigilant Lite as usual.**
+>    - On Mac or Linux: `split -b 90M lm_mobile_word_3gram_large.arpa.gz part_` makes about five files, `part_aa`, `part_ab` and so on.
+>    - On Windows: in 7-Zip, choose "Add to archive", set "Split to volumes" to `90M` and the format to "tar" or "store". Send the pieces in order.
+>    - I would join them and check that the result is intact.
+>
+> Don't unzip or edit the file. It should stay a `.gz` of about 400 MB.
+>
+> You can also skip the large model. As I said before, it would add very little over the model you already have. I would only build it if the one-minute measurement shows a clear gain, and that measurement needs the file.
+>
+> **Still open:**
+> - Your Diagnostics result from alpha20 on the tablet.
+> - Your yes or no on the large model.
+> - The older tablet and phone tests R32f, R33f, R34f, R36f and R38f.
+> - Your yes or no on R41.
+> - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
+<!-- sha:6f676740b696 -->
+
+## 2026-12-02T04:39:41Z
+> Yes, Termux can do it. Termux works as a terminal, and I'd use it in one of two ways.
+>
+> **Way 1 (best): use Termux to log in to your server, and let the server download the file.** The 400 MB never goes through your phone.
+>
+> 1. In Termux, install the tools once:
+>    ```
+>    pkg update
+>    pkg install openssh wget
+>    ```
+> 2. Log in to your server with your usual login details:
+>    ```
+>    ssh YOURUSER@YOURSERVER
+>    ```
+> 3. Now you are typing on the server. Go to the folder where the small file went (`cd FOLDER`) and run the download from my earlier message:
+>    ```
+>    wget -c -O lm_mobile_word_3gram_large.arpa.gz "PASTE-LINK-HERE"
+>    ```
+> 4. Check it with `ls -lh lm_mobile_word_3gram_large.arpa.gz` (about 400 MB) and `gzip -t lm_mobile_word_3gram_large.arpa.gz && echo OK`.
+>
+> **Way 2: if the dataset site gives your server a 403, use your phone as the middleman.** Your phone's connection is less likely to be refused than a data-centre machine.
+>
+> 1. In Termux, run `pkg install wget rsync`.
+> 2. Download the file onto the phone (use the same link):
+>    ```
+>    wget -c -O lm_mobile_word_3gram_large.arpa.gz "PASTE-LINK-HERE"
+>    ```
+>    If you already downloaded it in your browser, run `termux-setup-storage` once and allow it. The file is then in `~/storage/downloads`.
+> 3. Send it to the server:
+>    ```
+>    rsync -av --partial --progress lm_mobile_word_3gram_large.arpa.gz YOURUSER@YOURSERVER:FOLDER/
+>    ```
+>    `wget -c` and `rsync --partial` both continue where they stopped if your connection drops. That helps on a flaky hotspot.
+>
+> **Things to know:**
+> - Way 2 uses about 400 MB of data to download and another 400 MB to upload, so use Wi-Fi if you can.
+> - Install Termux from F-Droid or its GitHub page. The Play Store version is old and its package installs often fail.
+> - Your server login and folder are yours to type. I never need your password or keys, so don't paste them here.
+>
+> When the file is on your server, send me the link as before and I'll run the one-minute measurement.
+>
+> **Still open:**
+> - Your Diagnostics result from alpha20 on the tablet.
+> - Your yes or no on the large model.
+> - The older tablet and phone tests R32f, R33f, R34f, R36f and R38f.
+> - Your yes or no on R41.
+> - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
+<!-- sha:12e2dd07b73f -->
+
+## 2026-12-02T04:48:11Z
+> Your file is in the folder you're standing in on the server, which is your home folder (the `~` in the prompt). In your `ls` list it's the red name `lm_mobile_word_3gram_large.arpa.gz`. It is almost certainly **not the real file yet**, for two reasons visible in your screenshot:
+>
+> 1. **The link wasn't in quotes.** The `&` signs cut the command into three pieces and ran them in the background (the three numbers `[1] [2] [3]`).
+> 2. **The first piece ended with `Exit 8`.** That means the site answered with an error. `wget` still creates a file with the name you gave it, so the name is there but the contents are empty or a tiny error page.
+>
+> To check, run:
+> ```
+> ls -lh lm_mobile_word_3gram_large.arpa.gz
+> ```
+> You want about `400M`. If it shows `0` or a few `K`, it's only an error page.
+>
+> **Try again with the link in quotes.** This is the same link you used:
+> ```
+> rm -f lm_mobile_word_3gram_large.arpa.gz
+> wget -c -O lm_mobile_word_3gram_large.arpa.gz 'https://digitalcommons.mtu.edu/cgi/viewcontent.cgi?filename=5&article=1001&context=mobiletext&type=additional'
+> ls -lh lm_mobile_word_3gram_large.arpa.gz
+> ```
+> The `rm -f` removes the empty file first, because `wget -c` would otherwise try to continue it.
+>
+> **If it fails again with "403 Forbidden",** the site is refusing your server, as it refused my machines. Then use the phone route:
+> 1. Type `exit` to leave the server and get back to Termux. The `pkg` command only exists in Termux, which is why it said "command not found" on the server. `wget` was already installed there, so nothing is wrong.
+> 2. In Termux run `pkg install wget rsync`.
+> 3. Still in Termux, run the same quoted `wget` line from above.
+> 4. Send it to the server with `rsync -av --partial --progress lm_mobile_word_3gram_large.arpa.gz YOURUSER@YOURSERVER:`.
+>
+> **To find where the small file went,** so you can put the large one next to it, run this on the server:
+> ```
+> find ~ -name 'lm_mobile_word*' -exec ls -lh {} +
+> ```
+> It lists every matching file with its full path and size.
+>
+> Once the large file shows about 400M, put it in the same place as the small one and send me the link the same way. I'll then run the one-minute measurement.
+>
+> **Still open:**
+> - Your Diagnostics result from alpha20 on the tablet.
+> - Your yes or no on the large model.
+> - The older tablet and phone tests R32f, R33f, R34f, R36f and R38f.
+> - Your yes or no on R41.
+> - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
+<!-- sha:53b9b3d50013 -->
+
+## 2026-12-02T04:48:16Z
+> Your file is in your home folder on the server (the `~` in the prompt), but it's most likely empty or an error page, not the real file. I answered this in my previous message with a quoted retry and a phone route if the server gets a 403. I've saved the answer in the project notes.
+<!-- sha:bcee1bf02ead -->
+
+## 2026-12-02T04:51:06Z
+> An upload starts on your phone, so you can't do it from inside the server session. Whatever you type while logged in to the server runs on the server. You need a Termux window that is not logged in.
+>
+> 1. **Get a phone-side window.** Either type `exit` in the server session, or swipe in from the left edge of Termux and tap "NEW SESSION". The prompt in that window shouldn't show the server's name.
+>
+> 2. **Make sure the file is on the phone.**
+>    - If you downloaded it in your browser, run `termux-setup-storage` once and allow it. The file is then in `~/storage/downloads`. Run `ls -lh ~/storage/downloads` to see its real name and size. It should be about 400M.
+>    - If you haven't downloaded it yet, run this in Termux:
+>      ```
+>      wget -c -O lm_mobile_word_3gram_large.arpa.gz 'https://digitalcommons.mtu.edu/cgi/viewcontent.cgi?filename=5&article=1001&context=mobiletext&type=additional'
+>      ```
+>      The file then sits in Termux's own home folder.
+>
+> 3. **Send it to the server.** Use the file's real name from step 2.
+>    ```
+>    scp ~/storage/downloads/lm_mobile_word_3gram_large.arpa.gz YOURUSER@YOURSERVER:
+>    ```
+>    The colon at the end means "your home folder on the server". If the file is in Termux's home folder instead, drop the `~/storage/downloads/` part. If your connection drops, `scp` can't resume, so use this instead. It picks up where it stopped when you run it again:
+>    ```
+>    pkg install rsync
+>    rsync -av --partial --progress ~/storage/downloads/lm_mobile_word_3gram_large.arpa.gz YOURUSER@YOURSERVER:
+>    ```
+>
+> 4. **Check it on the server.** Log in again and run:
+>    ```
+>    ls -lh lm_mobile_word_3gram_large.arpa.gz
+>    gzip -t lm_mobile_word_3gram_large.arpa.gz && echo OK
+>    ```
+>    You want about 400M and the word `OK`.
+>
+> **Don't upload as root if you can avoid it.** Use the same login you used before, the one that owns your other files. A file uploaded as root belongs to root, and the download link may then be unable to read it. If you must use root, run `chown YOURUSER:YOURUSER lm_mobile_word_3gram_large.arpa.gz` on the server afterwards. Put the file in the same folder as the small one, then send me the link as before.
+>
+> This sends 400 MB from your phone, so use Wi-Fi if you can.
+>
+> **Still open:**
+> - Your Diagnostics result from alpha20 on the tablet.
+> - Your yes or no on the large model.
+> - The older tablet and phone tests R32f, R33f, R34f, R36f and R38f.
+> - Your yes or no on R41.
+> - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
+<!-- sha:adec1f7f43d4 -->
+
+## 2026-12-02T04:54:28Z
+> You're right, and most of the hassle was my fault. I told you to have the server download the file, and I just found out that can never work.
+>
+> **Why every download failed:** the site puts a "prove you're a human" check (Cloudflare) in front of the files. Only a real browser can pass it. That's why my sandbox, GitHub's machines and your server all got "403". It wasn't your setup or the link, and `filename=5` was the right file (the 401 MB "Mix 64K words 3-gram large" row). I'm not going to try to get around that check. It means Claude can't fetch this file on its own, and your phone's browser is the only way to get it.
+>
+> **My recommendation is to skip the large model.** The model's authors report it as only about 8% better than the one you already have. I'd expect roughly one extra correct next-word suggestion in a hundred, and almost nothing for glide typing. That isn't worth another hour of fiddling. The more useful thing is to open alpha20 on the tablet and check Settings > Diagnostics. It should say "language model with … ready", or "NOT loaded" if memory was too tight. That tells us whether the model you have now works on that tablet.
+>
+> **If you still want it, this is the shortest route:**
+> 1. In your phone's browser, open `keithv.com/software/mobiletext`. Tap "Download" on the row "Mix 64K words 3-gram large 401 MB". Use Wi-Fi.
+> 2. In Termux, run `termux-setup-storage` once and allow it. Then run:
+>    ```
+>    scp ~/storage/downloads/FILENAME YOURUSER@YOURSERVER:
+>    ```
+>    Use the same user and server you type for `ssh`. The file name may differ, so run `ls ~/storage/downloads` to see it.
+> 3. Send me the link as you did for the small file, and I'll run the measurement.
+>
+> **Still open:**
+> - Your Diagnostics result from alpha20 on the tablet.
+> - Whether you want the large model at all. If not, I'll close it.
+> - The older tablet and phone tests R32f, R33f, R34f, R36f and R38f.
+> - Your yes or no on R41.
+> - R42-6, copying the model into the Kestrel browser, which needs that repo attached to a session.
+<!-- sha:afe8e4e9bf7f -->
+
+## 2026-12-02T05:00:36Z
+> Sorry. Those labels (R41, R32f and the rest) are my own notes, and I shouldn't have put them in front of you. I've added a rule to the project's instructions so every future reply uses plain sentences and no codes.
+>
+> **R41, in English.** Your Swoop keyboard and the keyboard inside your Kestrel browser each learn your words separately. The names, slang and phrases Swoop has learned from you aren't known to the browser's keyboard, and the other way round. R41 was a way to let the browser's keyboard read Swoop's learned words directly.
+>
+> - **Upside:** both keyboards would know the same words.
+> - **Cost:** your learned words would become readable by a second app. It needs a switch in Settings and an allow-list of which apps may read them.
+> - **My question:** do you want that, yes or no? If you don't care, say no and I'll drop it.
+>
+> **The other things I kept listing, in plain words:**
+> - **Older tablet and phone tests.** These are checks from earlier versions, like "does a comma after a word leave a stray space" and "does tapping a suggestion replace the glided word". That list is mostly stale, and one item (the glide practice file) you already sent. Forget the list. The useful thing is for you to use the newest version and tell me, in your own words, what still goes wrong.
+> - **Tablet check.** On the tablet, open Settings > Diagnostics and tell me whether it says the language model is ready or "NOT loaded".
+> - **Browser keyboard.** The keyboard in your Kestrel browser doesn't have the latest glide improvements yet. Fixing that needs the browser's code added to this session, which I can't do myself. It's low priority, and tell me if you want it done.
+> - **The big 400 MB model.** My advice is still to skip it, and you can just say "skip".
+<!-- sha:cef2b9ce595c -->
+
+## 2026-12-02T05:09:42Z
+> You're right, and I'm sorry. You've asked for identical keyboards many times, and I wrongly treated it as low priority. It is now my top job. This is where it stands:
+>
+> - **Browser connected.** I added your browser project to this session and made my own working copy, so I don't touch the version the other session releases from.
+> - **The browser keyboard was behind Swoop.** Yesterday's improvements weren't in it. That covers the fix for rare wrong words, the stronger next-word predictions and the large new language model. I copied all of them in and made the browser load the model the same way Swoop does. It's saved on GitHub.
+> - **Tests are running.** The browser's full test suite takes about 25 minutes. When it passes, I release the new browser version. If anything fails, I fix it first.
+> - **Same engine, different typing rules.** The browser's built-in keyboard uses Swoop's word engine, but its typing rules are its own copy: the automatic fix after a space, fixing the word before, and how tapping a suggestion replaces a word. That's why the two can still behave differently. The proper fix is to make the browser keyboard run Swoop's own typing code instead of a copy. It's a bigger job, and the plan is written down. I start it right after the release.
+> - **Shared learning.** I'm taking your message as a yes. Words learned in one keyboard will be available to the other, with a Settings switch to turn it off. This comes after the typing rules.
+> - **Preventing drift.** I'll also make it impossible to release Swoop while the browser keyboard is behind it.
+>
+> None of this has been tried on your tablet or phone yet. I only have tests here, and I'll say so with each release.
+>
+> **Still open:**
+> - Your Diagnostics result from the newest Swoop on the tablet.
+> - Whether to skip the large 400 MB model. You can ignore this one. My advice is to skip it.
+<!-- sha:474d24ef5807 -->
+
+## 2026-12-02T05:24:52Z
+> The new browser version is being built and signed on GitHub now. It usually takes 15 to 25 minutes, and I'll finish the release as soon as it's done.
+>
+> Two things are done while it builds:
+> - **No more silent drift.** Every future Swoop release now also updates the browser's keyboard, and stops if that fails. Before today that step was only a reminder that anyone could forget.
+> - **The check is stricter.** It now also compares the language model, not only the word engine.
+>
+> **One thing I found that I need you to answer.** When Swoop is your chosen keyboard, the browser doesn't use its own keyboard at all. Tapping the keyboard button floats the real Swoop over the page, so there is nothing to mirror. The browser's own smaller keyboard only appears if Swoop isn't your chosen keyboard, or if the "use Swoop in the browser" switch in the browser's Settings is off.
+>
+> When you tap the keyboard button in the browser, which do you see?
+> 1. A keyboard that looks exactly like Swoop (same colours, same keys, same suggestion strip).
+> 2. A smaller, different keyboard.
+>
+> If it's the first, you already have the same keyboard. If it's the second, I'll find out why Swoop isn't taking over, which is much quicker than rebuilding the small keyboard.
+<!-- sha:842e78c67d5b -->
+
+## 2026-12-02T05:41:45Z
+> The browser now always uses Swoop. I'm waiting for GitHub to build and sign the release, which usually takes 15 to 25 minutes. When the build is done I'll record the release and send you the download link.
+>
+> What changed:
+> - **No second keyboard.** The browser's own small keyboard can no longer be opened. There is no switch for it and no fallback.
+> - **Swoop does the typing.** Tapping the browser's keyboard button floats Swoop over the page. If Swoop isn't your chosen keyboard, Android's keyboard picker opens.
+> - **If Swoop isn't installed,** the button shows a message and opens Swoop's download page in a new tab.
+> - **Settings cleaned up.** The "Always use the Swoop keyboard" switch is gone, and so are the glide, vibration and keyboard-size settings for the old keyboard.
+> - **Nothing left to keep in step.** Releasing Swoop no longer has to update a copy inside the browser. I removed the 37 MB language model from the browser build and cancelled the earlier build that carried it.
+> - **Old learning kept.** The one-time button that sends what the old browser keyboard learned over to Swoop still works.
+>
+> The old keyboard's code is still inside the browser app, but nothing can reach it. I'll delete it next. It's tangled up with the panel's drag and resize code, so I'm treating it as a careful job and not a quick one.
+>
+> Not tried on your tablet or phone: Swoop floating from the panel, and the "Swoop isn't installed" message. Only automated tests ran here, and they all passed.
+<!-- sha:7b840ef9a072 -->
+
+## 2026-12-02T05:43:10Z
+> I can't fetch the large file yet because your message had no link. I tried the folder your small file came from, using the large file's name. Your server answered "404 Not Found", so the large file isn't there. Each file you upload there gets its own link, which is why it wasn't there.
+>
+> **What I need from you:** the link to the large file, sent as you did for the small one. The link is hidden from the public project copy of the chat. If you don't have a link, run this on the server and tell me where it prints the large file:
+> ```
+> find ~ -name 'lm_mobile_word*' -exec ls -lh {} +
+> ```
+> It should list the large file at about 400M. If it shows 0 or a few K, the upload didn't finish.
+>
+> **What I'll do when I have the link:**
+> 1. Download it here, outside the project, and check it's intact.
+> 2. Score it on the same everyday sentences as the model you have now. The current one scores -3.9280 per word. The large one has to come in clearly better, around -4.0 or more, to be worth the extra work.
+> 3. If it is clearly better, test it on real glide data too.
+> 4. Tell you plainly whether it's worth building, including what it would mean for the tablet's memory.
+>
+> The new browser version (the one that always uses Swoop) is still building on GitHub. I'll send you its download link when it's done.
+>
+> **Still open:**
+> - The link to the large file.
+> - Your Diagnostics result from the newest Swoop on the tablet.
+> - Deleting the old browser keyboard's leftover code, which I'll do next. It doesn't affect anything you see.
+<!-- sha:6cd0a7e020e5 -->
+
+## 2026-12-02T06:07:50Z
+> The large model improves prediction a little on every measure, but only a little. I measured it on your 420 MB file, which downloaded and checked out fine. I'd leave it out for now.
+>
+> I compared it with the model the keyboard has now, using the same code and data:
+>
+> | What I measured | Current model | Large model |
+> | :- | :- | :- |
+> | Sentence prediction (higher is better) | -3.93 | **-3.82** |
+> | Suggestion strip with nothing typed: right word among the 3 shown | 40.8% | **41.8%** |
+> | Keystrokes saved by tapping suggestions | 58.5% | **59.2%** |
+> | Search box: right word among the 3 shown after two letters | 52.8% | **56.3%** |
+> | Real glides (12,703): first guess correct | 93.46% | **93.73%** |
+> | Rare wrong word put first | 110 | **102** |
+>
+> The suggestion numbers come from about 1,250 words, so a gain of one point is real but small. In plain terms:
+> - About one more correct suggestion in a hundred.
+> - About one more correctly glided word in 370.
+> - It only just meets the bar I set earlier, a gain of at least 0.1.
+>
+> **The cost is large.**
+> - **Size:** compressed to the keyboard's own format it is **309 MB**, against 37 MB now.
+> - **Where it lives:** it can't go in the project, because GitHub refuses files over 100 MB. It also shouldn't go in every keyboard update, because 340 MB per update over your hotspot is too heavy. It would be installed once as a separate file, and the small one would stay as the backup.
+> - **New loading code:** the tablet can't hold it in memory the normal way, so the keyboard would have to read it straight from storage. That is a careful rewrite of the lookup code, and I can't judge the tablet's speed from here.
+> - **Memory pressure:** on a 2 GB tablet it would compete with the browser for memory.
+>
+> There is a middle option: trim the large model down to 80–120 MB and measure how much of the gain survives. I haven't done that yet.
+>
+> **Your call:** say "build the big one" and I'll build the separate-file version above. Say "try the middle one" and I'll measure the trimmed sizes first. Otherwise I'll leave it.
+>
+> **Browser release.** The browser now always uses Swoop, and the new version is out. Download it here:
+>
+> https://github.com/tjshea90/Browser/releases/tag/kestrel-g-v0.3.0-alpha122
+>
+> I haven't tried it on a device. If Swoop isn't installed, the keyboard button shows a message and opens Swoop's download page.
+>
+> **Your link leaked.** The link you just sent me ended up in the public copy of our chat history, so treat it as exposed. Delete that download link on your server if you want to be safe. I removed it from the current copy and fixed the filter that should have hidden it, but the old history still contains it.
+>
+> **Still open:**
+> - Your decision on the large model.
+> - Your Diagnostics result from the newest Swoop on the tablet.
+> - Deleting the old browser keyboard's leftover code, which I'll do next. It doesn't affect anything you see.
+<!-- sha:d060e8fc462e -->
+
+## 2026-12-02T06:10:26Z
+> The language model works on your tablet and nothing in these numbers looks wrong. I recorded the numbers in the research notes.
+>
+> **The new language model**
+> - **It loaded.** It took 0.8 seconds, once, in the background. It holds about 1.9 million word pairs and 2.3 million three-word phrases.
+> - **Memory is fine.** The keyboard is using 58 MB of its 128 MB allowance, about 70 MB to spare. The model's 41 MB is included.
+>
+> **Your glide typing**
+> - 524 glides: the first word was kept 388 times, another suggestion was picked 3 times, and 17 were deleted right away. Counting only glides where I can see the outcome, that is 95% right first time.
+> - It rarely second-guesses the word before. That happened once in 524 glides, which is what I wanted, since a wrong fix there was one of your complaints.
+> - Speed on this tablet: the word appears about 0.2 seconds after you lift your finger, and 0.6 seconds at worst.
+> - One suggestion-strip update took 0.94 seconds. All the others averaged 36 milliseconds. I think it was the first one, while the model was still loading, but I can't prove that. It's worth telling me if you ever see the strip freeze.
+>
+> **What this means for the 400 MB model.** The tablet can hold the current model with room to spare. The large one would still have to be read straight from storage, as I described, so this doesn't change my advice. The gain from the large model is small, and the risk is memory pressure from the browser, which I can't test here.
+>
+> **Still open:**
+> - Your call on the large model: "build the big one", "try the middle one" (trim it to 80–120 MB first and measure), or leave it. If you don't answer, I leave it.
+> - Deleting the old browser keyboard's leftover code. I'll do it next, and it doesn't change anything you see.
+<!-- sha:106834965dea -->

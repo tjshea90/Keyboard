@@ -562,10 +562,11 @@ class KeyboardPresenterTest {
         return r
     }
 
-    @Test fun aWordThatIsNotAmongTheDecodersReadingsButLooksLikeTheGlidedWordAndIsFarMoreLikelyReplacesIt() {
+    @Test fun aWordThatLooksLikeTheGlidedWordAndIsFarMoreLikelyReplacesIt() {
+        // (R42: the second look at a rare answer now lets a common look-alike into the decoder's own readings, so whether "and" is one of them is no longer fixed by this lexicon; the case where it is NOT
+        // is pinned with hand-made readings in core's LookAlikeFixTest. What the person sees is the same either way: one tap, "and" instead of "ave".)
         val r = aveGlide()
         val c = r.view.candidatesForTest(); assertTrue("and is offered: $c", c.contains("and"))
-        assertFalse("precondition: and is not one of the decoder's own readings of this glide: ${r.presenter.glideMoreForTest()}", "and" in r.presenter.glideMoreForTest())
         assertTrue("it is offered among the replacements (a side box), not as the next word in the middle: $c", c.indexOf("and") != 1)
         r.tapChip(c.indexOf("and"))
         assertEquals("ave is replaced, and is not added behind it", "and ", r.text)
