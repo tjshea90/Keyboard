@@ -35,6 +35,11 @@ class FieldInfo(
 ) {
     /** The keyboard may learn words, pairs and glide shapes from this field. */
     val learningAllowed: Boolean get() = kind != FieldKind.PASSWORD && !noPersonalizedLearning
+    /**
+     * R51 (owner 2026-12-10: "keep all typed words and numbers ... even when i use private mode in my kestrel browser"): the typing check (his own diary of what he types) also records in a field that asks for no personalised
+     * learning (a private tab); learning itself stays off there. Never recorded: a password field, and an address box (e-mail, web address: what is typed there is no language).
+     */
+    val diaryAllowed: Boolean get() = kind != FieldKind.PASSWORD && kind != FieldKind.EMAIL && kind != FieldKind.URL
     /** Tapped letters are shown as composing text (the app underlines the word; autocorrect works on it). Never in fields where a word is not a word. */
     val composingAllowed: Boolean get() = !noSuggestions && (kind == FieldKind.TEXT || kind == FieldKind.SEARCH || kind == FieldKind.OMNIBOX)
 }

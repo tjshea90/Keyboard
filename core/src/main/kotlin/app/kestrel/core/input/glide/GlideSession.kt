@@ -62,6 +62,8 @@ class GlideSession(
     private fun show(words: List<String>) { shown = words; ui?.showCandidates(words) }
 
     private fun learnAllowed() = controller.field.learningAllowed
+    /** R51: the typing check is on and the field may be recorded (every field but a password, a private tab included: learning is off there, the diary is the owner's own). */
+    private fun diaryOn() = log != null && controller.field.diaryAllowed
 
     /** The context for the next glide (and its live previews): the two words before the cursor. */
     fun context(): Pair<String?, String?> = controller.previousTwo()
@@ -185,7 +187,8 @@ class GlideSession(
             g.learn(pendingPrev, word, 3f, pendingPrev2, old, 1f)
         }
         g?.stats?.onPicked(); g?.stats?.onStripReplaced(fix = !viaGuess, rescued = true)
-        if (learnAllowed()) { g?.accepted(word, pendingSerial) { h -> habitChanged(h) }; log?.record(word, TypingLog.How.GLIDE, TypingLog.Kind.GLIDE_PICKED, old) }
+        if (learnAllowed()) { g?.accepted(word, pendingSerial) { h -> habitChanged(h) }; }
+        if (diaryOn()) log?.record(word, TypingLog.How.GLIDE, TypingLog.Kind.GLIDE_PICKED, old)
         glidedNow = word; glidedAt = now()
         return true
     }
@@ -216,7 +219,9 @@ class GlideSession(
             Key.Backspace -> if (controller.lastGlide != null) {        // right after a glide: the word was wrong
                 lastDeleted = pendingWord ?: topGuess; deletedAt = now(); pendingWord = null; pendingGuessed = null; afterUndo = true
                 engine()?.stats?.onUndone()
-                if (learnAllowed()) { engine()?.glideDeleted(lastDeleted); retypeWatch = true; retypeLetters = 0; retypeAt = deletedAt; lastDeleted?.let { log?.deletedGlide(it) } }
+                if (learnAllowed()) engine()?.glideDeleted(lastDeleted)
+                if (learnAllowed() || diaryOn()) { retypeWatch = true; retypeLetters = 0; retypeAt = deletedAt }
+                if (diaryOn()) lastDeleted?.let { log?.deletedGlide(it) }
             }
             Key.Shift, Key.ToLetters -> {}                                // the text does not change
             else -> { confirmPrevious(); if (key is Key.Ch) afterUndo = false }   // typing on, the symbols page or Go: the glided word stays
@@ -252,14 +257,16 @@ class GlideSession(
     private fun finishRetype() {
         if (!retypeWatch) return
         retypeWatch = false
-        if (retypeLetters < 2 || now() - retypeAt > RETYPE_MS || !learnAllowed()) return
-        controller.previousWord()?.let { engine()?.retyped(it); log?.resolveDeleted(it) }
+        if (retypeLetters < 2 || now() - retypeAt > RETYPE_MS) return
+        val meant = controller.previousWord() ?: return
+        if (learnAllowed()) engine()?.retyped(meant)
+        if (diaryOn()) log?.resolveDeleted(meant)
     }
 
     /** R50: a glided word that stayed in the text, for the typing check: kept as the first guess, picked over it, swapped by the next word, or the retry of a deleted glide (that deleted entry then says what was meant). */
     private fun logKept(w: String) {
         val l = log ?: return
-        if (!learnAllowed()) return
+        if (!controller.field.diaryAllowed) return
         val first = pendingFirst
         if (afterUndo && l.resolveDeleted(w)) return
         val kind = when {

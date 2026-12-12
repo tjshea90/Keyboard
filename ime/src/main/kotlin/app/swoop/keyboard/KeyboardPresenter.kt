@@ -33,7 +33,41 @@ class KeyboardPresenter(
     private val post: (Runnable) -> Unit,
     stats: app.kestrel.core.input.editor.InputStats = Engine.inputStats,
     now: () -> Long = { SystemClock.uptimeMillis() },
+    /** R51: runs something on the UI thread after a delay (the watchdog of [lane]); the default does nothing, so a test or a caller without a timer simply has no watchdog. */
+    private val postLater: (Runnable, Long) -> Unit = { _, _ -> },
 ) : KeysView.Listener, GlideSession.Ui {
+    // ------------------------------------------------------------------ R51: events in the order the finger made them
+    /**
+     * R51 (owner 2026-12-10: "sometimes if i type fast a strange glitch happens that enters the second word before the first word that i typed in"): a glide's word is read on the engine thread and put in when the answer is
+     * posted back, a moment after the finger lifted. A key or a strip tap that came in meanwhile used to be handled at once, so the NEXT word (a tapped "a", "to", a space) went into the text BEFORE the glided word, which
+     * then landed behind it. Now the glide takes its place in this queue when the finger lifts, and every key and strip tap behind it waits until its word is in (a few tens of milliseconds); with nothing waiting, an event is
+     * handled at once, as before. A glide whose answer never comes is given up after [LANE_STALL_MS] so typing can never freeze. UI thread only.
+     */
+    private class Step(var action: () -> Unit, var ready: Boolean, val at: Long) { var cancelled = false }
+    private val lane = ArrayDeque<Step>()
+
+    private fun inOrder(run: () -> Unit) { if (lane.isEmpty()) run() else lane.addLast(Step(run, true, clock())) }
+
+    /** Runs the steps at the front of the queue that are ready (a waiting glide stops the line). */
+    private fun pump() {
+        while (true) {
+            val s = lane.firstOrNull() ?: return
+            if (!s.ready) return
+            lane.removeFirst()
+            if (!s.cancelled) s.action()
+        }
+    }
+
+    /** The field is gone (or changed): what waits for it is dropped, a late glide answer is ignored. */
+    private fun dropLane() { for (s in lane) s.cancelled = true; lane.clear() }
+
+    /** The stall check: the glide at the front has not been answered for [LANE_STALL_MS]: it is given up (its word never comes) and the keys behind it go on. */
+    private fun unstick(step: Step) {
+        if (step.ready || step.cancelled) return
+        step.cancelled = true; step.ready = true
+        pump()
+    }
+
     val controller = InputController(InputConnectionBridge(connection), stats)
     private var glideOn = false
     private val session = GlideSession(controller, { if (glideOn) glide.engine else null }, now) { h -> if (!safeMode) glide.saveHabit(h) }
@@ -247,6 +281,7 @@ class KeyboardPresenter(
         translateBox = box; viewLeft = false; autoOffNotice = false
         if (Diag.enabled) Diag.d("startInput kind=${field.kind} noLearn=${field.noPersonalizedLearning} noSuggest=${field.noSuggestions} caps=${field.capsFlags} action=${field.imeAction} pkgIsKestrel=${info.packageName?.startsWith("app.kestrel.browser") == true} omnibox=${FieldInfos.hasOmniboxOption(info.privateImeOptions)}")     // (debug builds: facts only, never text)
         session.settle(); learner.settle()
+        if (!restarting) dropLane()
         val st = Settings(context)
         typingLog = if (safeMode) null else glide.typingLog(st.typingCheck); session.log = typingLog
         controller.autoCapsOn = st.autoCaps; controller.sentenceCaps = st.autoCaps          // (before the field starts: its first Shift state already depends on them)
@@ -287,7 +322,7 @@ class KeyboardPresenter(
         if (offNotice && !safeMode) onTranslateMessage(context.getString(R.string.translate_auto_off))
     }
 
-    fun finishInput() { translateLeft(); session.settle(); learner.settle(); suggestSeq++; emailLearner.finishField(); saveEmailsIfChanged(); controller.finishInput(); typingLog?.flush(); if (!safeMode) glide.engine.saveLearned() }
+    fun finishInput() { dropLane(); translateLeft(); session.settle(); learner.settle(); suggestSeq++; emailLearner.finishField(); saveEmailsIfChanged(); controller.finishInput(); typingLog?.flush(); if (!safeMode) glide.engine.saveLearned() }
 
     /** The keyboard went off the screen (Back, another app or tab, the screen turned off, a rotation): R34e, translating that was on is over; the strip says so the next time the keyboard shows. */
     fun inputViewFinished() { translateLeft(); viewLeft = true }
@@ -323,6 +358,11 @@ class KeyboardPresenter(
     override fun onDeleteWord() { deleteWordPending = true; try { onKey(Key.Backspace) } finally { deleteWordPending = false } }
 
     override fun onKey(key: Key) {
+        val wholeWord = deleteWordPending
+        inOrder { val before = deleteWordPending; deleteWordPending = wholeWord; try { handleKey(key) } finally { deleteWordPending = before } }
+    }
+
+    private fun handleKey(key: Key) {
         userMoved = false
         if (key is Key.Ch || key == Key.Backspace) dismissClip()
         session.beforeKey(key)
@@ -587,17 +627,27 @@ class KeyboardPresenter(
         session.glideLifted()
         val (p2, p1) = session.context()
         val practice = practiceBox
+        val step = Step({}, false, clock())                                                                         // R51: this glide's place in the line: what is typed after it waits for its word
+        lane.addLast(step)
+        postLater(Runnable { unstick(step) }, LANE_STALL_MS)
         glide.engine.decode(xs, ys, count, p1, p2, ts) { res: GlideResult -> post(Runnable {
-            session.onDecoded(res, p1, p2); view?.setShift(controller.shift)
-            if (practice) {                                                                                          // (R34a2: the prompted word's glide, nothing else)
-                val offered = res.candidates.take(3).map { it.text }
-                val asked = Practice.sink?.glide(xs, ys, ts, count, offered, view?.glideKeys(), view?.width ?: 0, view?.height ?: 0, p1, p2)
-                if (asked != null && !safeMode) glide.engine.teach(asked, offered.firstOrNull(), res.serial, { h -> glide.saveHabit(h) })   // R36: the Glide training lets the keyboard learn this hand from a word it asked for
+            if (step.cancelled) return@Runnable                                                                       // the field changed or the answer took too long: nothing is put in now
+            step.action = {
+                session.onDecoded(res, p1, p2); view?.setShift(controller.shift)
+                if (practice) {                                                                                      // (R34a2: the prompted word's glide, nothing else)
+                    val offered = res.candidates.take(3).map { it.text }
+                    val asked = Practice.sink?.glide(xs, ys, ts, count, offered, view?.glideKeys(), view?.width ?: 0, view?.height ?: 0, p1, p2)
+                    if (asked != null && !safeMode) glide.engine.teach(asked, offered.firstOrNull(), res.serial, { h -> glide.saveHabit(h) })   // R36: the Glide training lets the keyboard learn this hand from a word it asked for
+                }
             }
+            step.ready = true
+            pump()
         }) }
     }
 
-    override fun onCandidate(word: String) {
+    override fun onCandidate(word: String) { if (word.isNotEmpty()) inOrder { handleCandidate(word) } }
+
+    private fun handleCandidate(word: String) {
         if (word.isEmpty()) return
         emailLabels[word]?.let { if (emailShown.isNotEmpty()) { pickEmail(it); return } }
         if (word in glideNextShown && controller.lastGlide != null && !session.looksLikeFix(glideRaw[word] ?: word)) { pickNextAfterGlide(word); return }
@@ -691,6 +741,8 @@ class KeyboardPresenter(
         const val MAX_FIELD = 6000
         /** A second space this soon after the first makes a full stop. */
         const val DOUBLE_SPACE_MS = 600L
+        /** R51: a glide whose answer has not come back after this long is given up, and what waits behind it goes on. */
+        const val LANE_STALL_MS = 1500L
         /** The keys after which an automatic fix may happen: the space and the punctuation that ends a sentence or a clause. */
         val FIX_AT = setOf(" ", ".", ",", "!", "?", ";", ":")
     }
