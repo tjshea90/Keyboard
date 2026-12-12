@@ -19,7 +19,7 @@ import java.io.File
 class KeysService : InputMethodService() {
     private val main = Handler(Looper.getMainLooper())
     private val glide by lazy { Engine.host(applicationContext) }
-    private val presenter by lazy { KeyboardPresenter(this, { currentInputConnection }, { glide }, { main.post(it) }) }
+    private val presenter by lazy { KeyboardPresenter(this, { currentInputConnection }, { glide }, { main.post(it) }, postLater = { r, ms -> main.postDelayed(r, ms) }) }
     /** True when the crash-loop guard switched the plain keys on. */
     var safeMode = false; private set
     private val guard by lazy { CrashGuard(FileStore(File(filesDir, "crash_guard.txt")), { SystemClock.elapsedRealtime() }) }
