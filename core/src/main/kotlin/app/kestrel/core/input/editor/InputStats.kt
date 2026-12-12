@@ -15,6 +15,8 @@ class InputStats {
     @JvmField var foreignReports = 0
     /** Times an editor call failed or surprised the keyboard and it re-read the editor. */
     @JvmField var resyncs = 0
+    /** R40-3: times the editor reported that the word being tapped was no longer composing (the app ended it on its own) and the keyboard stopped treating it as composing. Counter only. */
+    @JvmField var composingLost = 0
 
     /** R28b: the touch stream of the glides (numbers only): how many strokes, their touch points and duration, the time to the first move, second-thumb hand-overs. Read by Diagnostics, so a report from the tablet says how its screen delivers touches. */
     @JvmField var strokes = 0
@@ -38,5 +40,5 @@ class InputStats {
         return "$strokes glide strokes, avg $pts touch points in $ms ms (a point every ${"%.1f".format(every)} ms), first move after avg ${firstMoveMs / n} ms (worst $firstMoveMax ms); second thumb took over $takeovers times, a resting second finger was ignored $restingIgnored times; $paddingStarts strokes began on the padding above the top row; erase pressed during the other thumb's glide $sideErases times, a finger that landed during a glide and moved later was kept $adoptedFingers times, $marginTouches touches began in the margin beside a squeezed keyboard"
     }
 
-    fun line(): String = "keys $keys, backspaces $backspaces, enters $enters, glides $glides, picks $swaps, cursor moves $cursorMoves, foreign changes $foreignReports, resyncs $resyncs"
+    fun line(): String = "keys $keys, backspaces $backspaces, enters $enters, glides $glides, picks $swaps, cursor moves $cursorMoves, foreign changes $foreignReports, resyncs $resyncs" + (if (composingLost > 0) ", word ended by the app $composingLost" else "")
 }
