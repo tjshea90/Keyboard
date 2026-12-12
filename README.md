@@ -34,6 +34,9 @@ A small, fast Android keyboard with **glide typing that keeps learning from you*
 
 Every Release is built and signed by GitHub Actions (with the dev key committed in `signing/dev/`, so later versions update in place). Only install Swoop APKs from this repository's Releases: because the signing key is public, an APK from anywhere else could be signed to look like an update. The SHA-256 is in each Release text.
 
+## Glide models: powered by "FUTO Swipe" technology
+Swoop is powered by "FUTO Swipe" technology. The glide-reading models in this keyboard (`ime/src/main/assets/glide/futo_encoder.bin` and `futo_decoder.bin`) are derived from **FUTO Swipe** ([futo-org/futo-swipe](https://huggingface.co/futo-org/futo-swipe), FUTO Holdings, Inc.) and are subject to the **FUTO Model Weights License 1.0** (`ime/src/main/assets/glide/futo-swipe-LICENSE.md`, unchanged, shipped inside the app). Swoop converted the official model files to its own plain float file format (`tools/futo/`); every weight is copied bit for bit, so the weights themselves are not modified. The keyboard shows the same notice in its Settings. Swoop is not made by, endorsed by or connected to FUTO. Swoop's Kotlin code that runs the models was written from the model card and is checked against the official runtime on test vectors; it contains no code from FUTO's `swipe-library` (GPL-3.0). Outputs of the models are used only to rank words and for tests, never to train anything.
+
 ## Privacy
 The app asks for ONE permission, INTERNET, and only the translate icon uses it (switched off until you turn it on in the toolbar; two hosts only: MyMemory and Google Translate; nothing else in the keyboard touches the network; CI fails if the permission list ever changes without a decision). What it learns stays in its private storage; the only way data leaves is the Export button you press. See `docs/IF-THE-KEYBOARD-BREAKS.md` for what to do if the keyboard misbehaves.
 
