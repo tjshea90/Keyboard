@@ -56,12 +56,13 @@ object Alternatives {
         for ((rank, w) in Suggester.suggest(main, personal, keys, t, prev, prev2, 8, fixesOnly = true).words.withIndex()) pool.getOrPut(w.lowercase()) { Cand(w.lowercase(), true) }.also { it.fix = true; it.rank = rank }
         // 3. rank
         val scored = ArrayList<Pair<String, Float>>(pool.size)
+        val contextLp = Suggester.contextScorer(main, personal, prev, prev2)                   // R57 (audit R3-08): the words before looked up once for the whole pool
         for (c in pool.values) {
             val w = c.text
             if (w == t || w.length < 2 || blocked(w)) continue
             val shape = Fingerprint.ofWord(w, keys)
             val d = if (shape != null && typedShape != null) Fingerprint.distance(typedShape, shape) else FAR_SHAPE
-            val lp = Suggester.contextLogP(main, personal, w, prev, prev2)
+            val lp = contextLp(w)
             val nx = nextTerm(main, personal, w, next); val fb = if (c.fix) Math.max(0.4f, FIX_BONUS - FIX_STEP * c.rank) else 0f
             val sc = -SHAPE_W * (if (c.fix) Math.min(d, FIX_SHAPE_CAP) else d) + LM_W * lp + NEXT_W * nx + fb
             trace?.invoke("%-10s total %6.2f  shape %.2f lp %6.2f next %6.2f fix %.1f".format(w, sc, d, lp, nx, fb))

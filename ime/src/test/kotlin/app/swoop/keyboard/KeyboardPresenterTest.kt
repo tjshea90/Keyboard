@@ -147,6 +147,30 @@ class KeyboardPresenterTest {
         assertEquals("the strip is not repainted with the glide before's live guess", listOf("marker"), r.view.candidatesForTest())
     }
 
+    @Test fun aLiveGuessOfACancelledGlideNeverPaintsDuringTheNextGlide() {
+        // R57 (audit Q2): a glide the system cancelled (a call, the screen turning) never ends, so counting ended glides let its late live guess land while the next glide was drawn
+        val pg = Gate(); val r = Rig(previewExec = pg)
+        pg.hold = true
+        fun draw(word: String) {
+            val cs = word.map { r.view.centerOf(it.toString())!! }
+            r.ev(MotionEvent.ACTION_DOWN, cs[0].first, cs[0].second)
+            for (i in 0 until cs.size - 1) for (k in 1..8) {
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(30))
+                r.ev(MotionEvent.ACTION_MOVE, cs[i].first + (cs[i + 1].first - cs[i].first) * k / 8f, cs[i].second + (cs[i + 1].second - cs[i].second) * k / 8f)
+            }
+        }
+        draw("hello")
+        val c = r.view.centerOf("o")!!
+        r.ev(MotionEvent.ACTION_CANCEL, c.first, c.second)
+        assertFalse("the cancel stopped glide A", r.view.isGliding)
+        assertTrue("glide A asked for a live guess that is still waiting", pg.q.isNotEmpty())
+        draw("wor")
+        assertTrue(r.view.isGliding)
+        r.view.showCandidates(listOf("marker"))
+        pg.release()                                                                            // glide A's guess finishes now, while B is on the glass
+        assertEquals("the strip is not repainted with the cancelled glide's live guess", listOf("marker"), r.view.candidatesForTest())
+    }
+
     @Test fun aSpaceAStripTapAndBackspaceKeepTheirPlaceBehindAGlide() {
         val g = Gate(); val r = Rig(engineExec = g)
         g.hold = true; r.glide("hello"); r.tap("⌫"); g.release()
