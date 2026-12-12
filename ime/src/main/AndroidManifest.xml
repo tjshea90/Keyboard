@@ -61,6 +61,11 @@
             android:label="@string/emails_title" />
 
         <activity
+            android:name=".TypingCheckActivity"
+            android:exported="false"
+            android:label="@string/tc_title" />
+
+        <activity
             android:name=".DiagnosticsActivity"
             android:exported="false"
             android:label="@string/diag_title" />

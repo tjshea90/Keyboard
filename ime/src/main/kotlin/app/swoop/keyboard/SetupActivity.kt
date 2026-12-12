@@ -126,6 +126,8 @@ class SetupActivity : Activity() {
             learnedLine = line
             learn.row(line)
             learn.row(note("Nothing is learned in password boxes, or in apps that ask for private typing."))
+            learn.row(switchRow("Typing check", "Keeps a private list of the words you type, glided or tapped, and whether the keyboard guessed each one right, so you can see which words it gets wrong. It stays on this device. Turn it off and the list is deleted and nothing more is saved.", st.typingCheck) { on -> changeTypingCheck(on) })
+            if (st.typingCheck) learn.row(actionRow("See my typed words", "Tick or cross for each word. Press a word to see what happened; press and hold it to remove it from the keyboard.") { startActivity(Intent(this@SetupActivity, TypingCheckActivity::class.java)) })
             learn.row(actionRow("My e-mail addresses", "Type your addresses once: they show above the keys in every e-mail box, and the keyboard finishes an address after the @ (outlook.com, gmail.com, proton.me ...).") { startActivity(Intent(this@SetupActivity, EmailsActivity::class.java)) })
             learn.row(switchRow("E-mail addresses", "Remembers the e-mail addresses you type (never one you paste or fill in from a password manager) and offers them above the keys in e-mail boxes. They stay on this device and are not in the export.", st.emailSuggestions) { change(Prefs.EMAIL_SUGGEST, it) })
             learn.row(actionRow("Forget my e-mail addresses", "Deletes only the saved e-mail addresses. Your words and corrections stay.") { flow.forgetEmailsNow() })
@@ -198,6 +200,13 @@ class SetupActivity : Activity() {
         sv.systemUiVisibility = if (u.dark) 0 else (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or (if (Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0))
         sv.post { sv.scrollTo(0, keepAt) }
         refreshState(); refreshLearned()
+    }
+
+    /** R50: switching the typing check off deletes its list at once (and the row that opens it goes); switching it on shows the row. The screen is rebuilt either way. */
+    private fun changeTypingCheck(on: Boolean) {
+        st.set(Prefs.TYPING_CHECK, on)
+        Engine.host(this).typingLog(on)
+        build()
     }
 
     private fun change(key: String, v: Boolean) { st.set(key, v); preview?.applySettings(st); if (key == Prefs.GLIDE) preview?.keys?.setGlideEnabled(true) }
