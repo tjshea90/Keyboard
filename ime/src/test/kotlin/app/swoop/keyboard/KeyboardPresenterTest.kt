@@ -40,12 +40,12 @@ class KeyboardPresenterTest {
     private val dp get() = app.resources.displayMetrics.density
     private val list = LexiconFile.build(listOf("for" to 900L, "fir" to 300L, "fur" to 100L, "hello" to 500L, "world" to 800L, "there" to 700L).map { LexiconFile.Entry(it.first, it.second) }, emptyList())
 
-    private inner class Rig(inputType: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, imeOptions: Int = 0, glidePref: Boolean = true, suggest: Boolean = false, autoFix: Boolean = false, words: ByteArray = list, val sameProcess: Boolean = false, extra: (android.content.SharedPreferences.Editor) -> Unit = {}) {
+    private inner class Rig(inputType: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, imeOptions: Int = 0, glidePref: Boolean = true, suggest: Boolean = false, autoFix: Boolean = false, words: ByteArray = list, val sameProcess: Boolean = false, engineExec: Executor = Executor { it.run() }, later: (Runnable, Long) -> Unit = { _, _ -> }, extra: (android.content.SharedPreferences.Editor) -> Unit = {}) {
         val act: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val et = EditText(act)
         val info = EditorInfo()
         val view = KeysView(app)
-        val host = GlideHost(app, Executor { it.run() }, Executor { it.run() }) { words }
+        val host = GlideHost(app, engineExec, Executor { it.run() }) { words }
         val presenter: KeyboardPresenter
         val ic: android.view.inputmethod.InputConnection
         init {
@@ -70,7 +70,7 @@ class KeyboardPresenterTest {
                 override fun setSelection(start: Int, end: Int): Boolean = super.setSelection(start, end).also { inlineReport() }
                 override fun endBatchEdit(): Boolean = super.endBatchEdit().also { inlineReport() }
             }
-            presenter = KeyboardPresenter(app, { ic }, { host }, { it.run() })
+            presenter = KeyboardPresenter(app, { ic }, { host }, { it.run() }, postLater = later)
             presenter.view = view
             presenter.startInput(info)
             relayout(); presenter.prepareGlide()
@@ -104,6 +104,49 @@ class KeyboardPresenterTest {
         }
         val text: String get() = et.text.toString()
         fun memory(): String { presenter.finishInput(); val f = File(app.filesDir, "glide_personal.txt"); return if (f.isFile) f.readText() else "" }
+    }
+
+    /** An engine thread that can be held: what is sent to it waits until [release] (the glide's answer "comes back a moment later"). */
+    private class Gate : Executor {
+        var hold = false; val q = ArrayDeque<Runnable>()
+        override fun execute(r: Runnable) { if (hold) q.addLast(r) else r.run() }
+        fun release() { hold = false; while (q.isNotEmpty()) q.removeFirst().run() }
+    }
+
+    @Test fun aKeyTypedWhileAGlideIsStillBeingReadWaitsForTheGlidedWord() {          // R51: "the second word before the first"
+        val g = Gate(); val r = Rig(engineExec = g)
+        g.hold = true; r.glide("hello")
+        assertEquals("the word is not in yet", "", r.text)
+        r.tapLetter("w"); r.tapLetter("o")
+        assertEquals("the next word's letters wait behind the glide", "", r.text)
+        g.release()
+        assertEquals("hello wo", r.text)
+        r.tapLetter("r"); assertEquals("and typing goes on straight away afterwards", "hello wor", r.text)
+    }
+
+    @Test fun aSpaceAStripTapAndBackspaceKeepTheirPlaceBehindAGlide() {
+        val g = Gate(); val r = Rig(engineExec = g)
+        g.hold = true; r.glide("hello"); r.tap("⌫"); g.release()
+        assertEquals("the Backspace that followed the glide deleted the glided word, not something before it", "", r.text)
+        val g2 = Gate(); val r2 = Rig(engineExec = g2)
+        g2.hold = true; r2.glide("hello"); r2.glide("world"); r2.tapLetter("a"); g2.release()
+        assertEquals("two glides and a letter come out in the order made", "hello world a", r2.text)
+    }
+
+    @Test fun aGlideThatNeverAnswersIsGivenUpSoTypingNeverFreezes() {
+        val g = Gate(); val later = ArrayList<Runnable>()
+        val r = Rig(engineExec = g, later = { run, _ -> later.add(run) })
+        g.hold = true; r.glide("hello"); r.tapLetter("a")
+        assertEquals("", r.text)
+        later.forEach { it.run() }                                         // the watchdog fires: the glide is given up
+        assertEquals("a", r.text)
+        g.release(); assertEquals("a late answer puts nothing in", "a", r.text)
+    }
+
+    @Test fun aGlideAnswerThatArrivesAfterTheFieldWasLeftIsNotPutIntoAnotherField() {
+        val g = Gate(); val r = Rig(engineExec = g)
+        g.hold = true; r.glide("hello"); r.presenter.finishInput(); g.release()
+        assertEquals("", r.text)
     }
 
     @Test fun aGlideOverTheKeysTypesTheWordIntoTheField() {
@@ -1115,6 +1158,14 @@ class KeyboardPresenterTest {
         val f = File(app.filesDir, "typing_log.txt")
         waitFor("the list is saved in the app's private folder") { f.isFile && f.readText().contains("world") }
         assertTrue(f.readText().startsWith(TypingLog.MAGIC))
+    }
+
+    @Test fun aPrivateTabIsListedToo_wordsAndNumbers_butTheKeyboardLearnsNothingThere() {      // R51
+        val r = Rig(suggest = true, imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING, extra = { it.putBoolean(Prefs.TYPING_CHECK, true) })
+        r.glide("hello"); r.tap("space"); r.tap("w"); r.tap("o"); r.tap("r"); r.tap("l"); r.tap("d"); r.tap("space")
+        r.tap("?123"); r.tap("4"); r.tap("2"); r.tap("space")
+        assertEquals(listOf("hello", "world", "42"), r.host.typingLog(true)!!.snapshot().map { it.word })
+        assertEquals("nothing was learned from the private tab", "", r.memory())
     }
 
     @Test fun withTheTypingCheckOffThereIsNoListNoFileAndNothingIsRecorded() {

@@ -10,7 +10,7 @@ package app.kestrel.core.input.glide
  */
 class TypingLog(
     private val clock: () -> Long = { System.currentTimeMillis() },
-    val max: Int = 2000,
+    val max: Int = MAX_ENTRIES,
     /** Gets the whole text to save (called off no particular thread: the host moves the write to its IO thread). */
     private val saver: (String) -> Unit = {},
 ) {
@@ -213,6 +213,8 @@ class TypingLog(
         /** A deleted glide is matched with the word that replaces it only within this long. */
         const val RESOLVE_MS = 60_000L
         const val MAX_WORD = 40
+        /** R51 (owner: "keep the words list up to 5000 words"): how many entries the list keeps, the oldest go first. */
+        const val MAX_ENTRIES = 5000
 
         /** R50-6: a pause this long between two words starts a new stretch of typing (another chat, another time of day). */
         const val PAUSE_MS = 5 * 60_000L
@@ -243,17 +245,21 @@ class TypingLog(
             return Triple(b, list[index].word, a)
         }
 
-        /** The lower-cased word when it is a plain word (letters and inner apostrophes or hyphens, 1..40 long), else null. */
+        /**
+         * The lower-cased entry when it is a plain word or number (letters and digits, inner apostrophes or hyphens, and . , : / between two digits; 1..40 long), else null. R51: digits are allowed now (owner: "all typed words
+         * and numbers"); a tab, a space or any other mark never is (the file is tab separated, one entry per line).
+         */
         fun clean(word: String): String? {
             val w = word.trim().lowercase().replace('’', '\'')
             if (w.isEmpty() || w.length > MAX_WORD) return null
-            var letters = 0
+            var any = 0
             for ((i, c) in w.withIndex()) {
-                if (Character.isLetter(c)) letters++
+                if (Character.isLetterOrDigit(c)) any++
                 else if ((c == '\'' || c == '-') && i > 0 && i < w.length - 1) continue
+                else if ((c == '.' || c == ',' || c == ':' || c == '/') && i > 0 && i < w.length - 1 && w[i - 1].isDigit() && w[i + 1].isDigit()) continue
                 else return null
             }
-            return if (letters > 0) w else null
+            return if (any > 0) w else null
         }
 
         /** Reads a saved list; anything that does not parse is skipped (a damaged line never loses the rest). */
