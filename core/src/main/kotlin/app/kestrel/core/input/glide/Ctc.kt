@@ -15,11 +15,14 @@ object Ctc {
         val l = word.size
         if (l == 0) return NEG
         val s = 2 * l + 1; val stride = k + 1
-        var prev = FloatArray(s) { NEG }; var cur = FloatArray(s)
+        var prev = FloatArray(s) { NEG }; var cur = FloatArray(s) { NEG }
         prev[0] = em[k]; if (s > 1) prev[1] = em[word[0]]
         for (t in 1 until frames) {
             val row = t * stride
-            for (i in 0 until s) {
+            // R54: only the states that matter. Above 2t + 1 nothing is reachable yet (those stay exactly NEG, as the full loop leaves them); below s - 2 (frames - t) a state can no longer
+            // reach the two final ones. The states in between are computed exactly as before, so the sum is the same to the bit (CtcBandTest checks it against the full loop).
+            val lo = maxOf(0, s - 2 * (frames - t)); val hi = minOf(s - 1, 2 * t + 1)
+            for (i in lo..hi) {
                 val lab = if (i and 1 == 0) k else word[i shr 1]
                 var a = prev[i]
                 if (i >= 1) a = logAdd(a, prev[i - 1])

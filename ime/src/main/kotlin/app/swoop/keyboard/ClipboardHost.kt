@@ -45,7 +45,6 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
      * while the keyboard was not running keeps its real age and the same text copied again is a new copy. True when the history list changed.
      */
     fun capture(history: Boolean = true): Boolean {
-        ensureLoaded()
         return try {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val clip = cm.primaryClip ?: return false
@@ -56,6 +55,7 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
             val stamp = try { clip.description.timestamp } catch (_: Exception) { 0L }
             latest = ClipItem(text, copyTime(stamp), false); latestSensitive = sensitive
             if (sensitive || !history) return false                                          // a password manager's copy is never kept in the history
+            ensureLoaded()                                                                      // R54: the saved history is read only when it is needed (never with the history off)
             val changed = store.add(text)
             if (changed) save()
             changed

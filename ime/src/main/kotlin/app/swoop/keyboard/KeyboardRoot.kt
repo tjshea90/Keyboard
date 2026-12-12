@@ -459,10 +459,11 @@ class KeyboardRoot(context: Context) : FrameLayout(context), GripBar.Host {
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
         keepEdgeSwipeOffTheKeys()
+        if (!Diag.enabled) return                                                          // R54: a release build builds no trace line on every layout pass
         val loc = IntArray(2); grip.getLocationOnScreen(loc)
         val msg = "layout root=${r - l}x${b - t} panel=${panelRect().flattenToString()} grip=${grip.width}x${grip.height} at screen ${loc[0]},${loc[1]} keys=${keys.width}x${keys.height} floating=$floating"
         if (msg != lastLayoutLog) { lastLayoutLog = msg; Diag.d(msg) }
-        if (Diag.enabled) post { keys.keymapLine()?.let { if (it != lastKeymapLog) { lastKeymapLog = it; Diag.d(it) } } }     // after the layout pass: the key centres the emulator tools tap
+        post { keys.keymapLine()?.let { if (it != lastKeymapLog) { lastKeymapLog = it; Diag.d(it) } } }     // after the layout pass: the key centres the emulator tools tap
     }
     private var lastKeymapLog = ""
     /** Debug builds: logs the key map again right now (the tools call it after a page change); no-op in a release build. */
