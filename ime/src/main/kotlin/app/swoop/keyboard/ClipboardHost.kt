@@ -14,9 +14,36 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
     val store = ClipboardStore(now)
     private val file = File(context.filesDir, "clipboard.txt")
     private var loaded = false
+    /** R57 (audit R3-06): the saved history is being read on the Io thread ([preload]); copies taken meanwhile wait in [pending] and join it when it lands. */
+    private var preloading = false
+    private val pending = ArrayList<String>()
+    /** Called on the UI thread when a [preload] brought the history in (the open panel shows it). */
+    var onLoaded: (() -> Unit)? = null
 
-    /** Reads the saved history once (a few kilobytes at most). */
-    fun ensureLoaded() { if (loaded) return; loaded = true; try { store.load(if (file.isFile) file.readText() else null) } catch (_: Exception) { } }
+    /** Reads the saved history once (a few kilobytes at most). On the UI thread only when a [preload] has not brought it in yet (or none was started). */
+    fun ensureLoaded() { if (loaded) return; applyLoad(try { if (file.isFile) file.readText() else null } catch (_: Exception) { null }) }
+
+    /**
+     * R57 (audit R3-06): reads the saved history on the Io thread, so the first app opened after the keyboard starts never waits for the file. [post] runs its block on the UI thread
+     * (the main looper); whatever needs the history before it lands still reads it there at once ([ensureLoaded]), and the late read is then dropped.
+     */
+    fun preload(post: (Runnable) -> Unit = { r -> android.os.Handler(android.os.Looper.getMainLooper()).post(r) }) {
+        if (loaded || preloading) return
+        preloading = true
+        Io.exec {
+            val text = try { if (file.isFile) file.readText() else null } catch (_: Exception) { null }
+            post(Runnable { preloading = false; if (!loaded) { applyLoad(text); onLoaded?.invoke() } })
+        }
+    }
+
+    private fun applyLoad(text: String?) {
+        loaded = true
+        try { store.load(text) } catch (_: Exception) { }
+        var changed = false
+        for (t in pending) if (store.add(t)) changed = true                                    // the copies made while the file was being read, oldest first
+        pending.clear()
+        if (changed) save()
+    }
 
     /** Writes the history in the background. */
     fun save() {
@@ -55,6 +82,7 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
             val stamp = try { clip.description.timestamp } catch (_: Exception) { 0L }
             latest = ClipItem(text, copyTime(stamp), false); latestSensitive = sensitive
             if (sensitive || !history) return false                                          // a password manager's copy is never kept in the history
+            if (!loaded && preloading) { pending.add(text); return false }                      // R57: the history is on its way from the Io thread: this copy joins it when it lands
             ensureLoaded()                                                                      // R54: the saved history is read only when it is needed (never with the history off)
             val changed = store.add(text)
             if (changed) save()

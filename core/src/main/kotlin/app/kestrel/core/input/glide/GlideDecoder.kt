@@ -666,6 +666,14 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
      * R56: everything the careful look at ONE word writes while it works (the path as judged, the DP rows, the tables of the path, where each letter landed): one set per thread that judges words,
      * the decoding thread's own ([judge]) and one for each helper of the [gang]. Every set works the numbers out with the same steps, so which thread judged a word never changes its cost.
      */
+    // R57 (audit R3-04): the tables of the path as drawn that every word's first look reads (see [Judge]): how far each step is from each key, and the sums along the path for each letter
+    // pair. One copy per decoder (they were one per thread: 4 x about 135 KB). Made lazily by the decoding thread, or before a shared first look for every pair its survivors need.
+    private val visitTab = FloatArray(26 * n); private var visitStamp = -1
+    private var segCache: FloatArray? = null                                    // 26 x 26 rows of n + 1 prefix sums (about 130 KB), made at the first careful pass
+    private val segStamp = IntArray(26 * 26) { -1 }
+    /** True while the gang's threads judge the survivors: the tables above are read, never written (see [prepareTables]). */
+    @Volatile private var tablesReadOnly = false
+
     private inner class Judge {
         val wx = FloatArray(n); val wy = FloatArray(n)     // the path as judged (moved a bit more for the second look)
         /** R55: [wx]/[wy] hold the path as drawn for this [pathVersion] (copied from it); -1: moved for a second look, or not set yet. */
@@ -675,9 +683,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         // R55 (audit S1): in the first look of the careful pass the path is not moved, so how far each step is from each key, and the sums along the path for one letter PAIR, are the same for every
         // one of the ~400 words judged: worked out once per path (lazily, per pair), not once per word. The same expressions on the same numbers: every cost is the same to the bit (DecodeDigestLab).
         // The second look moves the path and computes as before.
-        val visitTab = FloatArray(26 * n); var visitStamp = -1
-        var segCache: FloatArray? = null                                    // 26 x 26 rows of n + 1 prefix sums (about 130 KB), made at the first careful pass
-        val segStamp = IntArray(26 * 26) { -1 }
+        // R57 (audit R3-04): those tables are the decoder's ([visitTab], [segCache]), one copy for all the judges, not one per thread: the same numbers whichever thread worked them out
         val segBase = IntArray(MAX_LETTERS)
         var fPrev = FloatArray(n); var fCur = FloatArray(n)
         val from = IntArray(MAX_LETTERS * n)
@@ -756,6 +762,9 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
             mo0 = sx / m; mo1 = sy / m
         }
 
+        /** The decoder's [visitTab] for the path in [wx]/[wy] (call after [setWorkAtPath]). */
+        fun fillVisitTab() { for (k in 0 until 26) for (i in 0 until n) visitTab[k * n + i] = visit(k, i) }
+
         fun visit(k: Int, i: Int): Float { val d = d2(wx[i] - kx[k], wy[i] - ky[k]); return if (d < p.visitCap) d else p.visitCap }
 
         /** The prefix sums of the squared distance of every step of [wx]/[wy] to the straight segment from key [la] to key [lb], into [out] from [base] (n + 1 values, the first 0). */
@@ -782,43 +791,58 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
             // squared distance of every step to each straight segment between two letters, as prefix sums (R55: on the path as drawn, one row per letter pair and path, shared by every word)
             val version = pathVersion
             val atPath = workAt == version
-            val sp: FloatArray
+            // R57 (audit R3-04): while the gang shares the first look the decoder's tables are only read ([tablesReadOnly]: every row the survivors need was made before); a row that is
+            // somehow missing is worked out into this judge's own scratch instead, with the same steps (the same numbers), so no two threads ever write a table
+            val ro = tablesReadOnly
+            var sp: FloatArray = pre
+            var cached = false
             if (atPath) {
-                val sc = segCache ?: FloatArray(26 * 26 * (n + 1)).also { segCache = it }
-                for (j in 0 until m - 1) {
-                    val pair = letters[j] * 26 + letters[j + 1]
-                    val base = pair * (n + 1)
-                    if (segStamp[pair] != version) { segmentRow(sc, base, letters[j], letters[j + 1]); segStamp[pair] = version }
-                    segBase[j] = base
+                var sc = segCache
+                if (sc == null && !ro) { sc = FloatArray(26 * 26 * (n + 1)); segCache = sc }
+                if (sc != null) {
+                    cached = true
+                    for (j in 0 until m - 1) {
+                        val pair = letters[j] * 26 + letters[j + 1]
+                        val base = pair * (n + 1)
+                        if (segStamp[pair] != version) { if (ro) { cached = false; break }; segmentRow(sc, base, letters[j], letters[j + 1]); segStamp[pair] = version }
+                        segBase[j] = base
+                    }
+                    if (cached) sp = sc
                 }
-                sp = sc
-                if (visitStamp != version) { for (k in 0 until 26) for (i in 0 until n) visitTab[k * n + i] = visit(k, i); visitStamp = version }
-            } else {
-                for (j in 0 until m - 1) { val base = j * (n + 1); segmentRow(pre, base, letters[j], letters[j + 1]); segBase[j] = base }
-                sp = pre
+                if (visitStamp != version && !ro) { fillVisitTab(); visitStamp = version }
             }
+            if (!cached) for (j in 0 until m - 1) { val base = j * (n + 1); segmentRow(pre, base, letters[j], letters[j + 1]); segBase[j] = base }
+            val useVt = atPath && visitStamp == version
             val vt = visitTab
             val from = from
             val inf = Float.MAX_VALUE / 4
             val k0 = letters[0]
             var fPrev = fPrev; var fCur = fCur
-            for (i in 0 until n) fPrev[i] = if (i <= p.slack) p.endW * (if (atPath) vt[k0 * n + i] else visit(k0, i)) else inf
+            val slack = p.slack
+            for (i in 0 until n) fPrev[i] = if (i <= slack) p.endW * (if (useVt) vt[k0 * n + i] else visit(k0, i)) else inf
             for (j in 1 until m) {
                 val kj = letters[j]
                 val last = j == m - 1
                 val w = if (last) p.endW else 1f
                 val base = segBase[j - 1]
-                for (i in 0 until n) {
-                    if (i < j || (last && i < n - 1 - p.slack)) { fCur[i] = inf; from[j * n + i] = -1; continue }
+                // R57 (audit R3-09): the same sums with less looking: the steps a letter cannot sit on are set first; after the first letter only its first [slack] + 1 steps are reachable, so
+                // the steps beyond them (all unreachable: skipped before too) are not visited; the row's numbers that do not change with [a] are read once
+                val fromRow = j * n; val vtRow = kj * n
+                val iStart = if (last) Math.max(j, n - 1 - slack) else j
+                for (i in 0 until Math.min(iStart, n)) { fCur[i] = inf; from[fromRow + i] = -1 }
+                val aCap = if (j == 1) slack + 1 else n
+                for (i in iStart until n) {
                     var best = inf; var arg = -1
-                    for (a in j - 1 until i) {
+                    val spI = sp[base + i]
+                    val aEnd = if (i < aCap) i else aCap
+                    for (a in j - 1 until aEnd) {
                         val fa = fPrev[a]
                         if (fa >= inf) continue
-                        val c = fa + shapeW * (sp[base + i] - sp[base + a]) * shapeScale
+                        val c = fa + shapeW * (spI - sp[base + a]) * shapeScale
                         if (c < best) { best = c; arg = a }
                     }
-                    from[j * n + i] = arg
-                    fCur[i] = if (best >= inf) inf else best + w * (if (atPath) vt[kj * n + i] else visit(kj, i))
+                    from[fromRow + i] = arg
+                    fCur[i] = if (best >= inf) inf else best + w * (if (useVt) vt[vtRow + i] else visit(kj, i))
                 }
                 val t = fPrev; fPrev = fCur; fCur = t
             }
@@ -870,19 +894,40 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         for (k in part * REFINES_PER_PART until hi) { val h = jOrder[k]; jCosts[h] = j.refineFrom(jLex[heapLex[h]], heapId[h], jCosts[h], jOffOk[h], jOffX[h], jOffY[h]) }
     }
 
-    /** Runs [job] over [count] items, [per] to a part: on the [gang] when there is one with helpers, else on this thread (worker 0) in order. */
-    private fun share(count: Int, per: Int, job: Gang.Job) {
+    /** Runs [job] over [count] items, [per] to a part: on the [gang] when there is one with helpers, else on this thread (worker 0) in order. [before] runs first when the job is shared. */
+    private fun share(count: Int, per: Int, job: Gang.Job, before: (() -> Unit)? = null) {
         val parts = (count + per - 1) / per
         val g = gang
         if (g == null || g.helpers == 0 || parts < 2) { for (i in 0 until parts) job.part(i, 0); return }
         if (judges.size < g.workers) { val old = judges; judges = Array(g.workers) { if (it < old.size) old[it] else Judge() } }
+        before?.invoke()
         g.run(parts, job)
+    }
+
+    /**
+     * R57 (audit R3-04): before the gang shares the first look, the decoding thread makes every table row the survivors will read (each letter pair once, not once per thread), so the helpers
+     * only read them. The same rows with the same steps as the lazy way: the same costs to the bit (DecodeDigestLab).
+     */
+    private fun prepareTables(lexicons: List<GlideLexicon>) {
+        val j = judge
+        j.setWorkAtPath()
+        val version = pathVersion
+        if (visitStamp != version) { j.fillVisitTab(); visitStamp = version }
+        val sc = segCache ?: FloatArray(26 * 26 * (n + 1)).also { segCache = it }
+        for (h in 0 until heapN) {
+            if (!j.loadLetters(lexicons[heapLex[h]], heapId[h])) continue
+            for (k in 0 until j.mCount - 1) {
+                val a = j.letters[k]; val b = j.letters[k + 1]; val pair = a * 26 + b
+                if (segStamp[pair] != version) { j.segmentRow(sc, pair * (n + 1), a, b); segStamp[pair] = version }
+            }
+        }
+        tablesReadOnly = true
     }
 
     /** The first look at the [heapN] survivors: [costs] and how far the path sat off each one (the second look starts from it). Shared by the [gang]. */
     private fun judgeSurvivors(lexicons: List<GlideLexicon>, costs: FloatArray, offOk: BooleanArray, offX: FloatArray, offY: FloatArray) {
         jLex = lexicons; jCosts = costs; jOffOk = offOk; jOffX = offX; jOffY = offY; jCount = heapN
-        try { share(heapN, WORDS_PER_PART, carefulJob) } finally { jLex = emptyList() }
+        try { share(heapN, WORDS_PER_PART, carefulJob) { prepareTables(lexicons) } } finally { tablesReadOnly = false; jLex = emptyList() }
     }
 
     /** The second look at the survivors in [order] (their [costs] replaced by the better of the two looks). Shared by the [gang]. */
