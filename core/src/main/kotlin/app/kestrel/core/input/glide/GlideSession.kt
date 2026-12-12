@@ -101,7 +101,11 @@ class GlideSession(
         val startsHere = controller.nextWordStartsSentence()
         val inSentence = !startsHere
         val keyboardsForm = controller.caseForm(best.text.lowercase(), controller.previousWord()) != null
-        controller.commitGlide(best.text)
+        if (!controller.commitGlide(best.text)) {
+            // R53: the editor refused the word: nothing was typed, so nothing is learned from it at the next key and the strip offers no swaps for a word that is not there
+            shown = emptyList(); ui?.clearCandidates()
+            return
+        }
         pendingStart = startsHere
         pendingShown = if (inSentence && !keyboardsForm) controller.lastGlide?.word else null
         pendingWord = best.text; pendingWeight = 1f; pendingGuessed = null; pendingHabitDone = false

@@ -70,6 +70,23 @@ class GlideSessionTest {
         assertEquals(1, e.habits.size)
     }
 
+    @Test fun aWordTheEditorRefusedIsNotLearnedOrOfferedForSwaps() {
+        // R53: the word was treated as typed (learned at the next key, its alternatives in the strip) although the editor had refused it
+        val e = Env(); e.glide("hello"); e.key(Key.Ch(" "))
+        val habitsBefore = e.habits.size; val learnedBefore = e.learned()
+        e.rig.ed.failing = true
+        val p = sim.path("world", SimNoise.CALM)!!
+        val (prev2, prev) = e.s.context()
+        e.s.glideLifted(); e.s.beforeKey(Key.Ch("~glide"))
+        var res: GlideResult? = null; e.engine.decode(p.xs, p.ys, p.xs.size, prev, prev2) { res = it }
+        e.s.onDecoded(res!!, prev, prev2)
+        assertTrue("the strip offers nothing for a word that is not there: ${e.ui.words}", e.ui.words.isEmpty())
+        e.rig.ed.failing = false; e.rig.sync()
+        e.s.beforeKey(Key.Ch("x")); e.rig.c.type("x"); e.rig.sync(); e.s.afterKey(Key.Ch("x"))
+        assertEquals("no habit from a word that never went in", habitsBefore, e.habits.size)
+        assertFalse("'world' is not learned: ${e.learned()}", e.learned().contains("world") && !learnedBefore.contains("world"))
+    }
+
     @Test fun aGlideTypesTheBestWordAndShowsTheOthersInTheStrip() {
         val e = Env(); e.glide("hello")
         assertEquals("hello ", e.rig.text); assertEquals("hello", e.ui.words.first()); assertTrue(e.ui.words.size >= 1)
