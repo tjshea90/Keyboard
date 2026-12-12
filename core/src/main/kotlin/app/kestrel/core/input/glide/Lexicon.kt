@@ -183,6 +183,27 @@ class BinaryLexicon internal constructor(
     val bigramCount: Int get() = biId.size
 
     /** The words known to follow word [prevId] (for the accuracy tests, which need typical contexts). */
+    /**
+     * R57 (audit R3-02): the [limit] words most likely after [prevId] that [keep] lets through, best first, into [out]; returns how many. The same words in the same order as
+     * `successors(prevId).sortedByDescending { bigramLogProb(prevId, it) }.filter(keep).take(limit)` (equal chances keep the list's order), without boxing every follower or asking [keep]
+     * about a word that could not make the list.
+     */
+    fun topSuccessors(prevId: Int, limit: Int, out: IntArray, keep: (Int) -> Boolean): Int {
+        if (prevId < 0 || prevId >= len.size || limit <= 0) return 0
+        var n = 0
+        val lps = ShortArray(limit)
+        for (j in biOff[prevId] until biOff[prevId + 1]) {
+            val v = biLp[j]
+            if (n == limit && v <= lps[n - 1]) continue                                    // a tie with the last one keeps the earlier word, as the stable sort does
+            val id = biId[j]
+            if (!keep(id)) continue
+            var k = if (n < limit) n++ else n - 1
+            while (k > 0 && lps[k - 1] < v) { lps[k] = lps[k - 1]; out[k] = out[k - 1]; k-- }
+            lps[k] = v; out[k] = id
+        }
+        return n
+    }
+
     fun successors(prevId: Int): IntArray = if (prevId < 0 || prevId >= len.size) IntArray(0) else biId.copyOfRange(biOff[prevId], biOff[prevId + 1])
 
     /** The ids of every word whose letters start with [prefix] (letters a-z of it; anything else is dropped): one contiguous run, because the words are stored alphabetically. Empty for an empty prefix. */
@@ -190,9 +211,10 @@ class BinaryLexicon internal constructor(
         val key = GlideLetters.keyOf(prefix)
         if (key.isEmpty()) return IntRange.EMPTY
         val lo = lowerBound(key)
-        var hi = lo
-        while (hi < len.size && startsWith(hi, key)) hi++
-        return lo until hi
+        // R57 (audit R3-03): the words that start with [key] sit together from [lo] (the list is sorted by letters): find the end by halving rather than one step at a time (the same range)
+        var a = lo; var b = len.size
+        while (a < b) { val mid = (a + b) ushr 1; if (startsWith(mid, key)) a = mid + 1 else b = mid }
+        return lo until a
     }
 
     private fun startsWith(id: Int, key: ByteArray): Boolean {
