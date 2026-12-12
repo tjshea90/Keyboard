@@ -30,6 +30,7 @@ class GlideSession(
     private var pendingGuessed: String? = null
     private var pendingPrev: String? = null
     private var pendingPrev2: String? = null
+    private var pendingHabitDone = false         // a strip pick already moved the thumb habit for the pending word (R48)
     private var pendingStart = false              // the glided word began a sentence (R18d)
     private var pendingShown: String? = null      // how the glided word stands in the text (R18b), when the person chose its capitals themselves (Shift) inside a sentence
     private var afterUndo = false
@@ -98,7 +99,7 @@ class GlideSession(
         controller.commitGlide(best.text)
         pendingStart = startsHere
         pendingShown = if (inSentence && !keyboardsForm) controller.lastGlide?.word else null
-        pendingWord = best.text; pendingWeight = 1f; pendingGuessed = null
+        pendingWord = best.text; pendingWeight = 1f; pendingGuessed = null; pendingHabitDone = false
         topGuess = best.text
         pendingPrev = prev; pendingPrev2 = prev2
         prevAll = cands + res.more; prevLm = res.lm; prevCtx = prev; pendingSerial = res.serial; pendingRevised = false
@@ -180,7 +181,7 @@ class GlideSession(
             g.learn(pendingPrev, word, 3f, pendingPrev2, old, 1f)
         }
         g?.stats?.onPicked(); g?.stats?.onStripReplaced(fix = !viaGuess, rescued = true)
-        if (learnAllowed()) g?.accepted(word) { h -> habitChanged(h) }
+        if (learnAllowed()) g?.accepted(word, pendingSerial) { h -> habitChanged(h) }
         glidedNow = word; glidedAt = now()
         return true
     }
@@ -199,7 +200,8 @@ class GlideSession(
         val g = engine()
         g?.stats?.onPicked(); g?.stats?.onStripReplaced(fix = !isGuess, rescued = false)
         g?.shadowFor(pendingSerial)?.let { if (!pendingRevised && it.plain == word && it.learned != word) g.stats.onShadowPlainPicked() }
-        if (learnAllowed()) g?.accepted(word) { h -> habitChanged(h) }          // (R36: a box that learns nothing, a password or a practice box, does not move the thumb habit either)
+        pendingHabitDone = learnAllowed()                                // R48: staying in the text later must not move the thumb habit a second time
+        if (learnAllowed()) g?.accepted(word, pendingSerial) { h -> habitChanged(h) }          // (R36: a box that learns nothing, a password or a practice box, does not move the thumb habit either)
         show(listOf(word) + shown.filter { it != word }.take(2))
         return true
     }
@@ -233,8 +235,8 @@ class GlideSession(
         pendingWord = null
         val g = engine() ?: return
         // R40-6: the rule lives in GlideLearning, shared with the Kestrel browser's keyboard (R29 LearnGuard, R33 keepTrust and the unlearning of a wrong first guess are in there)
-        GlideLearning.confirm(g, KeptGlide(w, pendingPrev, pendingPrev2, pendingWeight, pendingGuessed, afterUndo, lastDeleted, pendingRevised, pendingSerial, pendingShown, pendingStart), learnAllowed()) { h -> habitChanged(h) }
-        pendingWeight = 1f; pendingGuessed = null; pendingShown = null; pendingStart = false
+        GlideLearning.confirm(g, KeptGlide(w, pendingPrev, pendingPrev2, pendingWeight, pendingGuessed, afterUndo, lastDeleted, pendingRevised, pendingSerial, pendingShown, pendingStart, pendingHabitDone), learnAllowed()) { h -> habitChanged(h) }
+        pendingWeight = 1f; pendingGuessed = null; pendingShown = null; pendingStart = false; pendingHabitDone = false
         afterUndo = false
     }
 
