@@ -21,6 +21,7 @@ class GlideStats {
     private var retries = 0
     private var taught = 0; private var taughtWild = 0
     private var shapeRuns = 0; private var shapeChanged = 0; private var shapeMs = 0L; private var shapeMsMax = 0L; private var shapeLoadMs = -1L; private var shapeRefines = false; private var shapeSkipped = 0; private var shapeOffMs = -1L
+    private var others = 0; private var otherMs = 0L; private var otherMax = 0L; private var cores = 0
     private var suggested = 0; private var suggestMs = 0L; private var suggestMax = 0L; private var suggPicked = 0; private var typedLearned = 0; private var autoFixed = 0; private var autoUndone = 0; private var retyped = 0
 
     @Synchronized fun onDecoded(millis: Long, found: Boolean) { glides++; if (!found) noMatch++; ms += millis; if (millis > msMax) msMax = millis; if (found) pending = true }
@@ -81,6 +82,10 @@ class GlideStats {
     @Synchronized fun onRetryDemoted() { retries++ }
     /** The strip was filled for tapped letters (or for the next word) in [millis]. */
     @Synchronized fun onSuggested(millis: Long) { suggested++; suggestMs += millis; if (millis > suggestMax) suggestMax = millis }
+    /** R56: the strip was filled with other words for a word already in the text (a tap on it) in [millis]: a whole glide search of that word's pattern, so counted apart from [onSuggested]. */
+    @Synchronized fun onOtherWords(millis: Long) { others++; otherMs += millis; if (millis > otherMax) otherMax = millis }
+    /** R56: how many threads the glide search and the shape model share (1: one core, as before). */
+    @Synchronized fun onCores(n: Int) { cores = n }
     /** A word from the strip was tapped while typing with taps. */
     @Synchronized fun onSuggestionPicked() { suggPicked++ }
     /** A word typed with taps was learned. */
@@ -115,6 +120,7 @@ class GlideStats {
         }
         if (shapeLoadMs >= 0) sb.append("; shape model loaded in $shapeLoadMs ms (FUTO Swipe: ${if (shapeRefines) "encoder + decoder" else "encoder only, decoder file missing or not for this layout"}), asked about $shapeRuns glides (avg ${if (shapeRuns > 0) shapeMs / shapeRuns else 0} ms, worst $shapeMsMax ms), skipped $shapeSkipped (shipped answer clearly ahead), changed the first word $shapeChanged times" + (if (shapeOffMs >= 0) "; SWITCHED ITSELF OFF for this run: three passes in a row were slower than 700 ms (the last took $shapeOffMs ms)" else "") + (if (shapeFailedWith != null) "; SWITCHED ITSELF OFF for this run: it failed ($shapeFailedWith), the decoder's own words were used" else ""))
         if (shown > 0) sb.append("; word shown ${shownMs / shown} ms after the lift (worst $shownMax ms)")
+        if (cores > 0) sb.append("; the glide search ran on $cores ${if (cores == 1) "core" else "cores"} at once")
         if (previews > 0) sb.append("; live preview $previews times, avg ${previewMs / previews} ms")
         if (loadMs >= 0) sb.append("; word list $loadWords words ready after $loadMs ms")
         if (ctxSkippedMb >= 0) sb.append(", language model NOT loaded: only $ctxSkippedMb MB of memory were free")
@@ -127,7 +133,7 @@ class GlideStats {
         if (learnedCorrections > 0 || learnedTriples > 0) sb.append("; $learnedCorrections corrections and $learnedTriples three-word phrases remembered")
         if (shapes > 0 || shapeLifts > 0) sb.append("; $shapes glide shapes of $shapeWords words remembered, a remembered shape helped $shapeLifts times and changed the first guess $shapeFlips times")
         if (taught > 0) sb.append("; Glide training taught $taught glides ($taughtWild too far off their word to keep as its shape)")
-        if (typedLearned > 0 || suggested > 0) sb.append("; tap typing: $typedLearned words learned, suggestions made $suggested times (avg ${if (suggested > 0) suggestMs / suggested else 0} ms, worst $suggestMax ms), $suggPicked picked from the strip, $retyped erased and retyped")
+        if (typedLearned > 0 || suggested > 0 || others > 0) sb.append("; tap typing: $typedLearned words learned, suggestions made $suggested times (avg ${if (suggested > 0) suggestMs / suggested else 0} ms, worst $suggestMax ms)" + (if (others > 0) ", other words for a word you tapped $others times (avg ${otherMs / others} ms, worst $otherMax ms)" else "") + ", $suggPicked picked from the strip, $retyped erased and retyped")
         if (autoFixed > 0) sb.append("; automatic fixes $autoFixed, taken back $autoUndone")
         if (retries > 0) sb.append("; a deleted word came up first again and went to second place $retries times")
         return sb.toString()
@@ -240,7 +246,10 @@ class GlideTyping(
     private val contextMinFree: Long = 72L * 1024 * 1024,
     /** R42-5: one short line when the model was read or why it was not (the app passes its debug-build-only trace for the emulator smoke test; numbers only). */
     private val note: (String) -> Unit = {},
+    /** R56 (owner 2026-12-11: speed over battery): the helper threads the glide search and the shape model share their work with; null = one thread, as before. The same answers either way. Asked for on the executor's thread (it may read a small system file). */
+    private val gangOf: () -> Gang? = { Gang.shared },
 ) {
+    private val gang: Gang? by lazy(gangOf)
     /** R30: ask the trained shape network about glides (Settings > Typing). Read on the executor's thread; the network loads the first time it is needed, never on the UI thread. */
     @Volatile var shapeModel = false
     private var shapeRescorer: ShapeRescorer? = null
@@ -304,6 +313,8 @@ class GlideTyping(
     @Volatile private var decoder: GlideDecoder? = null
     @Volatile private var previewDecoder: GlideDecoder? = null // (R42: no second look for a rare answer here: a preview is a guess while the finger moves, and the second pass scans the whole list) its own scratch space: the real decoder's state (the path of the last glide) is never touched by a preview
     private val previewBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** R56: counts the glides handed to [decode]: a live guess asked for before the latest one is stale (it is skipped, or stopped where it runs). */
+    private val lifts = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var keys: GlideKeys? = null      // (R53: volatile: set on the engine's thread, read on the preview thread by the strip's suggestions and the alternatives)
     /**
      * R53: the thumb habit as the previews should use it: a copy made on the engine's thread each time the habit changes, handed over whole. The preview thread used to copy the engine decoder's touch
@@ -388,8 +399,10 @@ class GlideTyping(
                 } else attachContext()                                                  // (R53: a model skipped for want of memory is tried again when the keyboard is set up again, a few times)
                 ensurePersonal()
                 keys = k
-                decoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp)).also { it.biasX = bx; it.biasY = by; it.personal = personal; touchSaved?.let { a -> it.field.fromArray(a) } }
-                plainDecoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp, touchField = false))
+                decoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp)).also { it.biasX = bx; it.biasY = by; it.personal = personal; touchSaved?.let { a -> it.field.fromArray(a) }; it.gang = gang }
+                plainDecoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp, touchField = false)).also { it.gang = gang }
+                stats.onCores(gang?.workers ?: 1)
+                // (R56: the live previews stay on their one thread: they run while the finger moves, when the screen needs the other cores to draw the trail)
                 previewDecoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp, rescueBelow = -100f)).also { it.biasX = bx; it.biasY = by; it.personal = personal; touchSaved?.let { a -> it.field.fromArray(a) } }
                 decoder?.let { publishHabit(it) }
                 ensureDictionary()
@@ -449,6 +462,18 @@ class GlideTyping(
     @Volatile private var contextRequested = false
     @Volatile private var contextTries = 0
 
+    /**
+     * R55 (audit N4): the keyboard is shown again at the size it was set up for. The set-up (which tries a skipped or failed language model again) only runs when the size changes, so a model skipped
+     * for want of memory at the first show was not tried again for the whole run on a keyboard that never changes size. Asks for one more try while tries are left (the same three); nothing is queued
+     * when the model is loaded, a read is under way, the tries are used up or no list is loaded yet. Any thread.
+     */
+    fun retryContext() {
+        if (loadContext == null || contextRequested || contextTries >= CONTEXT_TRIES) return
+        val m = main ?: return
+        if (m.context != null) return
+        executor.execute { attachContext() }
+    }
+
     /** The person's own words changed. */
     fun ownWords(own: UserWords) { executor.execute { setOwn(own) } }
 
@@ -463,6 +488,7 @@ class GlideTyping(
 
     /** Decode the path of [count] touch points; [done] is called on the executor's thread. */
     fun decode(xs: FloatArray, ys: FloatArray, count: Int, prev: String?, prev2: String? = null, ts: FloatArray? = null, done: (GlideResult) -> Unit) {
+        lifts.incrementAndGet(); previewDecoder?.stopped = true                                  // R56: the finger has lifted: a live guess still being worked out stops, so all four cores go to this glide
         val px = xs.copyOf(count); val py = ys.copyOf(count)
         val pt = if (ts != null && ts.size >= count) ts.copyOf(count) else null                  // R30: the touch times (ms), for the shape network
         executor.execute {
@@ -577,7 +603,7 @@ class GlideTyping(
                 // (or is missing or damaged) costs some accuracy, never the glide or the encoder
                 val enc = FutoNet.load(loadShape() ?: run { shapeLoadFailed = true; return null })
                 val d = try { loadShapeDecoder()?.let { FutoDecoder.load(it) } } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
-                net = FutoStack(enc, d); shapeNet = net
+                net = FutoStack(enc, d).also { it.gang = gang }; shapeNet = net
                 stats.onShapeLoaded((System.nanoTime() - t0) / 1_000_000, net.refines)
             }
             ShapeRescorer(net, k).also { shapeRescorer = it; shapeKeys = k }
@@ -609,14 +635,17 @@ class GlideTyping(
         if (!ready || count < 3) return
         if (!previewBusy.compareAndSet(false, true)) return
         val px = xs.copyOf(count); val py = ys.copyOf(count)
+        val asked = lifts.get()
         previewExecutor.execute {
             try {
                 val d = previewDecoder; val m = main
-                if (d != null && m != null) {
+                d?.stopped = false
+                if (d != null && m != null && asked == lifts.get()) {                         // (R56: a guess for a glide that has already ended is not worked out at all; one that ends meanwhile stops)
                     habitCopy?.let { d.biasX = it.bx; d.biasY = it.by; d.field.copyFrom(it.field) }
                     val t0 = System.nanoTime()
                     val lexicons = ArrayList<GlideLexicon>(2); lexicons.add(m); userLex?.let { lexicons.add(it) }
                     val r = try { cleaned(d.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2), 3) } catch (e: Exception) { emptyList() }
+                    if (asked != lifts.get()) return@execute                                     // stopped by the lift: nothing to show, nothing to count
                     val ms = (System.nanoTime() - t0) / 1_000_000
                     stats.onPreview(ms)
                     done(GlideResult(r, ms))
@@ -654,8 +683,11 @@ class GlideTyping(
             if (m == null || k == null || !ready) return@execute
             val t0 = System.nanoTime()
             val d = dictionary
-            val r = try { Alternatives.find(m, userLex, personal, previewDecoder, k, word, prev2, prev, next, limit + EXTRA_FOR_BLOCKED) { d.isBlocked(it) }.take(limit) } catch (e: Exception) { emptyList() }
-            stats.onSuggested((System.nanoTime() - t0) / 1_000_000)
+            // R56: a tap on a word is not a glide in progress: the search of its pattern may use the other cores (the preview thread is the only one that touches this decoder)
+            val pd = previewDecoder
+            pd?.gang = gang; pd?.stopped = false
+            val r = try { Alternatives.find(m, userLex, personal, pd, k, word, prev2, prev, next, limit + EXTRA_FOR_BLOCKED) { d.isBlocked(it) }.take(limit) } catch (e: Exception) { emptyList() } finally { pd?.gang = null }
+            stats.onOtherWords((System.nanoTime() - t0) / 1_000_000)
             if (my == suggestSeq.get()) done(r)
         }
     }

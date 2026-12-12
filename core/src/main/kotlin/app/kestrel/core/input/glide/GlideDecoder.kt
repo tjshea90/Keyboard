@@ -227,17 +227,12 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     private val kx = FloatArray(26) { keys.cx[it] / keys.pitch }
     private val ky = FloatArray(26) { keys.cy[it] / keys.pitch }
     private val qx = FloatArray(n); private val qy = FloatArray(n)     // the path as it was drawn (moved by the learned habit)
-    private val wx = FloatArray(n); private val wy = FloatArray(n)     // the path as judged (moved a bit more for the second look)
     private val dKey = FloatArray(26)
     // R53: the straight-line distance between every two keys, worked out once (the length price asked for it with a square root for every letter of every word)
     private val keyDist = FloatArray(26 * 26).also { t -> for (a in 0 until 26) for (b in 0 until 26) t[a * 26 + b] = Math.sqrt(d2(kx[a] - kx[b], ky[a] - ky[b]).toDouble()).toFloat() }
     private val startD = FloatArray(26); private val endD = FloatArray(26)
-    // scratch for the careful pass: prefix sums of squared distance to each segment, two DP rows, the choices
-    private val pre = FloatArray(MAX_LETTERS * (n + 1))
-    private var fPrev = FloatArray(n); private var fCur = FloatArray(n)
-    private val from = IntArray(MAX_LETTERS * n)
-    private val assign = IntArray(MAX_LETTERS)
-    private val letters = IntArray(MAX_LETTERS)
+    /** R55: changes whenever [qx]/[qy] do: every table a [Judge] worked out from the path before is stale. */
+    private var pathVersion = 0
     private var gestureLen = 0f
     // the survivors of the quick pass (a small max-heap by quick score, kept as parallel arrays)
     private val heapScore = FloatArray(p.keep + MAX_INJECT); private val heapLex = IntArray(p.keep + MAX_INJECT); private val heapId = IntArray(p.keep + MAX_INJECT); private var heapN = 0
@@ -314,6 +309,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
 
     /** The resampled path in [qx]/[qy] moved by the learned habit (the single shift, then R20d: where this thumb lands on this part of the keyboard). */
     private fun applyHabit() {
+        pathChanged()
         if (ignoreHabit) return
         for (i in 0 until n) { qx[i] -= biasX; qy[i] -= biasY }
         if (p.touchField && !field.isEmpty) for (i in 0 until n) { field.at(fu(qx[i]), fv(qy[i]), fo); qx[i] -= fo[0]; qy[i] -= fo[1] }
@@ -348,9 +344,12 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
 
         // ---- quick pass
         heapN = 0
-        for ((li, lex) in lexicons.withIndex()) {
+        val g = gang
+        if (g != null && g.helpers > 0) { if (!quickShared(lexicons, reach2, g)) return emptyList() }
+        else for ((li, lex) in lexicons.withIndex()) {
             for (f in 0 until 26) {
                 if (startD[f] > reach2) continue
+                if (stopped) return emptyList()                                             // R56: a live guess the lift made stale gives up here
                 for (l in 0 until 26) {
                     if (endD[l] > reach2) continue
                     val ids = lex.bucket(f, l)
@@ -372,28 +371,30 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         // R54: each candidate's text built once (the packed list builds a new string on every call), and the person's trust in what follows the last words looked up once for the whole pass:
         // the same strings and the same numbers as before, so every score is the same to the bit (DecodeDigestLab)
         val texts = arrayOfNulls<String>(heapN)
-        beginContext(prev, prev2)
+        // R55: the two trust numbers are LOCAL to this pass (handed down to the prior), not fields: the UI thread's post-correction ([nextLnProb]) reads the same decoder and must never see a pass's half-written numbers
+        val cpm = personal?.takeIf { !it.isEmpty }
+        val ctxLam = if (cpm != null && prev != null) cpm.pairWeight(prev) else Float.NaN
+        val ctxLt = if (cpm != null && prev != null && prev2 != null) cpm.tripleWeight(prev2, prev) else Float.NaN
         val needText = personal?.isEmpty == false                                            // with nothing learned the prior never reads the text: build it for the list only, as before
-        try { for (h in 0 until heapN) {
+        judgeSurvivors(lexicons, costs, offOk, offX, offY)                                  // R56: the first look, shared by the gang's threads (the same costs to the bit)
+        if (stopped) return emptyList()
+        for (h in 0 until heapN) {
             val lex = lexicons[heapLex[h]]; val id = heapId[h]
-            costs[h] = careful(lex, id)
-            offOk[h] = cOffOk; offX[h] = cOffX; offY[h] = cOffY
             distinct[h] = distinctLetters(lex, id)
             val text = if (needText) lex.text(id) else null; texts[h] = text
-            priors[h] = prior(lex, id, ids[heapLex[h]], prev, prev2, ids2[heapLex[h]], text)
+            priors[h] = prior(lex, id, ids[heapLex[h]], prev, prev2, ids2[heapLex[h]], text, ctxLam, ctxLt)
             rarity[h] = if (p.rareByUnigram && lex.context != null && !prev.isNullOrEmpty()) unigramPrior(lex, id, text) else priors[h]
             rare[h] = if (p.rareW > 0f) p.rareW * Rarity.below(rarity[h], p.rareFloor, p.rareCap) else 0f
             val per = costs[h] / distinct[h]
             if (per < bestPer) bestPer = per
-        } } finally { ctxPm = null }                                                         // later priors (a correction, a learned word) look the person's model up fresh
+        }                                                                                    // (later priors, a correction or a learned word, look the person's model up fresh)
         var lm = if (p.lmA > 0f) (p.lmA * bestPer).coerceIn(p.lmMin, p.lmMax) else p.lmW
         // ---- the best ones again, with the path moved by the way the finger was off
         if (p.biasKeep > 0 && p.biasGain > 0f) {
             val order = topByScore(costs, priors, rare, lm, heapN, p.biasKeep)
             var best2 = Float.MAX_VALUE
+            judgeAgain(lexicons, order, costs, offOk, offX, offY)                            // R56: the second look, shared the same way
             for (h in order) {
-                val lex = lexicons[heapLex[h]]; val id = heapId[h]
-                costs[h] = refineFrom(lex, id, costs[h], offOk[h], offX[h], offY[h])
                 val per = costs[h] / distinct[h]
                 if (per < best2) best2 = per
             }
@@ -427,11 +428,12 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
      * [learnFrom] to make the decoder expect it. Null when the word cannot be laid on the path.
      */
     fun offsetFor(lex: GlideLexicon, id: Int): FloatArray? {
-        if (!loadLetters(lex, id)) return null
-        setWork(0f, 0f)
-        if (dp(mCount) >= Float.MAX_VALUE / 8) return null
-        meanOffset(mCount)
-        return floatArrayOf(mo0, mo1)
+        val j = judge
+        if (!j.loadLetters(lex, id)) return null
+        j.setWorkAtPath()
+        if (j.dp(j.mCount) >= Float.MAX_VALUE / 8) return null
+        j.meanOffset(j.mCount)
+        return floatArrayOf(j.mo0, j.mo1)
     }
 
     /** The habit learns from a glide whose word was accepted: the decoder expects the finger to land [rate] of the way more towards where that glide was off. */
@@ -439,6 +441,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         val o = offsetFor(lex, id) ?: return
         // the offset measured now is what is LEFT after the habit so far was taken off, so it is added to the habit
         biasX = (biasX + rate * o[0]).coerceIn(-MAX_BIAS, MAX_BIAS); biasY = (biasY + rate * o[1]).coerceIn(-MAX_BIAS, MAX_BIAS)
+        val jd = judge; val mCount = jd.mCount; val assign = jd.assign; val letters = jd.letters; val wx = jd.wx; val wy = jd.wy
         if (p.touchField && mCount >= 2) {                           // R20d: where this thumb lands on the keyboard: only the first and the last letter, the points that are aimed at (the letters between are cut short at corners)
             for (j in intArrayOf(0, mCount - 1)) {
                 val i = assign[j]; val l = letters[j]
@@ -454,15 +457,16 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     internal fun survivorTexts(lexicons: List<GlideLexicon>): List<String> = (0 until heapN).map { lexicons[heapLex[it]].text(heapId[it]) }
 
     /** The careful-pass cost of word [id] for the path decoded last (both looks). */
-    internal fun debugCost(lex: GlideLexicon, id: Int): Float = refine(lex, id, careful(lex, id))
+    internal fun debugCost(lex: GlideLexicon, id: Int): Float = judge.refine(lex, id, judge.careful(lex, id))
 
     /** Where the careful pass put every letter of word [id] on the path, and what it cost. */
     internal fun debugTrace(lex: GlideLexicon, id: Int): String {
-        if (!loadLetters(lex, id)) return "?"
-        setWork(0f, 0f)
-        val c = dp(mCount)
+        val jd = judge
+        if (!jd.loadLetters(lex, id)) return "?"
+        jd.setWorkAtPath()
+        val c = jd.dp(jd.mCount)
         val sb = StringBuilder("cost %.3f len=%.1f pitches  ".format(c, gestureLen))
-        for (j in 0 until mCount) sb.append("%c@%d(v=%.2f) ".format('a' + letters[j], assign[j], visit(letters[j], assign[j])))
+        for (j in 0 until jd.mCount) sb.append("%c@%d(v=%.2f) ".format('a' + jd.letters[j], jd.assign[j], jd.visit(jd.letters[j], jd.assign[j])))
         return sb.toString()
     }
 
@@ -489,6 +493,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
 
     /** Cut the path into [n] equal steps in pitches; false when it is too short to be a glide. */
     private fun resample(xs: FloatArray, ys: FloatArray, count: Int): Boolean {
+        pathChanged()
         val inv = 1f / keys.pitch
         // drop repeated points
         var m = 0
@@ -572,6 +577,63 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         }
     }
 
+    // R56: the quick pass with helpers. The scores of every word of every bucket the finger can reach are worked out by the gang into one array, in the order the one-thread loop visits the words; then
+    // this thread feeds them to the heap in that order, exactly as [quick] does: the same survivors in the same places of the heap (DecodeDigestLab).
+    private var qLex = IntArray(26 * 26 * 2); private var qF = IntArray(26 * 26 * 2); private var qL = IntArray(26 * 26 * 2)
+    private var qStart = IntArray(26 * 26 * 2 + 1); private var qBuckets = 0
+    private var qScores = FloatArray(0)
+    private var qLexicons: List<GlideLexicon> = emptyList()
+
+    private val quickJob = Gang.Job { part, _ ->
+        val total = qStart[qBuckets]
+        val lo = part * QUICK_PER_PART; val hi = Math.min(lo + QUICK_PER_PART, total)
+        if (stopped) return@Job
+        // the bucket that holds word [lo] of the flat order
+        var b = java.util.Arrays.binarySearch(qStart, 0, qBuckets + 1, lo).let { if (it >= 0) it else -it - 2 }
+        while (b < qBuckets - 1 && qStart[b + 1] <= lo) b++
+        var pos = lo
+        while (pos < hi) {
+            val lex = qLexicons[qLex[b]]; val f = qF[b]; val l = qL[b]
+            val ids = lex.bucket(f, l)
+            val ends = startD[f] + endD[l]
+            val end = Math.min(hi, qStart[b + 1])
+            for (k in pos - qStart[b] until end - qStart[b]) qScores[qStart[b] + k] = quickScore(lex, ids[k], ends)
+            pos = end; b++
+        }
+    }
+
+    /** The quick pass shared by [g]; false when a stop came in the middle. */
+    private fun quickShared(lexicons: List<GlideLexicon>, reach2: Float, g: Gang): Boolean {
+        val most = lexicons.size * 26 * 26
+        if (qLex.size < most) { qLex = IntArray(most); qF = IntArray(most); qL = IntArray(most); qStart = IntArray(most + 1) }
+        var nb = 0; var total = 0
+        for ((li, lex) in lexicons.withIndex()) for (f in 0 until 26) {
+            if (startD[f] > reach2) continue
+            for (l in 0 until 26) {
+                if (endD[l] > reach2) continue
+                val size = lex.bucket(f, l).size
+                if (size == 0) continue
+                qLex[nb] = li; qF[nb] = f; qL[nb] = l; qStart[nb] = total; total += size; nb++
+            }
+        }
+        qStart[nb] = total; qBuckets = nb
+        if (qScores.size < total) qScores = FloatArray(total + total / 4)
+        qLexicons = lexicons
+        try { g.run((total + QUICK_PER_PART - 1) / QUICK_PER_PART, quickJob) } finally { qLexicons = emptyList() }
+        if (stopped) return false
+        var pos = 0
+        for (b in 0 until nb) {
+            val li = qLex[b]; val ids = lexicons[li].bucket(qF[b], qL[b])
+            for (id in ids) {
+                val score = qScores[pos++]
+                if (score.isNaN()) continue
+                if (heapN < p.keep) { heapPush(score, li, id) }
+                else if (score < heapScore[0]) { heapReplaceTop(score, li, id) }
+            }
+        }
+        return true
+    }
+
     // a max-heap on the quick score (the worst survivor sits on top and is replaced by a better word)
     private fun heapPush(s: Float, li: Int, id: Int) {
         var i = heapN++
@@ -597,127 +659,236 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
 
     // ------------------------------------------------------------------ careful pass
 
-    private var mCount = 0
-
-    /** Puts the letters of word [id] (a letter that repeats counts once) into [letters]; false when there are fewer than two. */
-    private fun loadLetters(lex: GlideLexicon, id: Int): Boolean {
-        val len = lex.length(id)
-        if (len > MAX_LETTERS) return false
-        var m = 0; var prevL = -1
-        for (i in 0 until len) { val l = lex.letter(id, i); if (l != prevL) { letters[m++] = l; prevL = l } }
-        mCount = m
-        return m >= 2
-    }
-
-    private fun setWork(dx: Float, dy: Float) { for (i in 0 until n) { wx[i] = qx[i] - dx; wy[i] = qy[i] - dy } }
-
-    // R53: how far the path sat off the letters of the word the last [careful] judged (valid when [cOffOk]): the second look starts from it rather than judging the word a second time
-    private var cOffX = 0f; private var cOffY = 0f; private var cOffOk = false
-
-    /** The cost of the path as the word [id] (first look: the path as drawn). */
-    private fun careful(lex: GlideLexicon, id: Int): Float {
-        cOffOk = false
-        if (!loadLetters(lex, id)) return Float.MAX_VALUE / 8
-        setWork(0f, 0f)
-        val c = dp(mCount)
-        if (c >= Float.MAX_VALUE / 8) return c
-        meanOffset(mCount); cOffX = mo0; cOffY = mo1; cOffOk = true
-        return c + lengthCost() + letterCost()
-    }
-
-    /** R29: the price of the freedom of every letter beyond the second ([GlideParams.letterW]). Call after [loadLetters]. */
-    private fun letterCost(): Float = if (p.letterW > 0f && mCount > 2) p.letterW * (mCount - 2) else 0f
+    /** R55: [qx]/[qy] are about to change: every table worked out from the old path is stale. */
+    private fun pathChanged() { pathVersion++ }
 
     /**
-     * R23c: what the length of the gesture says against the length of the ideal path through the letters in [letters] (call after [loadLetters]): z squared / 2 of how far the ratio is from what a finger draws, priced by
-     * [GlideParams.lengthW]. "there" is 2 key widths longer than "the": a gesture of "the" is too short for it.
+     * R56: everything the careful look at ONE word writes while it works (the path as judged, the DP rows, the tables of the path, where each letter landed): one set per thread that judges words,
+     * the decoding thread's own ([judge]) and one for each helper of the [gang]. Every set works the numbers out with the same steps, so which thread judged a word never changes its cost.
      */
-    private fun lengthCost(): Float {
-        if (p.lengthW <= 0f || mCount < 2 || gestureLen <= 0f) return 0f
-        var ideal = 0f
-        for (j in 1 until mCount) ideal += keyDist[letters[j - 1] * 26 + letters[j]]
-        if (ideal < 0.5f) return 0f
-        val d = Math.log((gestureLen / (ideal * p.lengthExpect)).toDouble()).toFloat()
-        val z = if (d < 0f) d / p.lengthSigmaLow else d / p.lengthSigmaHigh
-        return Math.min(p.lengthCap, p.lengthW * 0.5f * z * z)
-    }
+    private inner class Judge {
+        val wx = FloatArray(n); val wy = FloatArray(n)     // the path as judged (moved a bit more for the second look)
+        /** R55: [wx]/[wy] hold the path as drawn for this [pathVersion] (copied from it); -1: moved for a second look, or not set yet. */
+        var workAt = -1
+        // scratch for the careful pass: prefix sums of squared distance to each segment, two DP rows, the choices
+        val pre = FloatArray(MAX_LETTERS * (n + 1))
+        // R55 (audit S1): in the first look of the careful pass the path is not moved, so how far each step is from each key, and the sums along the path for one letter PAIR, are the same for every
+        // one of the ~400 words judged: worked out once per path (lazily, per pair), not once per word. The same expressions on the same numbers: every cost is the same to the bit (DecodeDigestLab).
+        // The second look moves the path and computes as before.
+        val visitTab = FloatArray(26 * n); var visitStamp = -1
+        var segCache: FloatArray? = null                                    // 26 x 26 rows of n + 1 prefix sums (about 130 KB), made at the first careful pass
+        val segStamp = IntArray(26 * 26) { -1 }
+        val segBase = IntArray(MAX_LETTERS)
+        var fPrev = FloatArray(n); var fCur = FloatArray(n)
+        val from = IntArray(MAX_LETTERS * n)
+        val assign = IntArray(MAX_LETTERS)
+        val letters = IntArray(MAX_LETTERS)
+        var mCount = 0
+        // R53: how far the path sat off the letters of the word the last [careful] judged (valid when [cOffOk]): the second look starts from it rather than judging the word a second time
+        var cOffX = 0f; var cOffY = 0f; var cOffOk = false
+        var mo0 = 0f; var mo1 = 0f
 
-    /** The second look: move the whole path by [GlideParams.biasGain] of how far it sat off the word's letters, and judge again (the better of the two, with the move charged). */
-    private fun refine(lex: GlideLexicon, id: Int, cost1: Float): Float {
-        if (!loadLetters(lex, id)) return cost1
-        setWork(0f, 0f)
-        if (dp(mCount) >= Float.MAX_VALUE / 8) return cost1
-        meanOffset(mCount)
-        return refineFrom(lex, id, cost1, true, mo0, mo1)
-    }
+        /** Puts the letters of word [id] (a letter that repeats counts once) into [letters]; false when there are fewer than two. */
+        fun loadLetters(lex: GlideLexicon, id: Int): Boolean {
+            val len = lex.length(id)
+            if (len > MAX_LETTERS) return false
+            var m = 0; var prevL = -1
+            for (i in 0 until len) { val l = lex.letter(id, i); if (l != prevL) { letters[m++] = l; prevL = l } }
+            mCount = m
+            return m >= 2
+        }
 
-    /** [refine] when the first look already measured how far the path sat off the word ([ok], [ox], [oy]: what [careful] left), so the word is not judged a second time to learn it. */
-    private fun refineFrom(lex: GlideLexicon, id: Int, cost1: Float, ok: Boolean, ox: Float, oy: Float): Float {
-        if (!ok || !loadLetters(lex, id)) return cost1
-        val mx = ox * p.biasGain; val my = oy * p.biasGain
-        setWork(mx, my)
-        val c2 = dp(mCount) + p.biasW * (mx * mx + my * my) * mCount + lengthCost() + letterCost()
-        return if (c2 < cost1) c2 else cost1
-    }
+        fun setWork(dx: Float, dy: Float) { workAt = -1; for (i in 0 until n) { wx[i] = qx[i] - dx; wy[i] = qy[i] - dy } }
 
-    private var mo0 = 0f; private var mo1 = 0f
+        /** R55: [setWork] (0, 0), done once per path rather than once per word: [wx]/[wy] already hold exactly that when [workAt] is this path's version. */
+        fun setWorkAtPath() { if (workAt == pathVersion) return; setWork(0f, 0f); workAt = pathVersion }
 
-    /** Mean (x, y) of the judged path's points minus the letters they were assigned to, in the last [dp], into ([mo0], [mo1]). */
-    private fun meanOffset(m: Int) {
-        var sx = 0f; var sy = 0f
-        for (j in 0 until m) { val i = assign[j]; sx += wx[i] - kx[letters[j]]; sy += wy[i] - ky[letters[j]] }
-        mo0 = sx / m; mo1 = sy / m
-    }
+        /** The cost of the path as the word [id] (first look: the path as drawn). */
+        fun careful(lex: GlideLexicon, id: Int): Float {
+            cOffOk = false
+            if (!loadLetters(lex, id)) return Float.MAX_VALUE / 8
+            setWorkAtPath()
+            val c = dp(mCount)
+            if (c >= Float.MAX_VALUE / 8) return c
+            meanOffset(mCount); cOffX = mo0; cOffY = mo1; cOffOk = true
+            return c + lengthCost() + letterCost()
+        }
 
-    private fun visit(k: Int, i: Int): Float { val d = d2(wx[i] - kx[k], wy[i] - ky[k]); return if (d < p.visitCap) d else p.visitCap }
+        /** R29: the price of the freedom of every letter beyond the second ([GlideParams.letterW]). Call after [loadLetters]. */
+        fun letterCost(): Float = if (p.letterW > 0f && mCount > 2) p.letterW * (mCount - 2) else 0f
 
-    /**
-     * The best way to put the [m] letters on the path, in order: letter j at step i_j, the first at the start and the last at the end, minimising how far each step is from its letter plus how far
-     * the path strays from the straight line between two neighbouring letters. Fills [assign]; returns the cost.
-     */
-    private fun dp(m: Int): Float {
-        val shapeScale = gestureLen / n // every step stands for this many pitches of path
-        // squared distance of every step to each straight segment between two letters, as prefix sums
-        for (j in 0 until m - 1) {
-            val ax = kx[letters[j]]; val ay = ky[letters[j]]; val bx = kx[letters[j + 1]]; val by = ky[letters[j + 1]]
+        /**
+         * R23c: what the length of the gesture says against the length of the ideal path through the letters in [letters] (call after [loadLetters]): z squared / 2 of how far the ratio is from what a finger draws, priced by
+         * [GlideParams.lengthW]. "there" is 2 key widths longer than "the": a gesture of "the" is too short for it.
+         */
+        fun lengthCost(): Float {
+            if (p.lengthW <= 0f || mCount < 2 || gestureLen <= 0f) return 0f
+            var ideal = 0f
+            for (j in 1 until mCount) ideal += keyDist[letters[j - 1] * 26 + letters[j]]
+            if (ideal < 0.5f) return 0f
+            val d = Math.log((gestureLen / (ideal * p.lengthExpect)).toDouble()).toFloat()
+            val z = if (d < 0f) d / p.lengthSigmaLow else d / p.lengthSigmaHigh
+            return Math.min(p.lengthCap, p.lengthW * 0.5f * z * z)
+        }
+
+        /** The second look: move the whole path by [GlideParams.biasGain] of how far it sat off the word's letters, and judge again (the better of the two, with the move charged). */
+        fun refine(lex: GlideLexicon, id: Int, cost1: Float): Float {
+            if (!loadLetters(lex, id)) return cost1
+            setWorkAtPath()
+            if (dp(mCount) >= Float.MAX_VALUE / 8) return cost1
+            meanOffset(mCount)
+            return refineFrom(lex, id, cost1, true, mo0, mo1)
+        }
+
+        /** [refine] when the first look already measured how far the path sat off the word ([ok], [ox], [oy]: what [careful] left), so the word is not judged a second time to learn it. */
+        fun refineFrom(lex: GlideLexicon, id: Int, cost1: Float, ok: Boolean, ox: Float, oy: Float): Float {
+            if (!ok || !loadLetters(lex, id)) return cost1
+            val mx = ox * p.biasGain; val my = oy * p.biasGain
+            setWork(mx, my)
+            val c2 = dp(mCount) + p.biasW * (mx * mx + my * my) * mCount + lengthCost() + letterCost()
+            return if (c2 < cost1) c2 else cost1
+        }
+
+        /** Mean (x, y) of the judged path's points minus the letters they were assigned to, in the last [dp], into ([mo0], [mo1]). */
+        fun meanOffset(m: Int) {
+            var sx = 0f; var sy = 0f
+            for (j in 0 until m) { val i = assign[j]; sx += wx[i] - kx[letters[j]]; sy += wy[i] - ky[letters[j]] }
+            mo0 = sx / m; mo1 = sy / m
+        }
+
+        fun visit(k: Int, i: Int): Float { val d = d2(wx[i] - kx[k], wy[i] - ky[k]); return if (d < p.visitCap) d else p.visitCap }
+
+        /** The prefix sums of the squared distance of every step of [wx]/[wy] to the straight segment from key [la] to key [lb], into [out] from [base] (n + 1 values, the first 0). */
+        fun segmentRow(out: FloatArray, base: Int, la: Int, lb: Int) {
+            val ax = kx[la]; val ay = ky[la]; val bx = kx[lb]; val by = ky[lb]
             val vx = bx - ax; val vy = by - ay; val vv = vx * vx + vy * vy
-            val base = j * (n + 1)
-            pre[base] = 0f
+            out[base] = 0f
             for (i in 0 until n) {
                 var t = if (vv > 0f) ((wx[i] - ax) * vx + (wy[i] - ay) * vy) / vv else 0f
                 if (t < 0f) t = 0f else if (t > 1f) t = 1f
                 val dx = wx[i] - (ax + vx * t); val dy = wy[i] - (ay + vy * t)
-                pre[base + i + 1] = pre[base + i] + dx * dx + dy * dy
+                out[base + i + 1] = out[base + i] + dx * dx + dy * dy
             }
         }
-        val inf = Float.MAX_VALUE / 4
-        val k0 = letters[0]
-        for (i in 0 until n) fPrev[i] = if (i <= p.slack) p.endW * visit(k0, i) else inf
-        for (j in 1 until m) {
-            val kj = letters[j]
-            val last = j == m - 1
-            val w = if (last) p.endW else 1f
-            val base = (j - 1) * (n + 1)
-            for (i in 0 until n) {
-                if (i < j || (last && i < n - 1 - p.slack)) { fCur[i] = inf; from[j * n + i] = -1; continue }
-                var best = inf; var arg = -1
-                for (a in j - 1 until i) {
-                    val fa = fPrev[a]
-                    if (fa >= inf) continue
-                    val c = fa + p.shapeW * (pre[base + i] - pre[base + a]) * shapeScale
-                    if (c < best) { best = c; arg = a }
+
+        /**
+         * The best way to put the [m] letters on the path, in order: letter j at step i_j, the first at the start and the last at the end, minimising how far each step is from its letter plus how far
+         * the path strays from the straight line between two neighbouring letters. Fills [assign]; returns the cost.
+         */
+        fun dp(m: Int): Float {
+            val n = n                                                       // (R56: the hot numbers in locals: the same values, so the same sums)
+            val shapeW = p.shapeW
+            val shapeScale = gestureLen / n // every step stands for this many pitches of path
+            // squared distance of every step to each straight segment between two letters, as prefix sums (R55: on the path as drawn, one row per letter pair and path, shared by every word)
+            val version = pathVersion
+            val atPath = workAt == version
+            val sp: FloatArray
+            if (atPath) {
+                val sc = segCache ?: FloatArray(26 * 26 * (n + 1)).also { segCache = it }
+                for (j in 0 until m - 1) {
+                    val pair = letters[j] * 26 + letters[j + 1]
+                    val base = pair * (n + 1)
+                    if (segStamp[pair] != version) { segmentRow(sc, base, letters[j], letters[j + 1]); segStamp[pair] = version }
+                    segBase[j] = base
                 }
-                from[j * n + i] = arg
-                fCur[i] = if (best >= inf) inf else best + w * visit(kj, i)
+                sp = sc
+                if (visitStamp != version) { for (k in 0 until 26) for (i in 0 until n) visitTab[k * n + i] = visit(k, i); visitStamp = version }
+            } else {
+                for (j in 0 until m - 1) { val base = j * (n + 1); segmentRow(pre, base, letters[j], letters[j + 1]); segBase[j] = base }
+                sp = pre
             }
-            val t = fPrev; fPrev = fCur; fCur = t
+            val vt = visitTab
+            val from = from
+            val inf = Float.MAX_VALUE / 4
+            val k0 = letters[0]
+            var fPrev = fPrev; var fCur = fCur
+            for (i in 0 until n) fPrev[i] = if (i <= p.slack) p.endW * (if (atPath) vt[k0 * n + i] else visit(k0, i)) else inf
+            for (j in 1 until m) {
+                val kj = letters[j]
+                val last = j == m - 1
+                val w = if (last) p.endW else 1f
+                val base = segBase[j - 1]
+                for (i in 0 until n) {
+                    if (i < j || (last && i < n - 1 - p.slack)) { fCur[i] = inf; from[j * n + i] = -1; continue }
+                    var best = inf; var arg = -1
+                    for (a in j - 1 until i) {
+                        val fa = fPrev[a]
+                        if (fa >= inf) continue
+                        val c = fa + shapeW * (sp[base + i] - sp[base + a]) * shapeScale
+                        if (c < best) { best = c; arg = a }
+                    }
+                    from[j * n + i] = arg
+                    fCur[i] = if (best >= inf) inf else best + w * (if (atPath) vt[kj * n + i] else visit(kj, i))
+                }
+                val t = fPrev; fPrev = fCur; fCur = t
+            }
+            this.fPrev = fPrev; this.fCur = fCur
+            var best = inf; var bi = -1
+            for (i in 0 until n) if (fPrev[i] < best) { best = fPrev[i]; bi = i }
+            if (bi < 0) return inf
+            var cur = bi
+            for (j in m - 1 downTo 0) { assign[j] = cur; if (j > 0) cur = from[j * n + cur] }
+            return best
         }
-        var best = inf; var bi = -1
-        for (i in 0 until n) if (fPrev[i] < best) { best = fPrev[i]; bi = i }
-        if (bi < 0) return inf
-        var cur = bi
-        for (j in m - 1 downTo 0) { assign[j] = cur; if (j > 0) cur = from[j * n + cur] }
-        return best
+    }
+
+    /** The decoding thread's own judge (worker 0 of the [gang]; every look outside the shared careful pass uses it). */
+    private val judge = Judge()
+    /** R56: one judge per worker of the [gang] (index = worker; 0 is [judge]), the helpers' made at the first shared pass. */
+    private var judges: Array<Judge> = arrayOf(judge)
+
+    /**
+     * R56: the threads that share the careful look at the survivors (owner 2026-12-11: speed over battery). Null, or a gang without helpers: this thread alone, as before. The same answers either way:
+     * every word is judged by one thread with its own scratch, and everything that depends on the order of the words runs afterwards on this thread, in the old order. Set by whoever owns the decoder.
+     */
+    @Volatile var gang: Gang? = null
+
+    /**
+     * R56: set from any thread to make a decode under way on this decoder give up soon (within a few words) with an empty answer: a live guess whose glide has ended would only take a core from the
+     * real decode. The owner clears it before the next decode; while it is false nothing changes.
+     */
+    @Volatile var stopped = false
+
+    // what the shared jobs read and write (set on the decoding thread before the job, read by the workers; the gang's hand-over makes them visible)
+    private var jLex: List<GlideLexicon> = emptyList()
+    private var jCosts = FloatArray(0); private var jOffOk = BooleanArray(0); private var jOffX = FloatArray(0); private var jOffY = FloatArray(0)
+    private var jOrder = IntArray(0); private var jCount = 0
+
+    private val carefulJob = Gang.Job { part, worker ->
+        val j = judges[worker]
+        val hi = Math.min((part + 1) * WORDS_PER_PART, jCount)
+        for (h in part * WORDS_PER_PART until hi) {
+            if (stopped) return@Job                                                         // (the pass gives up right after: what is left unjudged is never read)
+            jCosts[h] = j.careful(jLex[heapLex[h]], heapId[h])
+            jOffOk[h] = j.cOffOk; jOffX[h] = j.cOffX; jOffY[h] = j.cOffY
+        }
+    }
+
+    private val refineJob = Gang.Job { part, worker ->
+        val j = judges[worker]
+        val hi = Math.min((part + 1) * REFINES_PER_PART, jOrder.size)
+        for (k in part * REFINES_PER_PART until hi) { val h = jOrder[k]; jCosts[h] = j.refineFrom(jLex[heapLex[h]], heapId[h], jCosts[h], jOffOk[h], jOffX[h], jOffY[h]) }
+    }
+
+    /** Runs [job] over [count] items, [per] to a part: on the [gang] when there is one with helpers, else on this thread (worker 0) in order. */
+    private fun share(count: Int, per: Int, job: Gang.Job) {
+        val parts = (count + per - 1) / per
+        val g = gang
+        if (g == null || g.helpers == 0 || parts < 2) { for (i in 0 until parts) job.part(i, 0); return }
+        if (judges.size < g.workers) { val old = judges; judges = Array(g.workers) { if (it < old.size) old[it] else Judge() } }
+        g.run(parts, job)
+    }
+
+    /** The first look at the [heapN] survivors: [costs] and how far the path sat off each one (the second look starts from it). Shared by the [gang]. */
+    private fun judgeSurvivors(lexicons: List<GlideLexicon>, costs: FloatArray, offOk: BooleanArray, offX: FloatArray, offY: FloatArray) {
+        jLex = lexicons; jCosts = costs; jOffOk = offOk; jOffX = offX; jOffY = offY; jCount = heapN
+        try { share(heapN, WORDS_PER_PART, carefulJob) } finally { jLex = emptyList() }
+    }
+
+    /** The second look at the survivors in [order] (their [costs] replaced by the better of the two looks). Shared by the [gang]. */
+    private fun judgeAgain(lexicons: List<GlideLexicon>, order: IntArray, costs: FloatArray, offOk: BooleanArray, offX: FloatArray, offY: FloatArray) {
+        jLex = lexicons; jCosts = costs; jOffOk = offOk; jOffX = offX; jOffY = offY; jOrder = order
+        try { share(order.size, REFINES_PER_PART, refineJob) } finally { jLex = emptyList(); jOrder = IntArray(0) }
     }
 
     // ------------------------------------------------------------------ the language
@@ -748,8 +919,8 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
      * ln P(word | the word before): the word's own share (plus what the person's own use adds), mixed with the pair's share when the pair is known (the shipped list's, and the person's own pairs
      * weighted by how often the person wrote something after that word).
      */
-    private fun prior(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String? = null, prev2Id: Int = -1, textHint: String? = null): Float {
-        val withPersonal = priorCore(lex, id, prevId, prevText, prev2Text, prev2Id, true, textHint)
+    private fun prior(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String? = null, prev2Id: Int = -1, textHint: String? = null, ctxLam: Float = Float.NaN, ctxLt: Float = Float.NaN): Float {
+        val withPersonal = priorCore(lex, id, prevId, prevText, prev2Text, prev2Id, true, textHint, ctxLam, ctxLt)
         val pm = personal?.takeIf { !it.isEmpty } ?: return withPersonal
         if (p.learnCapBase < 0f || !lex.isShipped) return withPersonal
         val e = pm.evidenceFor(textHint ?: lex.text(id), prevText, prev2Text)
@@ -769,19 +940,11 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         return -20f
     }
 
-    // R54: the person's trust in their own pairs after [ctxPrev] and triples after [ctxPrev2] [ctxPrev], looked up once per careful pass (see [beginContext]); only used for those exact strings
-    private var ctxPm: PersonalModel? = null; private var ctxPrev: String? = null; private var ctxPrev2: String? = null
-    private var ctxLam = 0f; private var ctxLt = 0f; private var ctxHasLt = false
-
-    private fun beginContext(prev: String?, prev2: String?) {
-        val pm = personal?.takeIf { !it.isEmpty }
-        ctxPm = pm; ctxPrev = prev; ctxPrev2 = prev2; ctxHasLt = false
-        if (pm == null || prev == null) { ctxPm = null; return }
-        ctxLam = pm.pairWeight(prev)
-        if (prev2 != null) { ctxLt = pm.tripleWeight(prev2, prev); ctxHasLt = true }
-    }
-
-    private fun priorCore(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String?, prev2Id: Int, withPersonal: Boolean, textHint: String? = null): Float {
+    /**
+     * [ctxLam] / [ctxLt]: the person's trust in their own pairs after [prevText] and triples after [prev2Text] [prevText] when the caller already looked them up for exactly these words (R54: once per careful
+     * pass; R55: handed down, never kept in a field); NaN = look them up here.
+     */
+    private fun priorCore(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String?, prev2Id: Int, withPersonal: Boolean, textHint: String? = null, ctxLam: Float = Float.NaN, ctxLt: Float = Float.NaN): Float {
         val pm = if (withPersonal) personal?.takeIf { !it.isEmpty } else null
         var pu = Math.exp(lex.logProb(id).toDouble())
         var text: String? = textHint
@@ -803,11 +966,10 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         }
         pu += puPersonal
         if (pm != null && prevText != null) {
-            val cached = pm === ctxPm && prevText === ctxPrev
-            val lam = if (cached) ctxLam else pm.pairWeight(prevText)
+            val lam = if (!ctxLam.isNaN()) ctxLam else pm.pairWeight(prevText)
             if (lam > 0f) { val w = text ?: lex.text(id); pb = (1.0 - lam) * pb + lam * pm.pairProb(prevText, w); known = true }
             if (prev2Text != null) { // the last TWO words: what the person wrote after this pair before
-                val lt = if (cached && ctxHasLt && prev2Text === ctxPrev2) ctxLt else pm.tripleWeight(prev2Text, prevText)
+                val lt = if (!ctxLt.isNaN()) ctxLt else pm.tripleWeight(prev2Text, prevText)
                 if (lt > 0f) { val w = text ?: lex.text(id); pb = (1.0 - lt) * pb + lt * pm.tripleProb(prev2Text, prevText, w); known = true }
             }
         }
@@ -874,6 +1036,12 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         const val MAX_LETTERS = 24
         /** At most this many remembered words are added to the careful pass on top of the survivors of the quick pass. */
         const val MAX_INJECT = 48
+        /** R56: survivors judged per part of the shared careful pass (about 50 parts for the 400 kept: small enough that four threads finish together). */
+        private const val WORDS_PER_PART = 8
+        /** R56: words per part of the shared second look (40 words: 10 parts). */
+        private const val REFINES_PER_PART = 4
+        /** R56: words scored per part of the shared quick pass (tens of thousands of words: a few dozen parts). */
+        private const val QUICK_PER_PART = 2048
         /** A remembered word is put among the survivors of the quick pass when its shapes look like the glide at least this much (confirmations x closeness). */
         const val INJECT_MIN = 0.3f
         /** The learned habit never moves a path by more than this many pitches. */

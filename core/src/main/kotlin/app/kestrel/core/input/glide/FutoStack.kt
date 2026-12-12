@@ -12,6 +12,11 @@ import kotlin.math.abs
 class FutoStack(private val encoder: FutoNet, private val decoder: FutoDecoder?) : EmissionNet {
     override val frames: Int get() = FutoNet.T_OUT
 
+    /** R56: the threads that share the work of both networks (null: this thread alone). The same answer either way. Set by whoever owns the stack, on the thread that runs it. */
+    var gang: Gang?
+        get() = encoder.gang
+        set(value) { encoder.gang = value; decoder?.gang = value }
+
     /** True when the decoder is loaded: the answer of [emissions] is the refined one (for QWERTY letter keys). */
     val refines: Boolean get() = decoder != null
 

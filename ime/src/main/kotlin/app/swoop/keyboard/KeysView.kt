@@ -70,6 +70,10 @@ class KeysView(context: Context) : View(context) {
     /** Called once, after the keys were drawn for the first time (the crash-loop guard counts that start as healthy). */
     var onFirstDraw: (() -> Unit)? = null
     private var drewOnce = false
+    // R55: the first draw's message is posted (not called inside onDraw); if the view leaves the window before it runs, the detach purge below must deliver it, not drop it (a dropped one left this start
+    // looking like a crash to the crash guard: three such starts in a minute put the keyboard in safe mode)
+    private var firstDrawPending = false
+    private val firstDraw = Runnable { firstDrawPending = false; onFirstDraw?.invoke() }
 
     private val density = resources.displayMetrics.density
     private fun dp(v: Float) = v * density
@@ -293,6 +297,7 @@ class KeysView(context: Context) : View(context) {
     override fun onDetachedFromWindow() {
         reset()
         handler.removeCallbacksAndMessages(null)
+        if (firstDrawPending) { firstDrawPending = false; try { onFirstDraw?.invoke() } catch (_: Exception) { } }   // R55: the keys WERE drawn: tell the crash guard now rather than never
         super.onDetachedFromWindow()
     }
 
@@ -390,7 +395,7 @@ class KeysView(context: Context) : View(context) {
     override fun onDraw(c: Canvas) {
         layoutKeys()
         c.drawColor(cBg)
-        if (!drewOnce) { drewOnce = true; handler.post { onFirstDraw?.invoke() } }
+        if (!drewOnce) { drewOnce = true; firstDrawPending = true; handler.post(firstDraw) }
         if (!blankSlate()) for ((i, row) in rows.withIndex()) for ((j, k) in row.withIndex()) { if (k.key != null) drawKey(c, k, rects[i][j], false, i == 0) }
         if (overlay == null) drawOverlay(c)
     }
