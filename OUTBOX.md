@@ -1909,3 +1909,12 @@
 > - After a day of normal use, please send the Diagnostics text again. The lines that matter: how long the word takes after you lift, how often the shape model was asked and how long it took, and the new "4 cores" line.
 > - Tell me if the swipe trail or the keys ever stutter while you swipe. If they don't, the next step is to put the live guesses on all four cores too.
 <!-- sha:f80cbe48b97f -->
+
+## 2026-12-12T20:45:49Z
+> CLOUD-RESULT-BEGIN
+> Repos: this session's GitHub access is scoped to `tjshea90/Keyboard` only. I have admin and push rights on it, and I didn't try any other repo.
+> Default branch: `ccr-c57dc9d3-149psl`. This session is on `claude/effort-auto-2sxn47`.
+> Dry run: `git push --dry-run origin HEAD:refs/heads/worker/test` was allowed. It reported a new branch `worker/test`, and nothing was pushed.
+> I changed nothing, committed nothing and pushed nothing.
+> CLOUD-RESULT-END
+<!-- sha:8547a8cf94cc -->
