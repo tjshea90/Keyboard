@@ -25,6 +25,9 @@ class KeyboardFlow(private val a: Activity, private val glide: GlideHost, privat
         fun ask(title: String, message: String, yes: String, no: String, result: (Boolean) -> Unit)
     }
 
+    /** R55: called on the UI thread after a forget or an import has landed on disk (Settings refreshes its "It knows ..." line then). */
+    var onLearnedChanged: (() -> Unit)? = null
+
     /** Export now: one file in Downloads. */
     fun exportNow() {
         Io.exec {
@@ -109,14 +112,14 @@ class KeyboardFlow(private val a: Activity, private val glide: GlideHost, privat
     fun importNow(text: String) {
         glide.engine.importText(text, false, glide.own, { h -> glide.saveHabit(h) }) { sum ->
             if (sum != null) glide.saveOwn(glide.own.serialize())
-            Io.ui { host.say(if (sum == null) a.getString(R.string.flow_import_failed) else a.getString(R.string.flow_imported, sum.describe())) }
+            Io.ui { host.say(if (sum == null) a.getString(R.string.flow_import_failed) else a.getString(R.string.flow_imported, sum.describe())); if (sum != null) onLearnedChanged?.invoke() }
         }
     }
 
     /** Forget everything that was learned, after the person said yes. */
     fun forgetNow() {
         host.ask("Forget what the keyboard learned?", "Your words, word pairs, corrections, e-mail addresses and thumb habit are deleted from this device. Settings stay. This cannot be undone (an export file you made earlier can be imported again).", "Forget", "Cancel") { ok ->
-            if (ok) Io.exec { glide.forgetEverything { Io.ui { host.say("Forgotten. The keyboard starts learning again from now.") } } }
+            if (ok) Io.exec { glide.forgetEverything { Io.ui { host.say("Forgotten. The keyboard starts learning again from now."); onLearnedChanged?.invoke() } } }
         }
     }
 

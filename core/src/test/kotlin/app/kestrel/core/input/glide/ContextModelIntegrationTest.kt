@@ -168,6 +168,31 @@ ngram 3=1
         assertEquals("once loaded it is not read again", 2, calls)
     }
 
+    @Test fun aModelSkippedAtTheFirstShowIsTriedAgainWhenTheKeyboardShowsAgainAtTheSameSize() {
+        // R55 (audit N4): the set-up runs only when the keyboard's size changes, so the retry has to come from a show at the same size too
+        val bytes = bytesOfModel(LexiconFile.read(listBytes))
+        var calls = 0
+        val e = GlideTyping({ listBytes }, Executor { it.run() }, loadContext = { calls++; if (calls == 1) throw OutOfMemoryError("test") else ByteArrayInputStream(bytes) })
+        e.retryContext()
+        assertEquals("nothing is read before a list is loaded", 0, calls)
+        e.prepare(GlideEval.keysFor(), null, null); e.stats.onDecoded(1, true)
+        assertEquals(1, calls)
+        assertFalse(e.stats.line(), e.stats.line().contains("language model with"))
+        e.retryContext()                                                   // the keyboard shown again, same size: no new set-up
+        assertEquals(2, calls)
+        assertTrue(e.stats.line(), e.stats.line().contains("language model with"))
+        repeat(5) { e.retryContext() }
+        assertEquals("once loaded it is not read again", 2, calls)
+    }
+
+    @Test fun aModelThatNeverReadsIsTriedAtMostThreeTimesWhateverAsks() {
+        var calls = 0
+        val e = GlideTyping({ listBytes }, Executor { it.run() }, loadContext = { calls++; throw java.io.IOException("damaged") })
+        e.prepare(GlideEval.keysFor(), null, null)
+        repeat(10) { e.retryContext(); e.prepare(GlideEval.keysFor(), null, null) }
+        assertEquals(3, calls)
+    }
+
     @Test fun noFileADamagedFileOrAFileForAnotherListIsNoModel() {
         val good = bytesOfModel(LexiconFile.read(listBytes))
         for ((label, open) in listOf<Pair<String, () -> java.io.InputStream?>>(
