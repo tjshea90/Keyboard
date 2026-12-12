@@ -123,9 +123,14 @@ class HttpsTransport internal constructor(
         return TransportException(kind, why)
     }
 
+    /**
+     * R54: called on the UI thread (cancel, a newer request). Closing a secure connection can wait on the thread that is reading it, so the close runs on a short-lived thread of its own; the
+     * count goes up at once, so a retry that is waiting still ends at once.
+     */
     override fun abort() {
         abortGen++
-        try { current?.disconnect() } catch (e: RuntimeException) { }
+        val c = current ?: return
+        try { Thread({ try { c.disconnect() } catch (e: RuntimeException) { } }, "swoop-abort").apply { isDaemon = true }.start() } catch (e: Throwable) { }
     }
 
     private fun blocked(e: IOException): Boolean {

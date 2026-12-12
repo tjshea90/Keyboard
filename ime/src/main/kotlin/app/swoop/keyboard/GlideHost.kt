@@ -36,11 +36,11 @@ class GlideHost(
         loadMain = loadMain ?: { try { context.assets.open("glide/en.klx").use { it.readBytes() } } catch (e: Exception) { null } },
         executor = engineExecutor,
         loadPersonal = { readWithBackup(personalFile) },
-        savePersonal = { text -> writeAtomically(personalFile, text) },
+        savePersonal = { text -> io.execute { writeAtomically(personalFile, text) } },      // R54: the file is written on the disk thread (in order), not on the engine thread between glides
         previewExecutor = previewExecutor,
         saveOwn = { text -> saveOwn(text) },
         loadDictionary = { readWithBackup(dictFile) },
-        saveDictionary = { text -> writeAtomically(dictFile, text) },
+        saveDictionary = { text -> io.execute { writeAtomically(dictFile, text) } },
         loadShape = { try { context.assets.open("glide/futo_encoder.bin").use { it.readBytes() } } catch (e: Exception) { null } },          // R46: the official FUTO Swipe encoder
         loadShapeDecoder = { try { context.assets.open("glide/futo_decoder.bin").use { it.readBytes() } } catch (e: Exception) { null } },   // and its English decoder
         loadContext = { try { context.assets.open("glide/en.klm") } catch (e: Exception) { null } },        // R42-5: the language model (a big file, streamed: the heap never holds it twice)
@@ -52,7 +52,7 @@ class GlideHost(
 
     /** What the keyboard knows about this person, in words, read from the saved memory (numbers only; any thread). */
     fun learnedSummary(): String {
-        val m = try { if (personalFile.isFile) app.kestrel.core.input.glide.PersonalModel.parse(personalFile.readText()) else null } catch (e: Exception) { null }
+        val m = try { readWithBackup(personalFile)?.let { app.kestrel.core.input.glide.PersonalModel.parse(it) } } catch (e: Exception) { null }      // R54: the backup too, as the engine reads it
         if (m == null || m.isEmpty) return "Nothing yet. It starts learning with the first words you type."
         val n = java.text.NumberFormat.getIntegerInstance(java.util.Locale.US)
         val c = m.confusionCount
@@ -105,15 +105,16 @@ class GlideHost(
     /** Settings > Forget: the learned words, pairs, corrections, own words, e-mail addresses and thumb habit are gone (any thread). */
     fun forgetEverything(done: () -> Unit = {}) {
         typingLog?.let { it.clear(); it.flush() }
-        engine.forgetAll { own.clear(); forgetEmails(); try { ownFile.delete() } catch (_: Exception) { }; io.execute { try { habitFile.delete() } catch (_: Exception) { } }; done() }   // (R53: the habit file is deleted on the thread that writes it, after any write still waiting)
+        // (R53: the habit file is deleted on the thread that writes it, after any write still waiting; R54: the own words too, and with them their backup and any half-written copy)
+        engine.forgetAll { own.clear(); forgetEmails(); io.execute { deleteAll(ownFile); deleteAll(habitFile) }; done() }
     }
 
     /** Settings > Forget where my thumb lands (R27a): the thumb habit and the touch plane are gone, every learned word stays (any thread). */
     fun forgetThumb(done: () -> Unit = {}) { engine.forgetThumb({ h -> saveHabit(h) }) { done() } }
 
     /** Words the person uses that the shipped list lacks (KB-204 fills it from typing; an import brings the ones in the file). Loaded once, on first use. */
-    val own: UserWords by lazy { try { if (ownFile.isFile) UserWords.parse(ownFile.readText(), 1400) else UserWords(1400) } catch (e: Exception) { UserWords(1400) } }
-    fun saveOwn(text: String) { writeAtomically(ownFile, text) }
+    val own: UserWords by lazy { try { readWithBackup(ownFile)?.let { UserWords.parse(it, 1400) } ?: UserWords(1400) } catch (e: Exception) { UserWords(1400) } }   // R54: the backup when the file was cut off
+    fun saveOwn(text: String) { io.execute { writeAtomically(ownFile, text) } }
 
     /** The decoder needs the real key positions: known once the keys view has a size (and again when it changes). Cheap when nothing changed. */
     fun prepare(keys: GlideKeys?, tag: String) = prepare(tag) { keys }
@@ -132,7 +133,7 @@ class GlideHost(
 
     /** The thumb habit (where this person's finger lands, in key pitches), kept between sessions. */
     private fun loadHabit(): FloatArray? = try {
-        if (habitFile.isFile) habitFile.readText().trim().split(' ').map { it.toFloat() }.takeIf { it.size == 2 || it.size == 2 + app.kestrel.core.input.glide.TouchField.SIZE }?.toFloatArray() else null
+        readWithBackup(habitFile)?.trim()?.split(' ')?.map { it.toFloat() }?.takeIf { it.size == 2 || it.size == 2 + app.kestrel.core.input.glide.TouchField.SIZE }?.toFloatArray()
     } catch (e: Exception) { null }
 
     /** The saved thumb habit, for an export (null when none was learned yet). */
@@ -147,13 +148,16 @@ class GlideHost(
      */
     private fun writeAtomically(f: File, text: String) {
         try {
-            if (text.isEmpty()) { f.delete(); File(f.parentFile, f.name + ".bak").delete(); return }
+            if (text.isEmpty()) { deleteAll(f); return }
             val tmp = File(f.parentFile, f.name + ".tmp")
             tmp.writeText(text)
             if (f.isFile && f.length() > 0) { val bak = File(f.parentFile, f.name + ".bak"); bak.delete(); f.renameTo(bak) }
             if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
         } catch (e: Exception) { /* the memory is only a convenience: a full disk must never break typing */ }
     }
+
+    /** [f] and its ".bak" and ".tmp" next to it (forgetting must leave no copy). */
+    private fun deleteAll(f: File) { for (n in listOf(f.name, f.name + ".bak", f.name + ".tmp")) try { File(f.parentFile, n).delete() } catch (_: Exception) { } }
 
     /** The text of [f], or of its ".bak" when the file is missing or empty (a write that was cut off). */
     private fun readWithBackup(f: File): String? {
