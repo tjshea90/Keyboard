@@ -28,7 +28,7 @@ import java.util.concurrent.Executor
 class KeyboardFlowTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private val list = LexiconFile.build(listOf("hello" to 500L, "world" to 800L).map { LexiconFile.Entry(it.first, it.second) }, emptyList())
-    private fun host() = GlideHost(app, Executor { it.run() }, Executor { it.run() }) { list }
+    private fun host() = GlideHost(app, Executor { it.run() }, Executor { it.run() }, Executor { it.run() }) { list }
     private fun clean() { for (n in listOf("glide_personal.txt", "glide_habit.txt", "own_words.txt")) File(app.filesDir, n).delete() }
     private fun saved() = File(app.filesDir, "glide_personal.txt").let { if (it.isFile) it.readText() else "" }
 
