@@ -92,6 +92,23 @@ if ! bash tools/push.sh; then
 fi
 echo "  OK    commit pushed"
 
+# R44 (owner 2026-12-02: "swoop and the browser keyboard identical at all times. Identical mirrors. The same app. The same keyboard"): bringing the Kestrel browser's built-in keyboard up to THIS commit is part of EVERY
+# Swoop release, not a thing a later session may forget. With a Browser checkout next to this one it is done here (its own branch only, never a release, never main); a failed sync stops the release.
+# SWOOP_SKIP_BROWSER_SYNC=1 skips it (emergency only; say so to the owner). Without a checkout the card below says so loudly.
+if [ "${SWOOP_SKIP_BROWSER_SYNC:-0}" != 1 ]; then
+  bash tools/sync-browser.sh --status >/dev/null 2>&1; BSRC=$?
+  if [ "$BSRC" -eq 2 ]; then
+    echo "  !!    Browser link: NO Browser checkout next to this one: the browser's keyboard is NOT brought along by this release. In a session that has it (add_repo tjshea90/Browser, clone to ../Browser): bash tools/sync-browser.sh"
+  elif [ "$BSRC" -ne 0 ]; then
+    echo "  ..    the browser's keyboard is behind Swoop: syncing it now (the Browser's own branch only)"
+    bash tools/sync-browser.sh 2>&1 | tail -8 | sed 's/^/          /'
+    bash tools/sync-browser.sh --status >/dev/null 2>&1 || { echo "  FAIL  the browser's keyboard is still behind Swoop after the sync: fix it (bash tools/sync-browser.sh) or ship with SWOOP_SKIP_BROWSER_SYNC=1 and tell the owner."; exit 1; }
+    echo "  OK    the browser's keyboard is identical to this commit (the Browser's release is separate: its own ship.sh gecko)"
+  else
+    echo "  OK    the browser's keyboard is identical to Swoop's"
+  fi
+fi
+
 BR="$(git branch --show-current 2>/dev/null || echo '<branch>')"
 # LEAVE THE NEXT STEP ON DISK, NOT JUST ON SCREEN. A usage cap landing between this script and the dispatch would otherwise leave a gated,
 # pushed, unreleased commit whose only instruction was printed to a terminal nobody reads again. The next session is told by resume.sh.
