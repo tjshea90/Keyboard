@@ -125,8 +125,6 @@ class PracticeActivity : Activity(), Practice.Sink {
         if (k == null || viewW <= 0) { Toast.makeText(this, getString(R.string.practice_nothing), Toast.LENGTH_SHORT).show(); return }
         val text = practice.serialize(k, viewW, viewH, resources.displayMetrics.density, PracticeFile.version(this))
         val name = PracticeFile.name("practice")
-        val err = PracticeFile.save(this, name, text)
-        if (err == null) Toast.makeText(this, getString(R.string.practice_saved, name), Toast.LENGTH_LONG).show()
-        else Toast.makeText(this, getString(R.string.practice_save_failed, err), Toast.LENGTH_LONG).show()
+        PracticeFile.saveInBackground(applicationContext, name, text, null)                         // (R55: the file is written on the disk thread, not here)
     }
 }

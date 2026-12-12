@@ -30,6 +30,20 @@ object PracticeFile {
         } catch (e: Exception) { return e.message ?: e.javaClass.simpleName }
     }
 
+    /**
+     * R55: [save] on the disk thread (MediaStore calls and the write used to run on the UI thread: a long training file stalled the screen); the message comes back on the UI thread, [saved] runs
+     * there when it worked. [ctx] should be the application context (the screen may be gone by then).
+     */
+    fun saveInBackground(ctx: Context, name: String, text: String, saved: (() -> Unit)?) {
+        Io.exec {
+            val err = save(ctx, name, text)
+            Io.ui {
+                if (err == null) { saved?.invoke(); android.widget.Toast.makeText(ctx, ctx.getString(R.string.practice_saved, name), android.widget.Toast.LENGTH_LONG).show() }
+                else android.widget.Toast.makeText(ctx, ctx.getString(R.string.practice_save_failed, err), android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     /** The app's version name for the file header (nothing else about the person or the device is written). */
     fun version(ctx: Context): String = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
 }

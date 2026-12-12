@@ -568,6 +568,36 @@ class KeysViewTest {
         v.confirmWord = "tui"; val (kx, ky) = v.chipCenterForTest(1)!!; tap(v, kx to ky); assertEquals("tui" to false, t.removes.last())
     }
 
+    @Test fun aFirstDrawStillWaitingWhenTheKeyboardClosesStillReachesTheCrashGuard() {
+        // R55 (audit N2): the detach purge used to drop the posted first-draw message, so a start closed in that moment looked like a crash (three in a minute = safe mode)
+        val act = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        val box = android.widget.FrameLayout(act); act.setContentView(box)
+        val v = KeysView(act); v.setField(FieldKind.TEXT, "⏎")
+        var told = 0; v.onFirstDraw = { told++ }
+        box.addView(v)
+        v.measure(View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+        v.draw(android.graphics.Canvas(android.graphics.Bitmap.createBitmap(600, Math.max(1, v.measuredHeight), android.graphics.Bitmap.Config.ARGB_8888)))
+        assertEquals("posted, not called inside the draw", 0, told)
+        box.removeView(v)                                                                     // the keyboard closes before the main thread ran the message
+        assertEquals("delivered when the view left the window", 1, told)
+        advance(100)
+        assertEquals("and only once", 1, told)
+    }
+
+    @Test fun aFirstDrawIsToldOnceWhenTheKeyboardStaysOpen() {
+        val act = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        val box = android.widget.FrameLayout(act); act.setContentView(box)
+        val v = KeysView(act); v.setField(FieldKind.TEXT, "⏎")
+        var told = 0; v.onFirstDraw = { told++ }
+        box.addView(v)
+        v.measure(View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+        v.draw(android.graphics.Canvas(android.graphics.Bitmap.createBitmap(600, Math.max(1, v.measuredHeight), android.graphics.Bitmap.Config.ARGB_8888)))
+        advance(100)
+        assertEquals(1, told)
+        box.removeView(v)
+        assertEquals("not again at the close", 1, told)
+    }
+
     @Test fun mulForIsTheExactInverseOfHeightFor() {
         val v = KeysView(RuntimeEnvironment.getApplication()); v.setField(FieldKind.TEXT, "Send")
         for (w in listOf(500, 700, 940, 1100)) for (target in listOf(260, 330, 400, 520)) {

@@ -49,6 +49,7 @@ class SetupActivity : Activity() {
                     .setPositiveButton(yes) { _, _ -> result(true) }.setNegativeButton(no) { _, _ -> result(false) }.show()
             }
         })
+        flow.onLearnedChanged = { refreshLearned() }                                                // R55: after a forget or an import has really landed (it used to refresh before the person even confirmed)
         build()
         // R24a: the emulator check (net-probe) starts THIS exported screen with probe=true and it hands on to the Diagnostics connection test; a debug build only
         // (adb cannot start the non-exported Diagnostics screen itself); an installed release ignores the extra
@@ -134,7 +135,7 @@ class SetupActivity : Activity() {
             learn.row(actionRow("Export what it learned", "Saves one plain-text file in Downloads. It lists your words: keep it private.") { flow.exportNow() })
             learn.row(actionRow("Import what it learned", "Adds a file to what is learned, including the file the Kestrel browser exported.") { flow.importFromFile() })
             learn.row(actionRow("Forget where my thumb lands", "Clears only the learned thumb habit and touch plane (how the keyboard shifts your glides). Your words, pairs and corrections stay. Try it if the keyboard keeps reading clear glides wrongly.") { flow.forgetThumbNow() })
-            learn.row(actionRow("Forget what it learned", "Deletes your words, pairs, corrections and e-mail addresses from this device.", danger = true) { flow.forgetNow(); refreshLearned(delay = true) })
+            learn.row(actionRow("Forget what it learned", "Deletes your words, pairs, corrections and e-mail addresses from this device.", danger = true) { flow.forgetNow() })   // (R55: the line refreshes when the forget has landed)
         }
         col.addView(learn)
 
@@ -253,10 +254,9 @@ class SetupActivity : Activity() {
     }
 
     /** "It knows N words ...", read from the saved memory off the UI thread. */
-    private fun refreshLearned(delay: Boolean = false) {
+    private fun refreshLearned() {
         val line = learnedLine ?: return
         Io.exec {
-            if (delay) try { Thread.sleep(600) } catch (_: Exception) { }
             val s = try { Engine.host(this).learnedSummary() } catch (_: Exception) { "" }
             Io.ui { if (!isDestroyed) line.text = if (s.startsWith("Nothing")) s else "It knows $s" }
         }
