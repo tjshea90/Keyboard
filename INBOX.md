@@ -1119,3 +1119,19 @@ RULES
 - If you are blocked or need an answer, start the report with the line QUESTION: and stop; the account that asked will answer in this session.
 - Finish with ONE final message of short lines (a few hundred at most) exactly between a line CLOUD-RESULT-BEGIN and a line CLOUD-RESULT-END: what you did, branch and commit names, what you found, what is left.
 ```
+
+## 2026-12-12T21:04:41Z
+```
+You are a temporary worker, one of three, doing a task for the owner's other Claude account "tj outlook". Nobody watches this session: work, then report.
+
+The repository is tjshea90/Keyboard. Work on a NEW branch (the session's own branch is fine, or worker/charlie-122104) and push only that branch; never push to the default branch, never delete a branch, never open or merge a pull request unless the task says so.
+
+TASK
+Read-only check, change nothing, push nothing. Say in 3 lines: which GitHub repos you can access, and whether 'git push --dry-run origin HEAD:refs/heads/worker/test' is allowed (dry run only).
+
+RULES
+- Do what the task says and nothing else. Never read, print, copy or send a key, password or login file; if you meet one, name where it is (never the value) and carry on without it.
+- Send nothing to outside services except what the task needs; no personal details of the owner anywhere outside this session.
+- If you are blocked or need an answer, start the report with the line QUESTION: and stop; the account that asked will answer in this session.
+- Finish with ONE final message of short lines (a few hundred at most) exactly between a line CLOUD-RESULT-BEGIN and a line CLOUD-RESULT-END: what you did, branch and commit names, what you found, what is left.
+```
