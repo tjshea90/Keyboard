@@ -359,3 +359,7 @@
   - [x] R51-1 typing check also records while the field says "no personalised learning" (the Kestrel private tab) - still not in password fields (say so); learning itself stays OFF in those fields (only the diary changes)
   - [x] R51-2 the diary keeps numbers too (digits allowed in an entry; plain numbers and words with digits), keeps up to 5000 entries (was 2000); file format unchanged and old files still read
   - [x] R51-3 find and fix the fast-typing glitch where the second word lands before the first (systematic-debugging first: read the commit/async paths, reproduce in a test), test, release as new version, plain-words reply
+
+## Owner batch R52 (2026-12-11): a prompt for an outside review (Muse and Gemini)
+- [x] R52 OWNER 2026-12-11, his words: "Write a prompt for muse and gemini to review my swoop keyboard app code and repo newest version and find ways to improve the code, speed, efficiency, and glide typing prediction accuracy then send its findings in a report file for claude to review" - prompt written in research/R52-outside-review-prompt.md (pins tag swoop-v0.7.0-alpha26 / commit 5ad1f8a, warns that the default branch is the Nov 17 copy, lists what R30/R42/R46/R47/R48 already did, fixed report structure). No code changed.
+  - [ ] R52-1 WAITING ON the owner: paste the prompt into Muse and Gemini and attach their report files (swoop-review-alpha26-<name>.md) to a session; then check every claim against the code claim by claim, the R48 way (research/R48-second-opinion-check.md), before changing anything.
