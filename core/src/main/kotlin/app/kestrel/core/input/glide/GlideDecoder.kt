@@ -139,6 +139,15 @@ class GlideParams(
      * (research/R42-glide-prediction-research.md 9.2): first choice 93.46 -> 93.66 %, top three 96.83 -> 96.94 %, wrong rare answers 66 -> 60; [forPitchDp] turns it on (it does nothing without the model).
      */
     val rareByUnigram: Boolean = false,
+    /**
+     * R45 (owner 2026-12-06: "I typed the and it predicted thee. Thee is a very rare word that I would probably never use"). Measured: ONE learned use of "of thee" made "thee" the first answer for 100 % of the glides of "the" after "of"
+     * (two uses after "all of"), the common-word guard could not undo it, and one-word learning alone never did it: the pair statistics trust a single sighting far too much ("1 of 1 words after 'of' was thee" = 20 % at once, a
+     * million times its share in the list). What the person's own writing adds to a word of the shipped list is therefore bounded: its language prior may exceed the list's own (context-sharp) prior by at most
+     * [learnCapBase] + [learnCapPerLn] x ln(1 + the evidence) nats, the evidence being the larger of its uses, its uses after the word before and its uses after the two words before ([PersonalModel.evidenceFor]). A word the
+     * person really writes (dozens of uses) can still overtake a much commoner look-alike; a rare word seen once or twice cannot. A negative [learnCapBase] = no bound (the earlier decoder).
+     */
+    val learnCapBase: Float = -1f,
+    val learnCapPerLn: Float = 0f,
 ) {
     companion object {
         /** R29: the price per extra letter that [forPitchDp] gives the decoder (see [letterW]); measured in FocusWordsLabTest / GlideLengthEvalTest. */
@@ -174,12 +183,22 @@ class GlideParams(
          * 58 glides change, 22 mended and 3 spoiled; first choice 92.99 -> 93.14 %, top three 96.63 -> 96.79 %; a trigger of -12.5 mends 6 / spoils 1, -9.5 mends 29 / spoils 7.
          */
         const val DEFAULT_RESCUE_BELOW = -11f
+        /** R45: the bound on what learning may add to a word of the shipped list (see [learnCapBase]): 2 nats at once, 2.5 more per ln of the evidence (1 use: 3.7, 3 uses: 5.5, 10: 8.0, 30: 10.6, 100: 13.5). */
+        /**
+         * R45-3: the shortest stroke the decoder answers, in key widths. The touch layer calls a stroke a glide once it left its key (plus 8 dp) and went [MIN_GLIDE_DP] dp (KeysView.MIN_GLIDE_MAX_DP): on phone keys (29-35 dp) that is
+         * more than 0.45 key widths, so nothing changes; on the owner's tablet keys (55 dp portrait, about 90 dp landscape) 0.45 widths is 25-41 dp, so a short flick between two neighbouring keys was a glide to the touch layer and
+         * "no word" to the decoder (nothing typed). Now both agree: 16 dp.
+         */
+        const val DEFAULT_MIN_LENGTH = 0.45f
+        const val MIN_GLIDE_DP = 16f
+        const val DEFAULT_LEARN_CAP_BASE = 2f
+        const val DEFAULT_LEARN_CAP_PER_LN = 2.5f
 
-        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W, rescueBelow: Float = DEFAULT_RESCUE_BELOW, rareByUnigram: Boolean = true, lmMin: Float = 0.45f, lmMax: Float = 1.2f, rareW: Float = 1.0f, rareFloor: Float = Rarity.FLOOR): GlideParams {
+        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W, rescueBelow: Float = DEFAULT_RESCUE_BELOW, rareByUnigram: Boolean = true, lmMin: Float = 0.45f, lmMax: Float = 1.2f, rareW: Float = 1.0f, rareFloor: Float = Rarity.FLOOR, learnCap: Boolean = true): GlideParams {
             val t = ((pitchDp - SMALL_PITCH_DP) / (LARGE_PITCH_DP - SMALL_PITCH_DP)).coerceIn(0f, 1f)
             val d = GlideParams()
             val g = learnedReach(pitchDp)
-            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = lmMin, lmMax = lmMax, rareW = rareW, rareFloor = rareFloor, rareByUnigram = rareByUnigram, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g, rescueBelow = rescueBelow)      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
+            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = lmMin, lmMax = lmMax, rareW = rareW, rareFloor = rareFloor, rareByUnigram = rareByUnigram, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g, rescueBelow = rescueBelow, learnCapBase = if (learnCap) DEFAULT_LEARN_CAP_BASE else -1f, learnCapPerLn = if (learnCap) DEFAULT_LEARN_CAP_PER_LN else 0f, minLength = Math.min(DEFAULT_MIN_LENGTH, MIN_GLIDE_DP / Math.max(pitchDp, 1f)))      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
         }
     }
 }
@@ -241,6 +260,24 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
 
     /** The shape of the last glide as [Fingerprint] numbers (null for a tap): what is remembered when the person confirms or corrects the word. */
     var lastPrint: FloatArray? = null; private set
+    /** True while the decoder holds any learned finger habit (the single shift or the touch plane): [corrected] then differs from the touch points. */
+    val hasHabit: Boolean get() = biasX != 0f || biasY != 0f || (p.touchField && !this.field.isEmpty)      // (`this.`: inside a getter a bare `field` is the property's own backing field)
+
+    /**
+     * R47: the touch points (view pixels) as THIS decoder judges them: the learned single shift and the touch plane taken off every point, exactly as [decodePass] does it. The trained shape network is handed these
+     * instead of the raw points, so both judges read the same thumb (before this the network read the raw path while the decoder had learned that this thumb lands a third of a key to one side).
+     * Fills [outX] / [outY] (at least [count] long). Not for another thread than the one that decodes.
+     */
+    fun corrected(xs: FloatArray, ys: FloatArray, count: Int, outX: FloatArray, outY: FloatArray) {
+        val pitch = keys.pitch; val inv = 1f / pitch
+        val plane = p.touchField && !field.isEmpty
+        for (i in 0 until count) {
+            var x = xs[i] * inv - biasX; var y = ys[i] * inv - biasY
+            if (plane) { field.at(fu(x), fv(y), fo); x -= fo[0]; y -= fo[1] }
+            outX[i] = x * pitch; outY[i] = y * pitch
+        }
+    }
+
     /** The last decode: a remembered shape lifted at least one word / changed which word came first (for the Diagnostics line and the tests). */
     var lastPatternLifted = false; private set
     var lastPatternFlipped = false; private set
@@ -649,7 +686,28 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
      * weighted by how often the person wrote something after that word).
      */
     private fun prior(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String? = null, prev2Id: Int = -1): Float {
-        val pm = personal?.takeIf { !it.isEmpty }
+        val withPersonal = priorCore(lex, id, prevId, prevText, prev2Text, prev2Id, true)
+        val pm = personal?.takeIf { !it.isEmpty } ?: return withPersonal
+        if (p.learnCapBase < 0f || !lex.isShipped) return withPersonal
+        val e = pm.evidenceFor(lex.text(id), prevText, prev2Text)
+        if (e <= 0f) return withPersonal                                   // nothing learned about this word here (the pair's trust can only lower it a little)
+        val clean = priorCore(lex, id, prevId, prevText, prev2Text, prev2Id, false)
+        return Math.min(withPersonal, clean + p.learnCapBase + p.learnCapPerLn * Math.log(1.0 + e).toFloat())      // R45: learning is bounded by the evidence (see [GlideParams.learnCapBase])
+    }
+
+    /** R45: ln P(word | the words before it) from the shipped lists ALONE (nothing the person wrote), in the decoder's own terms; -20 for a word the first list does not have. */
+    fun cleanPrior(lexicons: List<GlideLexicon>, word: String, prev: String?, prev2: String? = null): Float {
+        for (lx in lexicons) {
+            val id = lx.idOf(word); if (id < 0) continue
+            val prevId = if (prev.isNullOrEmpty()) -1 else lx.idOf(prev)
+            val prev2Id = if (prev2.isNullOrEmpty()) -1 else lx.idOf(prev2)
+            return priorCore(lx, id, prevId, prev, prev2, prev2Id, false)
+        }
+        return -20f
+    }
+
+    private fun priorCore(lex: GlideLexicon, id: Int, prevId: Int, prevText: String?, prev2Text: String?, prev2Id: Int, withPersonal: Boolean): Float {
+        val pm = if (withPersonal) personal?.takeIf { !it.isEmpty } else null
         var pu = Math.exp(lex.logProb(id).toDouble())
         var text: String? = null
         var puPersonal = 0.0

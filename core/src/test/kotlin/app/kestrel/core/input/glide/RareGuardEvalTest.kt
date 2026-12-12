@@ -24,12 +24,11 @@ class RareGuardEvalTest {
         val f = File(System.getenv("REAL_SWIPES_FILE") ?: "build/real-swipes-A.jsonl")
         val sw = RealSwipe.read(f, System.getenv("REAL_SWIPES_N")?.toIntOrNull() ?: Int.MAX_VALUE)
         val fit = ev.calibrate(sw); val its = ev.items(sw, fit)
-        val weights = File("../ime/src/main/assets/glide/swipe_encoder.bin").readBytes()
-        val net = ShapeNet.load(weights)
+        val weights = File("../ime/src/main/assets/glide/futo_encoder.bin").readBytes(); val decoder = File("../ime/src/main/assets/glide/futo_decoder.bin").readBytes()
         val top = (0 until lex.size).sortedByDescending { lex.logProb(it) }.take(5000).toHashSet()
         val threads = (System.getenv("REAL_THREADS")?.toIntOrNull() ?: Runtime.getRuntime().availableProcessors()).coerceAtLeast(1)
         val pool = Executors.newFixedThreadPool(threads)
-        val local = ThreadLocal.withInitial { Ctx(GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp)), ShapeRescorer(ShapeNet.load(weights), keys)) }
+        val local = ThreadLocal.withInitial { Ctx(GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp)), ShapeRescorer(FutoStack.load(weights, decoder), keys)) }
         val t0 = System.nanoTime()
         val jobs = its.map { item -> pool.submit(Callable<Row?> {
             val c = local.get()
