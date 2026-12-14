@@ -94,14 +94,14 @@ class KeyboardFlow(private val a: Activity, private val glide: GlideHost, privat
             val read: Any = try {
                 val bytes = (cr.openInputStream(uri) ?: throw IOException("no stream")).use { readBounded(it, LearnedExport.MAX_CHARS) }
                 val text = String(bytes, Charsets.UTF_8)
-                if (LearnedExport.read(text) == null) a.getString(R.string.flow_not_export) else text
+                val sum = LearnedExport.read(text)?.summary
+                if (sum == null) a.getString(R.string.flow_not_export) else Pair(text, sum)
             } catch (e: TooBig) { a.getString(R.string.flow_too_big) } catch (e: Exception) { a.getString(R.string.flow_read_failed) }
-            Io.ui { if (read is String && read.startsWith(LearnedExport.MAGIC)) confirm(read, done) else { host.say(read.toString()); done() } }
+            Io.ui { if (read is Pair<*, *>) { @Suppress("UNCHECKED_CAST") val p = read as Pair<String, LearnedExport.Summary>; confirm(p.first, p.second, done) } else { host.say(read.toString()); done() } }
         }
     }
 
-    private fun confirm(text: String, done: () -> Unit = {}) {
-        val s = LearnedExport.read(text)?.summary ?: run { host.say(a.getString(R.string.flow_not_export)); done(); return }
+    private fun confirm(text: String, s: LearnedExport.Summary, done: () -> Unit = {}) {
         host.ask(a.getString(R.string.flow_import_title), a.getString(R.string.flow_import_message, s.describe()), a.getString(R.string.flow_import_yes), a.getString(R.string.flow_import_no)) { ok ->
             if (ok) Io.exec { importNow(text) }
             done()

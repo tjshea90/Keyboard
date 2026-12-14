@@ -192,19 +192,23 @@ class KeyboardPresenter(
     /** A short message for the strip (an error or a hint); shown until the next suggestion. */
     var onTranslateMessage: (String) -> Unit = {}
 
-    private fun fieldText(): String? {
-        val c = connection() ?: return null
-        val b = c.getTextBeforeCursor(MAX_FIELD, 0) ?: return null
-        val a = c.getTextAfterCursor(MAX_FIELD, 0) ?: ""
-        return b.toString() + a.toString()
-    }
+    private fun fieldText(): String? = try {
+        val c = connection()
+        val b = c?.getTextBeforeCursor(MAX_FIELD, 0)
+        if (c == null || b == null) null else {
+            val sel = c.getSelectedText(0)?.toString() ?: ""          // (the selection is part of the field: replaceField replaces it too)
+            val a = c.getTextAfterCursor(MAX_FIELD, 0) ?: ""
+            b.toString() + sel + a.toString()
+        }
+    } catch (e: Exception) { null }
 
     private fun replaceField(text: String) {
         val c = connection() ?: return
-        c.beginBatchEdit()
-        c.deleteSurroundingText(MAX_FIELD, MAX_FIELD)
-        c.commitText(text, 1)
-        c.endBatchEdit()
+        try {
+            c.beginBatchEdit()
+            c.deleteSurroundingText(MAX_FIELD, MAX_FIELD)
+            c.commitText(text, 1)
+        } catch (e: Exception) { /* an editor that throws is left as it is */ } finally { try { c.endBatchEdit() } catch (e: Exception) { } }
     }
 
     /**
