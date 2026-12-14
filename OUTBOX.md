@@ -1951,3 +1951,40 @@
 ## 2026-12-14T05:00:22Z
 > The release build is running on GitHub. I'll check its result when it finishes.
 <!-- sha:a4cf6c4aacce -->
+
+## 2026-12-14T05:09:26Z
+> I released swoop-v0.7.0-alpha32 and recorded it. The release run was green and the APK is on the Release page. The unit tests and lint passed, but I did not run it on the tablet or an emulator.
+>
+> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha32
+>
+> **Branches and commits**
+> - I started from `claude/effort-auto-idisaw` at 4f46d63. The session branch `claude/keyboard-ai-audit-fixes-1w64tp` already contained that commit plus 20 later automatic checkpoint commits.
+> - I finished on `claude/keyboard-ai-audit-fixes-1w64tp`, and fast-forwarded `claude/effort-auto-idisaw` to ae36ce15.
+> - The release was built from `claude/effort-auto-idisaw`.
+> - The repository's default branch is `ccr-c57dc9d3-149psl`. It does not hold this release, and I did not move it.
+> - The GitHub access check passed.
+> - The Browser repo is not attached to this session, so its keyboard copy was not synced. That needs a session that has it.
+>
+> **Fixes kept**
+> Each one is a plain guard or a small tweak. None adds work at start-up, on the main thread, in a scroll or loop, or adds memory beyond a few bytes. None uses an API above 29.
+> - **A3, out-of-memory guards** (`GlideSupport.kt`): the worker paths now catch `OutOfMemoryError` the way `prepareFrom` already does, and fall back to the "engine not ready" answer. This also stops `loading` staying true forever.
+> - **A4, import flow:**
+>   - A valid export that starts with a BOM or a `#` comment was being shown as a toast. It is no longer shown, and the parsed summary is passed on so the file is not parsed a second time on the UI thread (`KeyboardFlow.kt`).
+>   - `SetupActivity.kt` and `ReceiveLearnedActivity.kt` no longer open a dialog on a finished screen.
+> - **A2, Translate:** the selected text is now included in the field text, so a selection is no longer deleted and select-all no longer sends untranslated text. The editor calls are wrapped in try/catch, and `endBatchEdit` always runs (`KeyboardPresenter.kt`). With no selection the result is the same as before. The cost is one extra editor call, only while Translate is on.
+> - **A1, Forget and the typing log** (`TypingLog.kt`, `GlideHost.kt`): an empty log now deletes its files instead of renaming the old one to a `.bak`, and Forget deletes the typing-log files on the disk thread. This costs nothing.
+> - **A7:** `forgetAll` now marks the personal model as loaded, so the old model cannot come back from disk.
+> - **A8:** the `accent` setter in `KeysView.kt` skips unchanged values, which saves a repaint on every keyboard open.
+> - **A9:** the `Regex` in `clipLabel` is now compiled once.
+> - **A15:** Diagnostics shows the thumb habit in dp (`pitchDp`) instead of pixels.
+> - **A16:** the Settings hint now says `?123` is at the bottom left. I checked `ImeLayout.kt`: it is the first key of the bottom row.
+> - **A17:** the digit-hint lookup no longer allocates a string per draw.
+>
+> **Skipped**
+> - **A6, clipboard re-stamp:** it depends on whether `ClipDescription.timestamp` changes on a re-copy on API 29, which I could not confirm.
+> - **A5, learned-word case lookup:** it changes prediction and needs the prediction and glide labs, which I did not run.
+> - **A10, A11, A12, A13, A14, A18, A19:** not done, for lack of time. A13, A14, A18 and A19 are also unconfirmed. A10, A11 and A12 are simple UI fixes and can be picked up in a later round.
+> - **Everything the report put under "Left out":** I left those out as the report did.
+>
+> **What I need from you:** try the keyboard on the tablet, including a Translate selection and 20 keyboard opens in a row with the clipboard on.
+<!-- sha:a92aecfa6cfe -->
