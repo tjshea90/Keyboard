@@ -21,6 +21,7 @@ class ReceiveLearnedActivity : Activity() {
         val flow = KeyboardFlow(this, Engine.host(this), object : KeyboardFlow.Host {
             override fun say(message: String) { Toast.makeText(this@ReceiveLearnedActivity, message, Toast.LENGTH_LONG).show() }
             override fun ask(title: String, message: String, yes: String, no: String, result: (Boolean) -> Unit) {
+                if (isFinishing || isDestroyed) { result(false); return }
                 AlertDialog.Builder(this@ReceiveLearnedActivity).setTitle(title).setMessage(message)
                     .setPositiveButton(yes) { _, _ -> result(true) }.setNegativeButton(no) { _, _ -> result(false) }.setOnCancelListener { result(false) }.show()
             }
