@@ -27,6 +27,7 @@ class EraseReachTest {
     private class Rec : KeysView.Listener {
         val keys = ArrayList<String>(); var glides = 0
         override fun onKey(key: Key) { keys.add(when (key) { is Key.Ch -> key.text; Key.Backspace -> "<bs>"; else -> key.toString() }) }
+        override fun onCursor(steps: Int) {}
         override fun onGlideEnd(xs: FloatArray, ys: FloatArray, count: Int) { glides++ }
     }
 
