@@ -64,6 +64,22 @@ class GlideSessionTest {
         assertEquals("staying must not move the habit a second time", afterPick, e.habits.size)
     }
 
+    @Test fun aStrayLetterTakenBackDoesNotTeachTheWrongGlideAsKept() {          // R58: a thumb that reached for erase typed L instead
+        val e = Env(); e.glide("hello")
+        e.key(Key.Ch("l")); assertEquals("not learned as kept at the stray letter", 0, e.habits.size)
+        e.key(Key.Backspace); assertEquals("hello ", e.rig.text); assertEquals(0, e.habits.size)
+        e.key(Key.Backspace); assertEquals("the glided word goes whole", "", e.rig.text); assertEquals("a deleted glide is never learned as kept", 0, e.habits.size)
+    }
+
+    @Test fun aLetterAfterAGlideThatStaysStillKeepsTheGlide() {                 // R58: the decision only waits one key
+        val e = Env(); e.glide("hello"); e.key(Key.Ch("l")); e.key(Key.Ch("o"))
+        assertEquals(1, e.habits.size)
+        val f = Env(); f.glide("hello"); f.key(Key.Ch("l")); f.key(Key.Ch(" "))
+        assertEquals(1, f.habits.size)
+        val g = Env(); g.glide("hello"); g.key(Key.Ch("l")); g.key(Key.Backspace); g.key(Key.Ch(" "))
+        assertEquals("kept after all: the stray letter went and a space followed", 1, g.habits.size)
+    }
+
     @Test fun aGlideThatIsOnlyKeptStillMovesTheThumbHabitOnce() {
         val e = Env(); e.glide("hello"); assertEquals(0, e.habits.size)
         e.key(Key.Ch(" "))
