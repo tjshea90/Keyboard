@@ -1128,6 +1128,14 @@ The repository is tjshea90/Keyboard. Work on a NEW branch (the session's own bra
 
 TASK
 Read-only check, change nothing, push nothing. Say in 3 lines: which GitHub repos you can access, and whether 'git push --dry-run origin HEAD:refs/heads/worker/test' is allowed (dry run only).
+## 2026-12-12T20:45:40Z
+```
+You are a temporary worker, one of three, doing a task for the owner's other Claude account "tj outlook". Nobody watches this session: work, then report.
+
+The repository is tjshea90/Keyboard. Work on a NEW branch (the session's own branch is fine, or worker/alpha-122045) and push only that branch; never push to the default branch, never delete a branch, never open or merge a pull request unless the task says so.
+
+TASK
+Read-only check, change nothing, push nothing. Say in 3 lines: which GitHub repos you can access, the default branch, and whether 'git push --dry-run origin HEAD:refs/heads/worker/test' is allowed (dry run only).
 
 RULES
 - Do what the task says and nothing else. Never read, print, copy or send a key, password or login file; if you meet one, name where it is (never the value) and carry on without it.
