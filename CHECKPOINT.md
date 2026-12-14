@@ -1,3 +1,18 @@
+# CHECKPOINT R58 — read me first, then TASKS.md
+
+**Written:** 2026-12-14T08:46:07Z by hand (tools/ckpt.sh not run: its sync step would merge ~30 old remote branches into this one) · **tests:** :core:test green here (standalone core build; the Android plugin host is blocked in this sandbox)
+**Branch:** `claude/keyboard-backspace-guard` (from claude/keyboard-ai-audit-fixes-lx7th3 = alpha32 + GlideKeysLayoutTest)
+
+## Just done
+R58-1..3 written: research/R58-erase-after-glide.md; KeysView erase reach after a glide (armEraseReach / inEraseReach / reachTap, setting Prefs.ERASE_REACH);
+InputController stray-letter repair (strayOver / strayUndone); GlideSession holds the "kept" learning one key (strayHeld); tests StrayLetterTest, GlideSessionTest x2, EraseReachTest, SetupActivityTest, DiagnosticsTest.
+
+## Do this next
+Lab run 49247254541 (android.yml lab=true on this branch: :ime tests + lint). Green -> bump ime/build.gradle.kts to versionCode 44 / 0.7.0-alpha33, bash ship.sh "R58 ...", dispatch android.yml full_build=true, then bash tools/record-release.sh swoop-v0.7.0-alpha33 "note". Red -> fix EraseReachTest geometry first.
+
+---
+(previous card below)
+
 # CHECKPOINT 1960 — read me first, then TASKS.md
 
 **Written:** 2026-12-14T06:51:25Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
