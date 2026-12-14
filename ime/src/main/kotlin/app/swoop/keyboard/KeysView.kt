@@ -131,7 +131,7 @@ class KeysView(context: Context) : View(context) {
     val colAccentText: Int get() = cAccentText
     /** The colour behind the keys (the floating frame is painted in it too). */
     val backgroundColor: Int get() = cBg
-    var accent = 0xFF00DDE6.toInt(); set(v) { field = v; applyPalette(); invalidate(); dyn() }
+    var accent = 0xFF00DDE6.toInt(); set(v) { if (field != v) { field = v; applyPalette(); invalidate(); dyn() } }
 
     // ---- what is shown
     private var page = Page.LETTERS
@@ -461,7 +461,7 @@ class KeysView(context: Context) : View(context) {
         val low = (t == "." || t == ",") && rows.lastOrNull()?.contains(k) == true      // the photo sets the comma and the full stop low in their keys
         c.drawText(label, box.centerX(), if (low) box.top + h * 0.80f else box.centerY() - (fm.ascent + fm.descent) / 2f, text)
         if (!numberRow && topRow && page == Page.LETTERS && numberPad == Pad.NONE && label.length == 1) {   // without the number row: the digit a held top-row letter types, small in its corner
-            val d = TOP_ROW.indexOf(label.lowercase())
+            val d = TOP_ROW.indexOf(label[0].lowercaseChar())
             if (d >= 0) {
                 text.color = cMuted; text.textSize = h * 0.22f
                 val hf = fmB; text.getFontMetrics(hf)

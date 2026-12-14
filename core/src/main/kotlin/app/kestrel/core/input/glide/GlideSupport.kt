@@ -847,7 +847,7 @@ class GlideTyping(
             for ((w, n) in parsed.ownWords) if (!own.contains(w)) own.add(w, n)
             // the thumb habit of a file is taken only while this keyboard has not learned one of its own (what it learned here is newer than any file)
             if (parsed.touch != null && touchSaved == null) { touchSaved = parsed.touch; decoder?.field?.fromArray(parsed.touch); habit(floatArrayOf(bx, by) + parsed.touch) }
-            if (parsed.habit != null && Math.abs(bx) + Math.abs(by) < 0.01f) { bx = parsed.habit[0]; by = parsed.habit[1]; habitX = bx; habitY = by; decoder?.let { it.biasX = bx; it.biasY = by }; habit(floatArrayOf(bx, by) + (touchSaved ?: FloatArray(0))); keys?.let { stats.onHabit(bx * it.pitch, by * it.pitch) } }
+            if (parsed.habit != null && Math.abs(bx) + Math.abs(by) < 0.01f) { bx = parsed.habit[0]; by = parsed.habit[1]; habitX = bx; habitY = by; decoder?.let { it.biasX = bx; it.biasY = by }; habit(floatArrayOf(bx, by) + (touchSaved ?: FloatArray(0))); keys?.let { stats.onHabit(bx * it.pitchDp, by * it.pitchDp) } }
             decoder?.let { publishHabit(it) }
             setOwn(own)
             personalDirty = true
@@ -870,7 +870,7 @@ class GlideTyping(
     /** Settings > "Forget what the keyboard learned": the own words, the pairs and the thumb habit are gone. */
     fun forgetAll(done: () -> Unit = {}) {
         executor.execute {
-            personal.clear(); personalDirty = false; lastPrint = null; deletedPrint = null; deletedGuess = null; stats.onLearned(0, 0, 0, 0)
+            personalLoaded = true; personal.clear(); personalDirty = false; lastPrint = null; deletedPrint = null; deletedGuess = null; stats.onLearned(0, 0, 0, 0)
             userLex = null; bx = 0f; by = 0f; habitX = 0f; habitY = 0f
             decoder?.let { it.biasX = 0f; it.biasY = 0f; it.field.clear(); publishHabit(it) }
             touchSaved = null
@@ -925,7 +925,7 @@ class GlideTyping(
     private fun thumbMoved(d: GlideDecoder, habit: (FloatArray) -> Unit) {
         bx = d.biasX; by = d.biasY; habitX = bx; habitY = by
         val k = keys
-        if (k != null) stats.onHabit(bx * k.pitch, by * k.pitch)
+        if (k != null) stats.onHabit(bx * k.pitchDp, by * k.pitchDp)
         val t = d.field.toArray(); touchSaved = t
         publishHabit(d)
         reportPlane(d)

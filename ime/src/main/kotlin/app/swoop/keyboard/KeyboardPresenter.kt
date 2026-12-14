@@ -574,7 +574,7 @@ class KeyboardPresenter(
     /** One line for the box: the copy with its line breaks and runs of spaces squeezed (the view shortens it to fit). */
     private fun clipLabel(c: ClipOffer): String =
         if (c.sensitive || controller.field.kind == FieldKind.PASSWORD) "\u2022".repeat(minOf(c.text.length, 16))           // a secret (a password manager's copy, or a password box) is shown as dots, and still pastes
-        else c.text.trim().replace(Regex("\\s+"), " ").take(200)
+        else c.text.trim().replace(WHITESPACE_RUN, " ").take(200)
 
     /** Suggestions are off: the strip still offers the copy (and nothing else) where a word starts. */
     private fun showClipOnly() {
@@ -767,3 +767,5 @@ class KeyboardPresenter(
         val FIX_AT = setOf(" ", ".", ",", "!", "?", ";", ":")
     }
 }
+
+private val WHITESPACE_RUN = Regex("\\s+")
