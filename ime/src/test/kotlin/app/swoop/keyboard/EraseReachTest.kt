@@ -34,6 +34,7 @@ class EraseReachTest {
     private fun view(w: Int = 564): Pair<KeysView, Rec> {
         val v = KeysView(app); val r = Rec(); v.listener = r
         v.setField(FieldKind.TEXT, "⏎")
+        v.setGlideEnabled(true)                                         // (glide typing on, as on the tablet: a tap is still a tap)
         v.measure(View.MeasureSpec.makeMeasureSpec((w * dp).toInt(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         v.layout(0, 0, v.measuredWidth, v.measuredHeight)
         return v to r
