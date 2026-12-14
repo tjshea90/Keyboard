@@ -82,7 +82,7 @@ class SetupActivityTest {
         val a = launch()
         for ((label, key, def) in listOf(Triple("Glide typing", Prefs.GLIDE, true), Triple("Glide trail", Prefs.TRAIL, true), Triple("Word suggestions", Prefs.SUGGEST, true), Triple("Fix typos automatically", Prefs.AUTOFIX, true),
             Triple("Capital I", Prefs.CAPI, true), Triple("Capital letters", Prefs.AUTOCAPS, true), Triple("Space after punctuation", Prefs.AUTOSPACE, true), Triple("Double space for a full stop", Prefs.DOUBLESPACE, true),
-            Triple("Slide on the space bar", Prefs.SPACESLIDE, true), Triple("Learn from my typing", Prefs.LEARN, true), Triple("Number row", Prefs.NUMBERROW, false), Triple("Key pop-up", Prefs.PREVIEW, true),
+            Triple("Easier erase after a glide", Prefs.ERASE_REACH, true), Triple("Slide on the space bar", Prefs.SPACESLIDE, true), Triple("Learn from my typing", Prefs.LEARN, true), Triple("Number row", Prefs.NUMBERROW, false), Triple("Key pop-up", Prefs.PREVIEW, true),
             Triple("Vibrate on key press", Prefs.HAPTIC, true), Triple("Sound on key press", Prefs.SOUND, false))) {
             assertEquals("$label starts as installed", def, prefs().getBoolean(key, def))
             tapText(a, label); assertEquals("$label was tapped", !def, prefs().getBoolean(key, def))
