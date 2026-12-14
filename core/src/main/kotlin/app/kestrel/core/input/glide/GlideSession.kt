@@ -37,6 +37,9 @@ class GlideSession(
     private var pendingStart = false              // the glided word began a sentence (R18d)
     private var pendingShown: String? = null      // how the glided word stands in the text (R18b), when the person chose its capitals themselves (Shift) inside a sentence
     private var afterUndo = false
+    /** R58: a lone letter was typed right after the glide: whether the glide is kept is decided at the next key ([beforeKey]); [strayUndo] is [afterUndo] as it was at that letter. */
+    private var strayHeld = false
+    private var strayUndo = false
     private var lastDeleted: String? = null
     private var deletedAt = 0L
     private var topGuess: String? = null
@@ -221,20 +224,30 @@ class GlideSession(
     fun beforeKey(key: Key) {
         when (key) {
             Key.Backspace -> if (controller.lastGlide != null) {        // right after a glide: the word was wrong
+                strayHeld = false                                         // (R58: the glide a stray letter covered, given back by the Backspace before this one)
                 lastDeleted = pendingWord ?: topGuess; deletedAt = now(); pendingWord = null; pendingGuessed = null; afterUndo = true
                 engine()?.stats?.onUndone()
                 if (learnAllowed()) engine()?.glideDeleted(lastDeleted)
                 if (learnAllowed() || diaryOn()) { retypeWatch = true; retypeLetters = 0; retypeAt = deletedAt }
                 if (diaryOn()) lastDeleted?.let { log?.deletedGlide(it) }
             }
+            else if (strayHeld && controller.composing?.let { it.codePointCount(0, it.length) == 1 } != true) confirmPrevious()   // R58: erasing past the stray letter: the glided word stayed
             Key.Shift, Key.ToLetters -> {}                                // the text does not change
-            else -> { confirmPrevious(); if (key is Key.Ch) afterUndo = false }   // typing on, the symbols page or Go: the glided word stays
+            else -> {
+                if (key is Key.Ch && key.text.length == 1 && key.text[0].isLetter() && controller.lastGlide != null && controller.composing == null && pendingWord != null) {
+                    // R58: one letter right after a glide may be a thumb that reached for erase and landed on L or K: the glide is counted as kept only at the NEXT key, unless that key is the Backspace that takes the letter away
+                    if (!strayHeld) strayUndo = afterUndo
+                    strayHeld = true; afterUndo = false
+                } else { confirmPrevious(); if (key is Key.Ch) afterUndo = false }   // typing on, the symbols page or Go: the glided word stays
+            }
         }
         if (retypeWatch && key is Key.Ch && key.text.length == 1 && key.text[0].isLetter()) retypeLetters++
     }
 
     /** Call AFTER the controller handled the key. */
     fun afterKey(key: Key) {
+        // R58: the letter turned out not to be a stray one (it did not become a lone word being tapped), or the Backspace did not give the glide back: the glide stays, as before
+        if (strayHeld && ((key is Key.Ch && !controller.strayPending) || (key == Key.Backspace && !controller.strayUndone && controller.composing == null))) confirmPrevious()
         if (retypeWatch && key is Key.Ch && key.text == " ") finishRetype()
         if (controller.lastGlide == null) { shown = emptyList(); ui?.clearCandidates() }
     }
@@ -244,6 +257,7 @@ class GlideSession(
 
     /** The glide that was just put in stays: the decoder learns from it where this thumb lands, and the memory learns the word. */
     private fun confirmPrevious() {
+        if (strayHeld) { strayHeld = false; if (strayUndo) afterUndo = true }      // (R58: learned as it would have been at the letter)
         val w = pendingWord ?: return
         pendingWord = null
         val g = engine() ?: return

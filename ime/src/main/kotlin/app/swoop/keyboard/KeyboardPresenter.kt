@@ -393,6 +393,7 @@ class KeyboardPresenter(
         learner.afterKey()
         emailLearner.afterKey(); saveEmailsIfChanged()
         controller.revertedCorrection?.let { noFixFor = it.typed }
+        if (key == Key.Backspace && controller.strayUndone) view?.armEraseReach()          // R58: the stray letter is gone and the glided word is back: the next tap may reach for erase again
         view?.setShift(controller.shift)
         refreshSuggestions()
     }
@@ -614,6 +615,7 @@ class KeyboardPresenter(
             KeysView.NOTE_TAP_MOVED -> st.noteTapMoved(a)
             KeysView.NOTE_RETOUCH -> { st.retouches++; if (c == 1) st.retouchesAfterGlide++ }
             KeysView.NOTE_CANCEL -> { st.cancels++; if (a == 1) st.cancelsWhileGliding++ }
+            KeysView.NOTE_ERASE_REACH -> st.eraseReaches++
         }
     }
 
@@ -654,6 +656,7 @@ class KeyboardPresenter(
             if (step.cancelled) return@Runnable                                                                       // the field changed or the answer took too long: nothing is put in now
             step.action = {
                 session.onDecoded(res, p1, p2); view?.setShift(controller.shift)
+                if (controller.lastGlide != null) view?.armEraseReach()                                             // R58: the next tap low on L or K may be a thumb that reached for erase
                 if (practice) {                                                                                      // (R34a2: the prompted word's glide, nothing else)
                     val offered = res.candidates.take(3).map { it.text }
                     val asked = Practice.sink?.glide(xs, ys, ts, count, offered, view?.glideKeys(), view?.width ?: 0, view?.height ?: 0, p1, p2)

@@ -107,6 +107,8 @@ class KeysView(context: Context) : View(context) {
     var soundOn = false
     /** Press the space bar and slide: the text cursor follows the finger. */
     var spaceSlideOn = true
+    /** R58: right after a glided word, a tap on the lower half of a letter just above the erase key is taken as erase ([armEraseReach]). Settings: Typing. */
+    var eraseReachOn = true
     /** Owner: "turn off the letters completely, leaving a blank panel that I can type with but it still works as though the letters are there". The keys keep their places and their taps; the letters are not drawn (and no key bubble shows them). */
     var hideLetters = false; set(v) { if (field != v) { field = v; invalidate(); dyn() } }
     /** The translate icon is lit while translating is on (the presenter sets it). */
@@ -157,6 +159,10 @@ class KeysView(context: Context) : View(context) {
     private var activeId = -1
     private var down: KeySpec? = null           // the key the finger went down on (or slid to, for keys that are not letters)
     private var pressedLetter: KeySpec? = null  // a letter: what a tap that drifts a little still types
+    /** R58: until when the next touch may be an erase that landed on L or K ([armEraseReach]); 0 = not armed. */
+    private var eraseReachUntil = 0L
+    /** R58: this touch went down in the erase reach: if it lifts as a TAP (it never glided), it types Backspace instead of its letter. */
+    private var reachTap = false
     private var litKey: KeySpec? = null
     private var holdAlt: String? = null         // the finger stayed on a top-row letter: its digit
     private var bubbleKey: KeySpec? = null; private var bubbleText = ""
@@ -244,7 +250,7 @@ class KeysView(context: Context) : View(context) {
     fun applyOptions(s: Settings) {
         numberRow = s.numberRow; keyPreview = s.keyPreview; hapticsOn = s.haptics; soundOn = s.sound; trailOn = s.trail
         keyHeightScale = s.keyHeightScale; accent = s.accentColor; themeMode = s.theme; spaceSlideOn = s.spaceSlide; showGlobe = s.showGlobe
-        hideLetters = s.hideLetters; translateAvailable = s.translateEnabled
+        hideLetters = s.hideLetters; translateAvailable = s.translateEnabled; eraseReachOn = s.eraseReach
     }
 
     // ------------------------------------------------------------------ what the service tells the view
@@ -700,6 +706,29 @@ class KeysView(context: Context) : View(context) {
 
     // ------------------------------------------------------------------ touch
 
+    /**
+     * R58 (owner 2026-12-14: "i frequently glide type the wrong word and when i go to erase it, i miss the erase key and accidentally press letters like the letter l or k which are close to the erase key"): the keyboard
+     * just put in a glided word. Until [ERASE_REACH_MS] from now, the FIRST touch may be a thumb that reached for erase and landed a little high: see [inEraseReach]. Called by the presenter when the word is in.
+     * An anchored, likelihood-based key target (Gunawardana, Paek & Meek, IUI 2010; research/R58-erase-after-glide.md): right after a glide, a lone tapped L or K is rare and erase is likely.
+     */
+    fun armEraseReach() { eraseReachUntil = if (eraseReachOn) SystemClock.uptimeMillis() + ERASE_REACH_MS else 0L }
+
+    /**
+     * R58: a touch at ([x], [y]) on [k] counts as erase when [k] is a letter in the row right above the erase key, the touch is in that letter's LOWER half (the upper half is the anchor: always the letter) and it is
+     * within [ERASE_REACH_ROWS] of a row height of the (already widened) erase box. Only the letters page. Nothing is drawn differently and no key moves.
+     */
+    private fun inEraseReach(x: Float, y: Float, k: KeySpec?): Boolean {
+        if (page != Page.LETTERS || !isLetter(k)) return false
+        val e = rows.firstNotNullOfOrNull { row -> row.firstOrNull { it.key === Key.Backspace } } ?: return false
+        val eb = boxOf(e) ?: return false; val lb = boxOf(k) ?: return false
+        if (lb.bottom > eb.top + 1f) return false                                   // only the row above erase (M, beside it, stays M)
+        if (y < (lb.top + lb.bottom) / 2f) return false                             // the anchor: the upper half is always the letter
+        val dx = if (x < eb.left) eb.left - x else if (x > eb.right) x - eb.right else 0f
+        val dy = if (y < eb.top) eb.top - y else 0f
+        val reach = (lb.bottom - lb.top) * ERASE_REACH_ROWS
+        return dx * dx + dy * dy <= reach * reach
+    }
+
     private fun keyAt(x: Float, y: Float): KeySpec? {
         layoutKeys()
         if (rects.isEmpty()) return null
@@ -1006,6 +1035,7 @@ class KeysView(context: Context) : View(context) {
     private fun pressDown(x: Float, y: Float, quiet: Boolean = false, at: Long = SystemClock.uptimeMillis(), noTap: Boolean = false) {
         handler.removeCallbacks(repeat); clearHold()
         armed = false; gliding = false; lead = false; stripDown = -1; pendingTap = null; this.noTap = noTap
+        val reachLive = eraseReachUntil != 0L && SystemClock.uptimeMillis() < eraseReachUntil; eraseReachUntil = 0L; reachTap = false     // R58: only the first touch after a glide
         if (inStrip(y)) {                                             // the strip was touched: a toolbar icon or a guess
             toolDown = toolAt(x, y); stripDown = if (toolDown >= 0) -1 else chipAt(x, y); stripLong = false
             if (toolDown >= 0) haptic()
@@ -1014,6 +1044,7 @@ class KeysView(context: Context) : View(context) {
         }
         removeCallbacks(fadeStep); gn = 0; fadeStart = 0L
         val k = keyAt(x, y); down = k; light(k)
+        if (reachLive && !noTap) reachTap = inEraseReach(x, y, k)
         spaceDown = spaceSlideOn && (k?.key as? Key.Ch)?.text == " "; sliding = false; slideStartX = x; slideAnchorX = x
         pressedLetter = if (isLetter(k)) k else null
         if (isBubbleKey(k)) { bubbleKey = k; bubbleText = k!!.label }
@@ -1111,6 +1142,13 @@ class KeysView(context: Context) : View(context) {
         if (letter != null) {                              // a tap on a letter types the letter it went down on, even when the finger drifted (held: its digit)
             pressedLetter = null; down = null; gn = 0
             if (noTap) { noTap = false; dyn(); listener?.onTouchNote(NOTE_RESTING_IGNORED); return }          // R38: it landed during another finger's glide and never moved: not a key press
+            if (reachTap && alt == null) {                // R58: a tap that reached for erase right after a glide and landed low on L or K: erase (a glide from the same spot never gets here)
+                reachTap = false
+                light(rows.firstNotNullOfOrNull { row -> row.firstOrNull { it.key === Key.Backspace } }); emit(Key.Backspace); listener?.onTouchNote(NOTE_ERASE_REACH)
+                flushPendingTap()
+                return
+            }
+            reachTap = false
             light(letter); emit(if (alt != null) Key.Ch(alt) else letter.key!!)
             flushPendingTap()
             return
@@ -1121,6 +1159,7 @@ class KeysView(context: Context) : View(context) {
     }
 
     private fun pressCancel() {
+        reachTap = false
         handler.removeCallbacks(stripHold); toolDown = -1; handler.removeCallbacks(repeat); handler.removeCallbacks(spaceHold); clearHold(); popup = null; spaceIsDown = false; spaceHeld = false; down = null; pressedLetter = null; armed = false; stripDown = -1; spaceDown = false; sliding = false; litKey = null; dyn()
         if (lead) { lead = false; gn = 0 }
         pendingTap = null
@@ -1279,6 +1318,9 @@ class KeysView(context: Context) : View(context) {
         const val ERASE_GROW_X = 0.5f
         const val ERASE_GROW_Y = 0.5f
         const val ERASE_GROW_RIGHT = 0.7f
+        /** R58: how long after a glided word the first touch may still be an erase that landed on L or K, and how far (in row heights of that letter) from the erase box it may be. */
+        const val ERASE_REACH_MS = 5000L
+        const val ERASE_REACH_ROWS = 0.55f
         const val GLIDE_START_DP = 2.5f
         /** R45-3: a touch that began on a digit, the comma, the full stop or the space bar becomes a glide once its finger is over a letter and has travelled this far (dp; Android's own tap slop) from where it landed. */
         const val LEAD_GLIDE_DP = 8f
@@ -1300,6 +1342,8 @@ class KeysView(context: Context) : View(context) {
         const val NOTE_TAP_MOVED = 9
         const val NOTE_RETOUCH = 10
         const val NOTE_CANCEL = 11
+        /** R58: a tap low on L or K right after a glide was taken as erase. */
+        const val NOTE_ERASE_REACH = 12
         /** R34d: a finger that has stayed on a letter this long (ms) without moving when another finger lands is a thumb that holds the tablet, not a key press: it types nothing. A fast two-thumb tap overlaps by far less. */
         const val RESTING_MS = 300L
         /** A path shorter than this (in key pitches) is a tap that slid a little, not a glide. */

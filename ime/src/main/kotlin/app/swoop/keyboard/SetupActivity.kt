@@ -104,6 +104,7 @@ class SetupActivity : Activity() {
             typing.row(switchRow("Emoji in the suggestions", "When you type a word that has an emoji, such as clown, the emoji shows among the suggested words. Tap it to swap the word for the emoji.", st.emojiSuggestions) { change(Prefs.EMOJI_SUGGEST, it) })
             typing.row(switchRow("Space after punctuation", "Adds the space for you when a letter follows a comma, full stop, ? or !, and takes back a space you typed just before a comma, full stop, ? or !. Not in addresses, numbers or abbreviations.", st.autoSpace) { change(Prefs.AUTOSPACE, it) })
             typing.row(switchRow("Double space for a full stop", "Press space twice to end a sentence with a full stop.", st.doubleSpace) { change(Prefs.DOUBLESPACE, it) })
+            typing.row(switchRow("Easier erase after a glide", "Right after a glided word, a tap on the lower half of L or K counts as erase, for a thumb that reached for erase and landed a little high. A glide that starts on L or K is never changed.", st.eraseReach) { change(Prefs.ERASE_REACH, it) })
             typing.row(switchRow("Slide on the space bar", "Move the text cursor by sliding your finger along the space bar.", st.spaceSlide) { change(Prefs.SPACESLIDE, it) })
         }
         col.addView(typing)

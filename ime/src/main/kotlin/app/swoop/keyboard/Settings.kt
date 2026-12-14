@@ -20,6 +20,8 @@ object Prefs {
     const val AUTOSPACE = "auto_space_punct"
     const val DOUBLESPACE = "double_space_period"
     const val SPACESLIDE = "space_slide"
+    /** R58: right after a glide, a tap low on L or K (just above erase) is taken as erase. */
+    const val ERASE_REACH = "erase_reach_after_glide"
     // floating keyboard
     const val FLOAT_ON = "float_enabled"
     const val FLOATING = "floating"
@@ -78,6 +80,7 @@ class Settings(private val p: SharedPreferences) {
     val autoSpace get() = b(Prefs.AUTOSPACE, true)
     val doubleSpace get() = b(Prefs.DOUBLESPACE, true)
     val spaceSlide get() = b(Prefs.SPACESLIDE, true)
+    val eraseReach get() = b(Prefs.ERASE_REACH, true)
     val learn get() = b(Prefs.LEARN, true)
     /** R50 (owner 2026-12-10): keeps a private list of the words typed and whether each was predicted right. OFF at install; off means the list is deleted and nothing is recorded. */
     val typingCheck get() = b(Prefs.TYPING_CHECK, false)

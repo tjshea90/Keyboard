@@ -43,6 +43,17 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     var composing: String? = null; private set
     var lastGlide: GlideTail? = null
         private set(value) { field = value; lastCorrection = null }     // anything that can invalidate the glide tail invalidates the correction tail too
+    /**
+     * R58 (owner 2026-12-14: a thumb that reached for erase after a wrong glide typed L or K instead): the glide a lone letter was typed right after, and where the cursor stood after that letter. The Backspace that
+     * takes exactly that letter away (it is still the whole word being tapped, the cursor has not moved and the text before it still ends with the glide) brings the glide back, so the NEXT Backspace deletes the
+     * glided word whole again, as it would have without the stray letter. Anything else makes the checks fail.
+     */
+    private var strayOver: GlideTail? = null
+    private var strayAt = -1
+    /** R58: true for one Backspace: it took away a stray letter and gave the glide back (read by the glide session). */
+    var strayUndone = false; private set
+    /** R58: a lone letter was just typed right after a glide (the glide session waits one key before it counts the glide as kept). */
+    val strayPending: Boolean get() = strayOver != null
     /** The automatic fix a Backspace can still take back; null when anything else happened since. */
     var lastCorrection: Correction? = null; private set
     /** The correction the last Backspace took back (null when it took back none): read once by the learning code, which must hear about it. */
@@ -150,7 +161,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     private var autoShift = false
 
     /** The field loses the focus (onFinishInput): the word being tapped stays in the text as typed. */
-    fun finishInput() { endComposing(); lastGlide = null; clearPending("c2") }
+    fun finishInput() { endComposing(); lastGlide = null; strayOver = null; clearPending("c2") }
 
     /**
      * onUpdateSelection. [candStart]/[candEnd] are the editor's composing region (-1 when none). True when the change was caused by this keyboard's
@@ -228,8 +239,14 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         val t = if (shift != ShiftState.OFF && isSingleCodePoint(key)) key.uppercase() else key
         typedTail = (typedTail + t).takeLast(TYPED_TAIL_MAX)                                                                       // (R23b: what was typed key by key, ending at the cursor)
         if (isLetter(t) || (composing != null && isWordConnector(t))) {
-            if (field.composingAllowed) { typeComposing(t); return }
+            if (field.composingAllowed) {
+                val g0 = lastGlide; val was = composing
+                typeComposing(t)
+                if (g0 != null && was == null && composing == t && isSingleCodePoint(t)) { strayOver = g0; strayAt = selStart } else strayOver = null       // R58
+                return
+            }
         }
+        strayOver = null
         endComposing()
         val g = lastGlide
         val glideTrail = g != null && g.text.endsWith(" ")
@@ -329,6 +346,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     }
 
     private fun backspaceInner() {
+        val stray = strayOver; val strayPos = strayAt; strayOver = null; strayUndone = false
         settle(); autoTrailAt = -1
         stats.backspaces++
         revertedCorrection = null
@@ -370,6 +388,8 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
             before = before.dropLast(removed)
             moveSel(-removed)
             lastGlide = null
+            // R58: that was a lone letter typed right after a glide: the glide is the last thing again (one more Backspace deletes the word whole)
+            if (stray != null && shorter.isEmpty() && strayPos >= 0 && strayPos == selStart + removed && verifyBefore(stray.text)) { lastGlide = stray; autoTrailAt = if (selStart >= 0) selStart else -1; strayUndone = true }
             ensureWindow()
             return
         }
@@ -457,6 +477,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
      */
     fun commitGlide(word: String): Boolean {
         if (word.isEmpty()) return false
+        strayOver = null
         settle()
         endComposing()
         swapAt = -1
