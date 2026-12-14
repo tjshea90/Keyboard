@@ -153,7 +153,7 @@ class TypingLog(
     private fun saveNow() {
         if (!loaded) return
         unsaved = 0
-        try { saver(serializeLocked()) } catch (_: Exception) { /* the list is a convenience: a full disk must never break typing */ }
+        try { saver(if (entries.isEmpty()) "" else serializeLocked()) } catch (_: Exception) { /* the list is a convenience: a full disk must never break typing */ }
     }
 
     /** Throws everything away and stops: later calls do nothing. */

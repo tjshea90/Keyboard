@@ -110,7 +110,7 @@ class GlideHost(
         typingLog?.let { it.clear(); it.flush() }
         // (R53: the habit file is deleted on the thread that writes it, after any write still waiting; R54: the own words too, and with them their backup and any half-written copy. One thread, first in
         // first out: the learned words' deletion and the e-mail addresses' were queued before this task, so they have landed when it runs)
-        engine.forgetAll { own.clear(); forgetEmails(); io.execute { deleteAll(ownFile); deleteAll(habitFile); done() } }
+        engine.forgetAll { own.clear(); forgetEmails(); io.execute { deleteAll(ownFile); deleteAll(habitFile); deleteAll(typingFile); done() } }
     }
 
     /** Settings > Forget where my thumb lands (R27a): the thumb habit and the touch plane are gone, every learned word stays (any thread). */

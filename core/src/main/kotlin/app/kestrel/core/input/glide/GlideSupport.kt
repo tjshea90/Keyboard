@@ -292,7 +292,7 @@ class GlideTyping(
     /** Loads the shipped word list if no keyboard has done it yet (the settings screen can search the dictionary before the keyboard was ever opened). [done] runs on the engine thread. */
     fun ensureListLoaded(done: () -> Unit = {}) {
         executor.execute {
-            try { if (main == null && !loading) { loading = true; val t0 = System.nanoTime(); val b = loadMain(); if (b != null) { main = LexiconFile.read(b); stats.onLoaded((System.nanoTime() - t0) / 1_000_000, main!!.size); attachContext() }; loading = false } } catch (e: Exception) { loading = false }
+            try { if (main == null && !loading) { loading = true; val t0 = System.nanoTime(); val b = loadMain(); if (b != null) { main = LexiconFile.read(b); stats.onLoaded((System.nanoTime() - t0) / 1_000_000, main!!.size); attachContext() }; loading = false } } catch (e: Exception) { loading = false } catch (e: OutOfMemoryError) { loading = false }
             ensureDictionary(); done()
         }
     }
@@ -535,7 +535,7 @@ class GlideTyping(
             done(GlideResult(r, ms, true, lm, ordered.drop(3), my))
             if (wantShadow) {
                 try {
-                    val plain = try { cleaned(pd.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2), 3) } catch (e: Exception) { emptyList() }
+                    val plain = try { cleaned(pd.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2), 3) } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() }
                     val p0 = plain.firstOrNull()?.text
                     val gap = if (p0 != null && p0 != r[0].text) d.staticLn(m, p0) - d.staticLn(m, r[0].text) else 0f   // R29: how much commoner the plain word is in the shipped list
                     shadows = (shadows + Shadow(my, p0, r[0].text, gap)).takeLast(PAST_KEPT)
@@ -624,7 +624,7 @@ class GlideTyping(
     private fun warmShapeNow(k: GlideKeys) {
         if (shapeWarmed || shapeAutoOff) return
         val r = shapeFor(k) ?: return
-        try { r.warmUp(); shapeWarmed = true } catch (e: Exception) { /* a warm-up must never matter */ }
+        try { r.warmUp(); shapeWarmed = true } catch (e: Exception) { /* a warm-up must never matter */ } catch (e: OutOfMemoryError) { }
     }
 
     /**
@@ -644,7 +644,7 @@ class GlideTyping(
                     habitCopy?.let { d.biasX = it.bx; d.biasY = it.by; d.field.copyFrom(it.field) }
                     val t0 = System.nanoTime()
                     val lexicons = ArrayList<GlideLexicon>(2); lexicons.add(m); userLex?.let { lexicons.add(it) }
-                    val r = try { cleaned(d.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2), 3) } catch (e: Exception) { emptyList() }
+                    val r = try { cleaned(d.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2), 3) } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() }
                     if (asked != lifts.get()) return@execute                                     // stopped by the lift: nothing to show, nothing to count
                     val ms = (System.nanoTime() - t0) / 1_000_000
                     stats.onPreview(ms)
@@ -665,7 +665,7 @@ class GlideTyping(
             val m = main
             if (m == null || !ready) return@execute
             val t0 = System.nanoTime()
-            val r = try { cleaned(Suggester.suggest(m, personal, keys, typed, prev, prev2, limit + EXTRA_FOR_BLOCKED), limit) } catch (e: Exception) { Suggestions.NONE }
+            val r = try { cleaned(Suggester.suggest(m, personal, keys, typed, prev, prev2, limit + EXTRA_FOR_BLOCKED), limit) } catch (e: Exception) { Suggestions.NONE } catch (e: OutOfMemoryError) { Suggestions.NONE }
             stats.onSuggested((System.nanoTime() - t0) / 1_000_000)
             if (my == suggestSeq.get()) done(r)
         }
@@ -686,7 +686,7 @@ class GlideTyping(
             // R56: a tap on a word is not a glide in progress: the search of its pattern may use the other cores (the preview thread is the only one that touches this decoder)
             val pd = previewDecoder
             pd?.gang = gang; pd?.stopped = false
-            val r = try { Alternatives.find(m, userLex, personal, pd, k, word, prev2, prev, next, limit + EXTRA_FOR_BLOCKED) { d.isBlocked(it) }.take(limit) } catch (e: Exception) { emptyList() } finally { pd?.gang = null }
+            val r = try { Alternatives.find(m, userLex, personal, pd, k, word, prev2, prev, next, limit + EXTRA_FOR_BLOCKED) { d.isBlocked(it) }.take(limit) } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() } finally { pd?.gang = null }
             stats.onOtherWords((System.nanoTime() - t0) / 1_000_000)
             if (my == suggestSeq.get()) done(r)
         }
