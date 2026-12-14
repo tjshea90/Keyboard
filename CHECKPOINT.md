@@ -8,7 +8,8 @@ R58-1..3 written: research/R58-erase-after-glide.md; KeysView erase reach after 
 InputController stray-letter repair (strayOver / strayUndone); GlideSession holds the "kept" learning one key (strayHeld); tests StrayLetterTest, GlideSessionTest x2, EraseReachTest, SetupActivityTest, DiagnosticsTest.
 
 ## Do this next
-Lab run 49247254541 (android.yml lab=true on this branch: :ime tests + lint). Green -> bump ime/build.gradle.kts to versionCode 44 / 0.7.0-alpha33, bash ship.sh "R58 ...", dispatch android.yml full_build=true, then bash tools/record-release.sh swoop-v0.7.0-alpha33 "note". Red -> fix EraseReachTest geometry first.
+R58 DONE: swoop-v0.7.0-alpha33 (code 44) released (run 49250966901) and recorded. Not tried on the tablet or phone yet: owner to try the erase reach after a glide.
+Not done: tools/sync-browser.sh (the Kestrel browser's built-in keyboard does not have the R58 core change in InputController / GlideSession yet); only on the owner's word.
 
 ---
 (previous card below)
