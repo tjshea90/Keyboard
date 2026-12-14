@@ -1988,3 +1988,30 @@
 >
 > **What I need from you:** try the keyboard on the tablet, including a Translate selection and 20 keyboard opens in a row with the clipboard on.
 <!-- sha:a92aecfa6cfe -->
+
+## 2026-12-14T06:51:45Z
+> I added one test and changed no app code, so I released nothing. The new test passes (3 of 3). I did not run the full test suite or an emulator, and nothing was checked on the tablet.
+>
+> **Started from:** branch `claude/keyboard-ai-audit-fixes-1w64tp`, commit `ee846d70`.
+> **Finished on:** `claude/keyboard-ai-audit-fixes-1w64tp`, commit `58da4d58`. I pushed it as a fast-forward from `ee846d70`, so nothing was rewritten. I also worked on this session's assigned branch `claude/keyboard-ai-audit-fixes-lx7th3`. I made no separate work branch.
+> **Released:** nothing, because there is no code change to ship.
+>
+> **Kept (fix 1, layout test).** The new file is `ime/src/test/kotlin/app/swoop/keyboard/GlideKeysLayoutTest.kt`.
+> - It builds the real keyboard view at 565 dp, 916 dp and 320 dp wide, each with the number row on and off. It then checks the letter keys against the QWERTY layout the FUTO swipe network expects. The 565 and 916 dp widths are the tablet's portrait and landscape widths at 170 dpi, and 320 dp stands in for a narrow floating keyboard.
+> - All six cases are QWERTY. That settles the reviewers' hand-calculated offsets. It also shows the FUTO decoder keeps refining on those layouts.
+> - If a future layout change breaks this, the test fails and prints the key positions.
+> - **Cost:** none at run time, since it is test-only.
+> - **What could break:** nothing in the app.
+>
+> **Skipped:**
+> - **Fix 2(a) and 2(b), the diagnostic counters on the deleting and retyping paths.** They would add live code to the typing path and extra stored words, and I can't verify their effect without the tablet. Gemini's second look also marked them risky.
+> - **Fix 2(c), the engine queue-wait counter.** It measures a delay nobody has shown to exist. Adding code to the glide path to find out isn't justified without evidence.
+> - **Fix 3, the practice-file weight sweep.** It needs your glide-training recording from the tablet (your action O1), which isn't available. Tuning on one file also risks over-fitting.
+> - **All the "Left out" items, kept out for the report's own reasons:** lab-gated changes such as sentence-start context, the candidate pool, and `chosen_planarian` versus `en.klm`; evidence-gated ones, namely the FUTO re-arm, the weight-follows-layout fix and the shadow-pass change; and the "not worth it" list. None has a measured gain yet.
+>
+> **Default branch and the alpha32 build:** I didn't touch the default branch, `ccr-c57dc9d3-149psl`. The previous checkpoint still lists the build of `swoop-v0.7.0-alpha32` as not yet triggered. I did not trigger it, because that wasn't part of this order and I could not check whether it was already built. The next checkpoint says to check `BUILDLOG.md` and the Releases first, and never ship the same version twice.
+>
+> **What I need from you:**
+> - A fresh glide-training recording from the tablet, in portrait and landscape at normal speed, attached as a file and not pasted. It's the only way the tuning and layout checks can use real tablet data.
+> - After a day of use, the numbers from the keyboard's Diagnostics screen.
+<!-- sha:534e16c1e41c -->
