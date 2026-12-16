@@ -24,7 +24,7 @@ class R60LearnLab {
     private val enc by lazy { File("../ime/src/main/assets/glide/futo_encoder.bin").readBytes() }
     private val decW by lazy { File("../ime/src/main/assets/glide/futo_decoder.bin").readBytes() }
 
-    class Arm(val name: String, val trust: Float = 0f, val reject: Float = 0f, val rejectCap: Float = 2f)
+    class Arm(val name: String, val trust: Float = 0f, val reject: Float = 0f, val rejectCap: Float = 2f, val learnPrior: Boolean = true, val learnNet: Boolean = true)
 
     private fun ln(w: String): Float { val id = lex.idOf(w.lowercase()); return if (id < 0) -25f else lex.logProb(id) }
 
@@ -68,8 +68,8 @@ class R60LearnLab {
             val d = t.s - c.s; if (d > 6f) return
             val p = (1.0 / (1.0 + Math.exp(d.toDouble()))).toFloat()
             val lr = arm.trust * wt
-            a = (a + lr * p * (t.prior - c.prior) * 0.1f - 0.002f * (a - 1f)).coerceIn(0.6f, 1.6f)
-            if (ran) w = (w + lr * p * (t.term - c.term) * 0.1f - 0.002f * (w - base)).coerceIn(0f, 2f * base)
+            if (arm.learnPrior) a = (a + lr * p * (t.prior - c.prior) * 0.1f - 0.002f * (a - 1f)).coerceIn(0.6f, 1.6f)
+            if (ran && arm.learnNet) w = (w + lr * p * (t.term - c.term) * 0.1f - 0.002f * (w - base)).coerceIn(0f, 2f * base)
         }
 
         fun rejected(word: String) { if (arm.reject > 0f) rej.merge(word.lowercase(), 1f) { x, y -> Math.min(x + y, 20f) } }
@@ -77,8 +77,8 @@ class R60LearnLab {
         fun keptAgain(word: String) { if (arm.reject > 0f) rej.computeIfPresent(word.lowercase()) { _, v -> if (v * 0.5f < 0.25f) null else v * 0.5f } }
     }
 
-    class Tally { var n = 0; var ok = 0; var cn = 0; var roc = 0; var fixes = 0
-        fun line(l: String) = "R60 %-58s n=%5d first %.2f%%  rare-over-common %d  fixes %d".format(l, n, 100.0 * ok / maxOf(n, 1), roc, fixes) }
+    class Tally { var n = 0; var ok = 0; var cn = 0; var roc = 0; var fixes = 0; var a = Float.NaN; var w = Float.NaN
+        fun line(l: String) = "R60 %-58s n=%5d first %.2f%%  rare-over-common %d  fixes %d".format(l, n, 100.0 * ok / maxOf(n, 1), roc, fixes) + (if (a.isNaN()) "" else "  prior x%.2f net %.2f".format(a, w)) }
 
     /**
      * One glide through [kb] and what the person does next. [meantKey]: the letters of the word meant ([meant] itself for the frequency test). Returns whether the first choice was right.
@@ -111,6 +111,7 @@ class R60LearnLab {
     private val arms = listOf(
         Arm("SHIPPED"),
         Arm("TRUST 0.05", trust = 0.05f), Arm("TRUST 0.2", trust = 0.2f),
+        Arm("TRUST 0.05 net only", trust = 0.05f, learnPrior = false), Arm("TRUST 0.05 prior only", trust = 0.05f, learnNet = false),
         Arm("REJECT 0.8 cap 1.5", reject = 0.8f, rejectCap = 1.5f), Arm("REJECT 1.2 cap 2.5", reject = 1.2f, rejectCap = 2.5f),
         Arm("TRUST 0.05 + REJECT 0.8", trust = 0.05f, reject = 0.8f, rejectCap = 1.5f))
 
@@ -129,7 +130,7 @@ class R60LearnLab {
                 val sets = (0 until passes).map { p -> gen.cases(keys, noise.withUserBias(4f), shrink, 601L + 97L * p + wh.first.toLong(), 1, extraAnd = 60) }
                 for (arm in arms) jobs.add("$g / $tn / ${arm.name}" to pool.submit(Callable {
                     val kb = Kb(keys, GlideParams.forPitchDp(keys.pitch), arm); val rnd = Random(11L)
-                    sets.map { cs -> val t = Tally(); for (c in cs) step(kb, c.xs, c.ys, c.ts, c.prev, c.prev2, c.word, rnd, missed, t); t }
+                    sets.map { cs -> val t = Tally(); for (c in cs) step(kb, c.xs, c.ys, c.ts, c.prev, c.prev2, c.word, rnd, missed, t); t.a = kb.a; t.w = kb.w; t }
                 }))
             }
         }
