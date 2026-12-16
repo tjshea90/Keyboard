@@ -24,7 +24,7 @@ class R60LearnLab {
     private val enc by lazy { File("../ime/src/main/assets/glide/futo_encoder.bin").readBytes() }
     private val decW by lazy { File("../ime/src/main/assets/glide/futo_decoder.bin").readBytes() }
 
-    class Arm(val name: String, val trust: Float = 0f, val reject: Float = 0f, val rejectCap: Float = 2f, val learnPrior: Boolean = true, val learnNet: Boolean = true)
+    class Arm(val name: String, val trust: Float = 0f, val reject: Float = 0f, val rejectCap: Float = 2f, val learnPrior: Boolean = true, val learnNet: Boolean = true, val prod: Boolean = false)
 
     private fun ln(w: String): Float { val id = lex.idOf(w.lowercase()); return if (id < 0) -25f else lex.logProb(id) }
 
@@ -34,6 +34,8 @@ class R60LearnLab {
         private val stack = FutoStack.load(enc, decW)
         val base = stack.suggestedWeight
         private val resc = ShapeRescorer(stack, keys, weight = 1f)
+        private val shipped = ShapeRescorer(stack, keys)
+        var judged: JudgeTrust.Judged? = null
         var a = 1f; var w = base
         val rej = HashMap<String, Float>()
         init { dec.personal = pm }
@@ -49,6 +51,13 @@ class R60LearnLab {
             if (cs.isEmpty()) { cands = emptyList(); return emptyList() }
             var nx = xs; var ny = ys
             if (dec.hasHabit) { nx = FloatArray(n); ny = FloatArray(n); dec.corrected(xs, ys, n, nx, ny) }
+            if (arm.prod) {                                                                  // the code that ships (GlideTyping.decode with JudgeTrust)
+                val tr = pm.trust
+                val o = if (ts.size >= n) shipped.rescore(nx, ny, ts, n, cs, scale = tr.net) else ShapeRescorer.Outcome(cs, false, false, 0L)
+                val (l, j) = tr.judge(o.candidates, if (o.ran) o.terms else null, shipped.shippedWeight); judged = j
+                a = tr.prior; w = tr.net * base
+                return CommonGuard.apply(CorrectionLift.apply(pm, l.take(5)))
+            }
             val o = if (ts.size >= n) resc.rescore(nx, ny, ts, n, cs) else ShapeRescorer.Outcome(cs, false, false, 0L)
             ran = o.ran
             val term = HashMap<String, Float>(); if (ran) { val was = HashMap<String, Float>(); for (c in cs) was.putIfAbsent(c.text, c.score); for (c in o.candidates) term.putIfAbsent(c.text, c.score - (was[c.text] ?: c.score)) }
@@ -62,6 +71,7 @@ class R60LearnLab {
 
         /** The keyboard saw the person settle on [target] ([wt]: 1 picked or retyped, 0.2 only kept): the per-person weights take one small step. */
         fun teach(target: String, wt: Float) {
+            if (arm.prod) { judged?.let { pm.trust.teach(it, target, wt); a = pm.trust.prior; w = pm.trust.net * base }; return }
             if (arm.trust <= 0f) return
             val t = cands.firstOrNull { it.text.equals(target, true) } ?: return
             val c = cands.filter { it !== t }.maxByOrNull { it.s } ?: return
@@ -110,7 +120,7 @@ class R60LearnLab {
 
     private val arms = listOf(
         Arm("SHIPPED"),
-        Arm("TRUST 0.05", trust = 0.05f), Arm("TRUST 0.2", trust = 0.2f),
+        Arm("TRUST 0.05", trust = 0.05f), Arm("TRUST 0.2", trust = 0.2f), Arm("SHIPPING (JudgeTrust)", prod = true),
         Arm("TRUST 0.05 net only", trust = 0.05f, learnPrior = false), Arm("TRUST 0.05 prior only", trust = 0.05f, learnNet = false),
         Arm("REJECT 0.8 cap 1.5", reject = 0.8f, rejectCap = 1.5f), Arm("REJECT 1.2 cap 2.5", reject = 1.2f, rejectCap = 2.5f),
         Arm("TRUST 0.05 + REJECT 0.8", trust = 0.05f, reject = 0.8f, rejectCap = 1.5f))
