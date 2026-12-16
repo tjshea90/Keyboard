@@ -44,3 +44,4 @@
 | swoop-v0.7.0-alpha32 | code 43 | 2026-12-14T05:09Z | audit fixes: out-of-memory guards, safer import and translate, Forget clears typing log
 | swoop-v0.7.0-alpha33 | code 44 | 2026-12-14T09:21Z | R58: easier erase after a glide (tap low on L or K right after a glided word = erase); stray letter taken back restores one-press word delete
 | swoop-v0.7.0-alpha34 | code 45 | 2026-12-16T06:40Z | R59: glide picks common words over rare look-alikes more often and keeps words you corrected; no stray mid-word capitals; undo an autocorrection from the strip
+| swoop-v0.7.0-alpha35 | code 46 | 2026-12-16T17:31Z | R60: glide learns how much to trust its word list and shape model from your corrections, used only while it beats the shipped settings
