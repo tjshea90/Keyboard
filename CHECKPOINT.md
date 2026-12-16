@@ -11,7 +11,7 @@ Real lab sweep lines "R42REAL R59 ..." in R42RealTest.rareFirstChoices (android.
 Mid-word capital fix: InputController.autoCaps + insideWord. Undo an autocorrection: InputController.undoableFix/undoCorrection, TypingLearner.undoFix, KeyboardPresenter UNDO_MARK box.
 
 ## Do this next
-R59-6: version bumped to 0.7.0-alpha34 (code 45). Run `bash ship.sh "note"`, dispatch android.yml (full_build=true), confirm the Release, `bash tools/record-release.sh swoop-v0.7.0-alpha34 "note"`, push, tell the owner.
+R59 DONE: swoop-v0.7.0-alpha34 (code 45) released (run 49735061089, real-swipe check run 49733421802: 94.40% first / 97.12% top three, rare-over-common 84 from 92) and recorded. Not tried on the phone or tablet yet: owner to try glide of common words, typing inside a word, and the undo box after an autocorrection.
 Not done: tools/sync-browser.sh (Kestrel's built-in keyboard does not have the R58/R59 core changes yet).
 
 ---

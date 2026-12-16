@@ -412,4 +412,4 @@
   - [x] R59-3 repeatable test set (and vs access/ave, common vs rare pairs) measured before and after; keep only what the numbers show is better (done: R59GlideLab variants/learning + R42RealTest R59 sweep; guard 4/3/0.75, corrections 1.5/3 + CorrectionLift; CommonGuardTest, KeptRareWordTest)
   - [x] R59-4 bug: a letter typed in the middle of a word (or after moving back into an earlier word) is capitalized by auto-caps; fix + test (done: AutoCapsTest.aLetterTypedInsideAWordIsNeverCapitalised)
   - [x] R59-5 undo an autocorrection: after a word is autocorrected, the strip offers the typed word (or an undo) that puts it back; fix + test (done: TypingLearnerTest.anAutomaticFixUndoneFromTheStrip..., KeyboardPresenterTest.afterAnAutomaticFixTheStripOffers...)
-  - [ ] R59-6 tests (:core, :ime via android.yml lab), bump, ship, release, record, plain-words report
+  - [x] R59-6 tests (:core, :ime via android.yml lab), bump, ship, release, record, plain-words report (done: swoop-v0.7.0-alpha34 code 45, run 49735061089, recorded)
