@@ -85,7 +85,53 @@ Findings from reading it and from the simulated test (section 3):
 
 ## 4. Results
 
-(filled in below as runs finish)
+### 4.1 Why "and" came out "access" or "ave"
+
+* With nothing learned, every simulated sloppy "and" (160 idealised misdrawn shapes, including undershoots that stop short of the d) comes out "and" from the decoder alone. The slips come from two later steps.
+* The trained shape network, which knows nothing of this person, sometimes moves a rarer word that fits the drawn shape a little better to the front. On a phone-sized simulated thumb with bad undershoot, the network alone turned 10 rare-over-common slips into 37.
+* The old guard against rare words only acted when the first word was about 400 times rarer than another guess (6 nats) and that guess fit almost as well. Many such pairs, once the word before is taken into account, fall below that gap, so the guard never looked at them.
+* A kept glide of a rare word used to teach the keyboard that word. That loop was already weakened in an earlier round (a kept rare word now teaches a light lesson); this round's guard also holds against the damage that six old lessons did.
+
+### 4.2 The guard, measured on 12,703 real swipes (the open FUTO set, slices A and B)
+
+| Guard (smallest gap / margin at 6 nats / growth per nat) | First choice | Top three | Everyday words first | Rare word over a common one |
+| :- | -: | -: | -: | -: |
+| Shipped (6 / 3 / 0) | 94.40% | 97.11% | 96.25% | 92 |
+| **Chosen (4 / 3 / 0.75)** | **94.40%** | **97.12%** | **96.36%** | **84** |
+| 4 / 3 / 1 | 94.38% | 97.13% | 96.36% | 84 |
+| 4 / 4 / 1 | 94.28% | 97.13% | 96.38% | 81 |
+| 4 / 5 / 1 | 94.16% | 97.13% | 96.35% | 79 |
+| 5 / 3 / 0.5 | 94.40% | 97.12% | 96.31% | 88 |
+| Network capped at 3 nats + shipped guard | 93.00% | 97.11% | 95.78% | 62 |
+| Network capped at 5 nats + 4 / 4 / 1 | 93.68% | 97.13% | 96.23% | 74 |
+
+The chosen guard costs nothing on first choice and removes 8 of the 92 rare-over-common slips. Stronger guards remove a few more slips but lose first choices on the many real swipes in this set that really mean an uncommon word (names, places). Capping the network removes the most slips but loses up to 1.4 points of first choice, so it was not kept.
+
+### 4.3 Learning over time (a simulated person typing the same 1,323 words three times, phone-sized keys)
+
+The person keeps right words, mends a wrong word from the strip when it is among the three shown (and misses the mend a quarter of the time), and retypes a word that is not shown.
+
+| Setup | Sloppy thumb, pass 1 | Sloppy, pass 3 | Bad undershoot, pass 1 | Bad, pass 3 |
+| :- | -: | -: | -: | -: |
+| Shipped | 90.02% | 96.75% | 78.46% | 90.25% |
+| Chosen guard alone | 91.01% | 96.90% | 78.99% | 91.08% |
+| Guard + corrections lifted harder (1.5, cap 3) | 91.01% | 97.05% | 79.06% | 91.01% |
+| Guard + corrections asked again after the network | 90.85% | 97.20% | 79.29% | 91.31% |
+| **Guard + both (shipped in this round)** | **90.93%** | **97.35%** | **79.14%** | **91.61%** |
+
+All variants type "and" right 161 or 162 times out of 162. Learning a rare word that is kept without a correction at a quarter of its weight was also tried: it changed first choice by 0.1 point at most, so it was left out to keep the code simple.
+
+### 4.4 What changed in the keyboard
+
+1. The rare-word guard now looks from a gap of 4 nats (about 55 times rarer), with a margin that grows as the first guess gets rarer.
+2. A word this person has mended before gets a stronger lift (1.5 ln(1 + n), capped at 3) and is asked about once more after the shape network, so the network cannot undo a lesson. This is the Gboard idea of personal models that rescore the final answer, not only the first pass.
+3. A letter typed inside a word, or just before a lowercase word, is never auto-capitalised.
+4. After an automatic correction the strip's first box shows the typed word with an undo arrow; one tap puts it back and teaches the keyboard that the typed word was meant.
+
+### 4.5 What was not done, and why
+
+* A trained per-person spatial model or federated learning: Gboard trains these on servers from millions of users. Swoop runs only on the device with no server, so the personal lifts above are the on-device version of the same idea.
+* A curated 64k-word vocabulary like Gboard's: the guard and the personal model cover the same complaint (rare words winning) without removing words someone might mean.
 
 ## Sources
 
