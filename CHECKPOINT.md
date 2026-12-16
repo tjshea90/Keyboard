@@ -1,3 +1,22 @@
+# CHECKPOINT R59 — read me first, then TASKS.md
+
+**Written:** 2026-12-16 by hand (tools/ckpt.sh not run: its sync step would merge old remote branches) · **tests:** :core:test green (883, 35 lab tests skipped), :ime tests + lint green on run 49729359786
+**Branch:** `claude/glide-learning-kb` (from claude/keyboard-backspace-guard = alpha33 + record)
+
+## Just done
+R59-1..5: research/R59-glide-like-gboard.md (also /mnt/project-files/keyboard/), results in its section 4.
+Glide: CommonGuard GAP 4 / MARGIN 3 / SLOPE 0.75 (real swipes: 94.40% first unchanged, rare-over-common 92 -> 84); GlideParams DEFAULT_CONF_GAIN 1.5 / CAP 3;
+CorrectionLift (CommonGuard.kt) applied in GlideTyping.decode after the network, before the guard. Sim lab: core/src/test/.../glide/R59GlideLab.kt (R59=1).
+Real lab sweep lines "R42REAL R59 ..." in R42RealTest.rareFirstChoices (android.yml lab=true; compare_ref to an older commit fails to compile the BEFORE side, read the AFTER lines).
+Mid-word capital fix: InputController.autoCaps + insideWord. Undo an autocorrection: InputController.undoableFix/undoCorrection, TypingLearner.undoFix, KeyboardPresenter UNDO_MARK box.
+
+## Do this next
+R59-6: version bumped to 0.7.0-alpha34 (code 45). Run `bash ship.sh "note"`, dispatch android.yml (full_build=true), confirm the Release, `bash tools/record-release.sh swoop-v0.7.0-alpha34 "note"`, push, tell the owner.
+Not done: tools/sync-browser.sh (Kestrel's built-in keyboard does not have the R58/R59 core changes yet).
+
+---
+(previous card below)
+
 # CHECKPOINT R58 — read me first, then TASKS.md
 
 **Written:** 2026-12-14T08:46:07Z by hand (tools/ckpt.sh not run: its sync step would merge ~30 old remote branches into this one) · **tests:** :core:test green here (standalone core build; the Android plugin host is blocked in this sandbox)
