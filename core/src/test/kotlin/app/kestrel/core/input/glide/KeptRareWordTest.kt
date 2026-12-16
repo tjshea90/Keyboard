@@ -73,7 +73,10 @@ class KeptRareWordTest {
         val (xs, ys) = halfway()
         val e = Env()
         repeat(6) { e.engine.learn(null, "ave", 1f) }                              // what six kept glides taught before R33
-        assertEquals("precondition: the damage makes the halfway path ave", "ave", e.firstFor(xs, ys))
+        assertEquals("R59: the rare-word guard now holds against the damage six old lessons did", "and", e.firstFor(xs, ys))
+        var lessons = 6
+        while (e.firstFor(xs, ys) == "and" && lessons < 60) { e.engine.learn(null, "ave", 1f); lessons++ }
+        assertEquals("precondition: enough old damage still makes the halfway path ave ($lessons lessons)", "ave", e.firstFor(xs, ys))
         var fixes = 0
         while (e.firstFor(xs, ys) == "ave" && fixes < 6) {
             e.glidePath(xs, ys); assertTrue("the glide gave ave: '${e.rig.text}'", e.rig.text.trimEnd().endsWith("ave"))

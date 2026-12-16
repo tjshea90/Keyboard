@@ -516,7 +516,7 @@ class GlideTyping(
                     } catch (e: Exception) { shapeFailed(e); cleaned(cands, 5) } catch (e: OutOfMemoryError) { shapeFailed(e); cleaned(cands, 5) }
                 }
             } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() }
-            val ordered = CommonGuard.apply(five)                                                        // R32e: a rare first guess gives way to a much commoner one that fits almost as well
+            val ordered = CommonGuard.apply(CorrectionLift.apply(personal, five))                        // R59: this person's own corrections, after the network; R32e: a rare first guess gives way to a much commoner one that fits almost as well
             if (ordered !== five) stats.onCommonFirst()
             if (d.lastRescued) stats.onRescued()
             val r = ordered.take(3)

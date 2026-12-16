@@ -22,8 +22,31 @@ class CommonGuardTest {
     }
 
     @Test fun nothingChangesWhenTheCommonOneFitsMuchWorse() {
-        val l = listOf(c("ave", -10f, -11.2f), c("and", -10f - CommonGuard.MARGIN - 0.5f, -3.7f))
+        val allowed = CommonGuard.MARGIN + CommonGuard.SLOPE * ((11.2f - 3.7f) - CommonGuard.AT)
+        val l = listOf(c("ave", -10f, -11.2f), c("and", -10f - allowed - 0.5f, -3.7f))
         assertSame(l, CommonGuard.apply(l))
+        assertEquals("just inside the margin it moves", "and", CommonGuard.apply(listOf(l[0], c("and", -10f - allowed + 0.2f, -3.7f)))[0].text)
+    }
+
+    @Test fun aSmallerGapNeedsTheCommonWordToFitNearlyAsWell() {
+        // R59: from 4 nats (about 55 times rarer) the guard looks, but at 4.5 nats the margin is only 3 - 0.75 x 1.5 = 1.875
+        val near = listOf(c("biz", -10f, -9.5f), c("by", -11.5f, -5.0f))
+        assertEquals("by", CommonGuard.apply(near)[0].text)
+        val far = listOf(c("biz", -10f, -9.5f), c("by", -12.2f, -5.0f))
+        assertSame(far, CommonGuard.apply(far))
+        val small = listOf(c("reap", -10f, -8.0f), c("real", -10.1f, -4.5f))
+        assertSame("3.5 nats is below the gap the guard looks at", small, CommonGuard.apply(small))
+    }
+
+    @Test fun aWordThisPersonMendedBeforeIsPutBackFirstAfterTheNetwork() {
+        val pm = PersonalModel()
+        val l = listOf(c("access", -10f, -8f), c("and", -12f, -3.7f), c("ave", -12.5f, -11f))
+        assertSame("nothing learned: nothing changes", l, CorrectionLift.apply(pm, l))
+        pm.addConfusion("access", "and", 3f)
+        assertEquals(listOf("and", "access", "ave"), texts(CorrectionLift.apply(pm, l)))
+        val far = listOf(c("access", -10f, -8f), c("and", -14f, -3.7f))
+        assertSame("never more than the cap: a path that clearly is the other word wins", far, CorrectionLift.apply(pm, far))
+        assertSame("a mend for another pair does nothing here", l, CorrectionLift.apply(PersonalModel().also { it.addConfusion("ave", "and", 3f) }, l))
     }
 
     @Test fun nothingChangesWhenTheDifferenceInCommonnessIsSmall() {

@@ -119,7 +119,7 @@ class R59GlideLab {
     }
 
     /** One simulated person typing the corpus [passes] times with one thumb, learning as the keyboard does: a right word is kept (learned), a wrong one is mended from the strip when it is among the three shown (or, [missed] of the time, not noticed and kept), else retyped. */
-    fun loop(keys: GlideKeys, cases: List<Case>, passes: Int, params: GlideParams, guard: (List<GlideCandidate>) -> List<GlideCandidate>, after: Pair<Float, Float>?, missed: Float, seed: Long): List<Result> {
+    fun loop(keys: GlideKeys, cases: List<Case>, passes: Int, params: GlideParams, guard: (List<GlideCandidate>) -> List<GlideCandidate>, after: Pair<Float, Float>?, missed: Float, seed: Long, rareKeep: Float = 1f): List<Result> {
         val weights = File("../ime/src/main/assets/glide/futo_encoder.bin").readBytes(); val decW = File("../ime/src/main/assets/glide/futo_decoder.bin").readBytes()
         val dec = GlideDecoder(keys, params); val resc = ShapeRescorer(FutoStack.load(weights, decW), keys)
         val pm = PersonalModel(); dec.personal = pm
@@ -142,11 +142,12 @@ class R59GlideLab {
                 if (lw > -8.5f) { cn++; if (right) cok++ else if (ln(f) < lw - 4f) { roc++; slips.merge("${c.word}>$f", 1) { a, b -> a + b } } }
                 if (c.word == "and") { an++; if (right) aok++ else andWrong.merge(f, 1) { a, b -> a + b } }
                 // what the keyboard learns from what the person does next (GlideTyping.learn / learnWord / retyped)
-                if (right) { pm.add(c.prev, f, 1f, c.prev2); if (print != null) pm.patterns.add(f, print, 1f) }
+                val keepW = if (ln(f) < -11f && pm.weightOf(f) < 2f) rareKeep else 1f                                // (a rare word glided and kept without a correction)
+                if (right) { pm.add(c.prev, f, keepW, c.prev2); if (print != null) pm.patterns.add(f, print, keepW) }
                 else if (o.take(3).any { it.text.lowercase() == c.word }) {
-                    if (rnd.nextFloat() < missed) { pm.add(c.prev, f, 1f, c.prev2); if (print != null) pm.patterns.add(f, print, 1f) }
+                    if (rnd.nextFloat() < missed) { pm.add(c.prev, f, keepW, c.prev2); if (print != null) pm.patterns.add(f, print, keepW) }
                     else { pm.add(c.prev, c.word, 3f, c.prev2); pm.addConfusion(f, c.word, 3f); if (print != null) { pm.patterns.add(c.word, print, 3f); pm.patterns.contradict(c.word, print, 2f) } }
-                } else if (rnd.nextFloat() < missed) { pm.add(c.prev, f, 1f, c.prev2) }
+                } else if (rnd.nextFloat() < missed) { pm.add(c.prev, f, keepW, c.prev2); if (print != null) pm.patterns.add(f, print, keepW) }
                 else { pm.add(c.prev, c.word, 1f, c.prev2); pm.addConfusion(f, c.word, 1f); if (print != null) { pm.patterns.add(c.word, print, 3f); pm.patterns.contradict(c.word, print, 2f) } }
             }
             out.add(Result(cases.size, ok, cn, cok, roc, slips, an, aok, andWrong))
@@ -161,12 +162,15 @@ class R59GlideLab {
         val missed = System.getenv("R59_MISSED")?.toFloatOrNull() ?: 0.25f
         val keys = GlideEval.keysFor(411f, 230f)
         val base = GlideParams.forPitchDp(keys.pitch)
-        val scaledG = scaled(4f, 4f, 1f)
+        val scaledG = scaled(4f, 3f, 0.75f)                                                  // (the guard the real swipes chose)
+        val strong = GlideParams.forPitchDp(keys.pitch, confGain = 1.5f, confCap = 3f)
+        val shippedG = { c: List<GlideCandidate> -> CommonGuard.apply(c) }
         val vs = listOf<Triple<String, GlideParams, Pair<(List<GlideCandidate>) -> List<GlideCandidate>, Pair<Float, Float>?>>>(
-            Triple("SHIPPED", base, Pair({ c: List<GlideCandidate> -> CommonGuard.apply(c) }, null)),
-            Triple("corrections 1.5 / cap 3", GlideParams.forPitchDp(keys.pitch, confGain = 1.5f, confCap = 3f), Pair({ c: List<GlideCandidate> -> CommonGuard.apply(c) }, null)),
-            Triple("corrections also after the network", base, Pair({ c: List<GlideCandidate> -> CommonGuard.apply(c) }, 1.5f to 3f)),
-            Triple("both + scaled guard", GlideParams.forPitchDp(keys.pitch, confGain = 1.5f, confCap = 3f), Pair(scaledG, 1.5f to 3f)))
+            Triple("SHIPPED", base, Pair(shippedG, null)),
+            Triple("guard 4/3/0.75", base, Pair(scaledG, null)),
+            Triple("guard + corrections 1.5 / cap 3", strong, Pair(scaledG, null)),
+            Triple("guard + corrections after the network", base, Pair(scaledG, 1.5f to 3f)),
+            Triple("guard + both", strong, Pair(scaledG, 1.5f to 3f)))
         val thumbsL = listOf(Triple("sloppy undershoot 0.8", SimNoise.SLOPPY, 0.8f), Triple("bad undershoot 0.75", SimNoise.BAD, 0.75f))
         val pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors())
         val jobs = ArrayList<Pair<String, java.util.concurrent.Future<List<Result>>>>()
@@ -175,6 +179,21 @@ class R59GlideLab {
             for ((vn, prm, gd) in vs) jobs.add("phone / $tn / $vn" to pool.submit(Callable { loop(keys, cs, passes, prm, gd.first, gd.second, missed, 7L) }))
         }
         for ((name, f) in jobs) for ((i, r) in f.get().withIndex()) println(r.line("$name / pass ${i + 1}") + if (i == passes - 1) "  slips: " + r.slips.entries.sortedByDescending { it.value }.take(8).joinToString { "${it.key}:${it.value}" } else "")
+        pool.shutdown()
+    }
+
+    /** Unnoticed slips: a rare glided word that is kept without a correction learned at full weight (shipped) or at a fraction of it until it is used again. */
+    @Test fun unnoticed() {
+        assumeTrue("set R59=1", on)
+        val passes = System.getenv("R59_PASSES")?.toIntOrNull() ?: 3
+        val keys = GlideEval.keysFor(411f, 230f)
+        val base = GlideParams.forPitchDp(keys.pitch)
+        val pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors())
+        val jobs = ArrayList<Pair<String, java.util.concurrent.Future<List<Result>>>>()
+        val cs = cases(keys, SimNoise.BAD.withUserBias(4f), 0.75f, 591L + 0.75f.hashCode(), 1, extraAnd = 150)
+        for (missed in listOf(0.25f, 0.5f)) for (rk in listOf(1f, 0.5f, 0.25f)) for ((gn, gd) in listOf("shipped guard" to { c: List<GlideCandidate> -> CommonGuard.apply(c) }, "scaled guard" to scaled(4f, 4f, 1f)))
+            jobs.add("phone / bad / missed $missed / rare kept x$rk / $gn" to pool.submit(Callable { loop(keys, cs, passes, base, gd, null, missed, 7L, rk) }))
+        for ((name, f) in jobs) { val r = f.get().last(); println(r.line("$name / pass $passes") + "  slips: " + r.slips.entries.sortedByDescending { it.value }.take(6).joinToString { "${it.key}:${it.value}" }) }
         pool.shutdown()
     }
 

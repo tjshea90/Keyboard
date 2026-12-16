@@ -192,8 +192,8 @@ class GlideParams(
         const val DEFAULT_MIN_LENGTH = 0.45f
         const val MIN_GLIDE_DP = 16f
         /** AV2: lift per ln(1 + corrections) and its ceiling ([GlideParams.confGain], [GlideParams.confCap]). */
-        const val DEFAULT_CONF_GAIN = 0.9f
-        const val DEFAULT_CONF_CAP = 1.6f
+        const val DEFAULT_CONF_GAIN = 1.5f                              // (R59: was 0.9; a simulated person learning over three passes: +0.2 to +0.3 points with the correction lift after the network)
+        const val DEFAULT_CONF_CAP = 3f                                // (R59: was 1.6)
         const val DEFAULT_LEARN_CAP_BASE = 2f
         const val DEFAULT_LEARN_CAP_PER_LN = 2.5f
 

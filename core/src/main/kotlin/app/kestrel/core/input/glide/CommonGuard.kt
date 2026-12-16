@@ -10,12 +10,12 @@ package app.kestrel.core.input.glide
  * several glides for each one it spoils; on encyclopaedia text full of names it is about even, which is why the margin is modest.
  */
 object CommonGuard {
-    /** The first guess must be at least this many nats (ln) less probable than the one that replaces it: about 400 times rarer. */
-    const val GAP = 6f
+    /** The first guess must be at least this many nats (ln) less probable than the one that replaces it: about 55 times rarer (R59: was 6, about 400 times; 12,703 real swipes: same first-choice rate, 8 fewer rare-over-common slips). */
+    const val GAP = 4f
     /** The replacing guess may trail the first by at most this many score units (at a gap of [AT] nats; see [SLOPE]). */
     const val MARGIN = 3f
     /** R59: the margin grows by this much for every nat of gap beyond [AT] (and shrinks below it): the rarer the first guess is, the less shape evidence the common word needs. 0 = one margin for every gap. */
-    const val SLOPE = 0f
+    const val SLOPE = 0.75f
     /** R59: the gap at which the margin is [MARGIN]. */
     const val AT = 6f
     /** Only the guesses the keyboard keeps (three shown, two more) are looked at. */
@@ -36,5 +36,28 @@ object CommonGuard {
         out.add(c[pick])
         for (i in c.indices) if (i != pick) out.add(c[i])
         return out
+    }
+}
+
+/**
+ * R59 (owner 2026-12-16: "consider all the viable ways the keyboard can learn my glide patterns as i type"). The person's own corrections, asked once more AFTER the trained shape network has spoken: when this person has
+ * mended the first guess to another guess before (n times, from the strip or by retyping) and that guess trails by at most min([CAP], [GAIN] ln(1 + n)), it goes first. The decoder already lifts corrected words before the
+ * network, but the network, which knows nothing of this person, can push the mended word back down; this is the step that keeps a lesson learned. Gboard does the same with its personal models, which rescore the final
+ * lattice rather than the first pass. Simulated person typing the same text three times: +0.4 to +0.6 points first choice once learned (research/R59-glide-like-gboard.md).
+ */
+object CorrectionLift {
+    const val GAIN = GlideParams.DEFAULT_CONF_GAIN
+    const val CAP = GlideParams.DEFAULT_CONF_CAP
+
+    fun apply(pm: PersonalModel, out: List<GlideCandidate>, gain: Float = GAIN, cap: Float = CAP): List<GlideCandidate> {
+        if (out.size < 2 || pm.confusionCount == 0) return out
+        val first = out[0]; var pick = -1; var best = 0f
+        for (j in 1 until minOf(out.size, CommonGuard.DEPTH)) {
+            val n = pm.confusionWeight(first.text, out[j].text); if (n <= 0f) continue
+            val lift = Math.min(cap, gain * Math.log(1.0 + n).toFloat())
+            val behind = first.score - out[j].score
+            if (behind <= lift && lift - behind > best) { best = lift - behind; pick = j }
+        }
+        return if (pick < 0) out else listOf(out[pick]) + out.filterIndexed { i, _ -> i != pick }
     }
 }
