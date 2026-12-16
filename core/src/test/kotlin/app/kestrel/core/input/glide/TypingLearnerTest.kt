@@ -99,6 +99,27 @@ class TypingLearnerTest {
         assertTrue("so it is a known word now", Suggester.suggest(LexiconFile.read(LexiconFile.build(listOf(LexiconFile.Entry("the", 9_000_000L), LexiconFile.Entry("zzfiller", 500_000_000_000L)), emptyList())), m, keys, "teh", null, null).typedKnown)
     }
 
+    @Test fun anAutomaticFixUndoneFromTheStripPutsTheTypedWordBackAndIsLearned() {        // owner 2026-12-16 (R59-5)
+        val e = Env(); e.type("Hi teh"); e.key(Key.Ch(" "), fix = "the")
+        assertEquals("Hi the ", e.rig.text)
+        val f = e.rig.c.undoableFix; assertNotNull("the strip can offer what was typed", f); assertEquals("teh", f!!.typed)
+        assertTrue(e.learner.undoFix()); e.rig.sync(); e.rig.check()
+        assertEquals("the typed word is back, with its space, ready for the next word", "Hi teh ", e.rig.text)
+        assertNull("nothing left to undo", e.rig.c.undoableFix); assertNull(e.rig.c.composing)
+        val m = e.model(); assertEquals(0f, m.weightOf("the"), 0.01f); assertEquals("what they typed is theirs, twice", 2f, m.weightOf("teh"), 0.01f)
+        e.type("cat "); assertEquals("Hi teh cat ", e.rig.text)
+        assertEquals("the undo is learned once, not again at the next key", 2f, e.model().weightOf("teh"), 0.01f)
+        assertFalse("nothing to undo after other typing", e.learner.undoFix())
+    }
+
+    @Test fun anUndoOfferGoesAwayOnceTheTextMovesOn() {
+        val e = Env(); e.type("teh"); e.key(Key.Ch("."), fix = "the")
+        assertTrue(e.rig.text.equals("the.", ignoreCase = true))
+        assertNotNull(e.rig.c.undoableFix)
+        e.rig.ed.userMove(0); e.rig.sync(); assertNull("a moved cursor ends the offer", e.rig.c.undoableFix)
+        assertFalse(e.learner.undoFix())
+    }
+
     @Test fun aGlideAndItsWordAreLeftToTheGlideSession() {
         val e = Env(); e.rig.act { commitGlide("hello") }
         e.key(Key.Backspace)                                              // takes the glide back: not a typed word

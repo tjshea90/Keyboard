@@ -243,6 +243,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     fun type(key: String) {
         if (key.isEmpty()) return
         stats.keys++
+        revertedCorrection = null                                           // (read once, after the key that took the fix back)
         settle()
         swapAt = -1
         if (autoSpace && composing == null && isLetter(key) && needsAutoSpace() && commit(" ")) { lastGlide = null; autoCaps() }   // "hello." "w" -> "hello. w", and the new sentence starts with a capital
@@ -573,6 +574,33 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
      * The word being tapped is a typo and [boundary] (a space, or punctuation) ends it: [fix] goes in instead, then the boundary. One Backspace right after ([lastCorrection], [revertedCorrection]) puts the typed
      * word back. Falls back to the plain key when there is no word being tapped.
      */
+    /** R59-5: the automatic fix that can still be taken back from the strip (the cursor stands right after it and nothing else happened since), or null. */
+    val undoableFix: Correction? get() = lastCorrection?.takeIf { composing == null && (selStart < 0 || selStart == selEnd) && before.endsWith(it.tail) }
+
+    /**
+     * R59-5 (owner 2026-12-16: "it should give me the option in the suggested words to change it back to the word i originally typed, which undoes the autocorrection"): the word the last automatic fix replaced goes back,
+     * with the space or mark that ended it, as plain text (it is not fixed again). [revertedCorrection] tells the learning code, exactly as a Backspace that takes the fix back does. False (nothing changed) when the text moved on.
+     */
+    fun undoCorrection(): Boolean {
+        val fix = undoableFix ?: return false
+        settle()
+        if (!verifyBefore(fix.tail)) { lastGlide = null; return false }
+        val boundary = fix.tail.drop(fix.word.length)
+        val s0 = selStart; val e0 = selEnd
+        beginBatch()
+        var ok = ed.deleteSurrounding(fix.tail.length, 0)
+        if (ok) { before = before.dropLast(fix.tail.length); moveSel(-fix.tail.length); ok = commit(fix.typed + boundary) }
+        endBatch(s0, e0)
+        lastGlide = null                                                    // (also clears lastCorrection)
+        typedTail = ""; strayOver = null; swapAt = -1
+        if (!ok) { resync(); return false }
+        revertedCorrection = fix
+        stats.swaps++
+        ensureWindow()
+        autoCaps()
+        return true
+    }
+
     fun typeCorrected(fix: String, boundary: String) {
         val typed = composing
         if (typed == null || fix.isEmpty() || (selStart >= 0 && selStart != selEnd)) { type(boundary); return }

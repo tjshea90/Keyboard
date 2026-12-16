@@ -117,6 +117,8 @@ class KeyboardPresenter(
     /** The engine's latest answer for the word being tapped (so a space can apply its automatic fix) and the typed word shown in quotes in the strip, when it is. */
     private var latest: Suggestions? = null
     private var literalShown: String? = null
+    /** R59-5: the strip box that takes the last automatic fix back ("↩ teh"), or null when none is shown. */
+    private var undoShown: String? = null
     /** The typed word whose automatic fix the person just took back: it is not fixed again, whatever the engine still thinks. */
     private var noFixFor: String? = null
     private var lastShiftTap = Long.MIN_VALUE / 2   // "never": a first tap shortly after boot must not count as a double tap
@@ -439,6 +441,7 @@ class KeyboardPresenter(
 
     /** Asks the engine what to offer for the word at the cursor (or the likely next word); the answer is shown only if it still fits what is on screen. */
     private fun refreshSuggestions() {
+        undoShown = null
         if (safeMode) return
         if (controller.lastGlide != null || view?.isGliding == true) return          // the strip shows a glide's other guesses
         if (emailBoxStrip()) return
@@ -557,6 +560,14 @@ class KeyboardPresenter(
         }
         for (w in res.words) if (strip.size < 3 && strip.none { it.equals(w, ignoreCase = true) }) strip.add(w)
         if (res.typed.isEmpty() && controller.shift == app.kestrel.core.input.editor.ShiftState.ONCE) for (i in strip.indices) strip[i] = strip[i].replaceFirstChar { it.uppercase() }       // the next word starts a sentence: it will be written with its capital
+        // R59-5 (owner 2026-12-16): right after an automatic fix the first box offers the word as it was typed; one tap puts it back (a fix that only added a capital is not offered: Backspace still takes it back)
+        val fix = if (res.typed.isEmpty()) controller.undoableFix?.takeIf { !it.typed.equals(it.word, ignoreCase = true) } else null
+        if (fix != null) {
+            val label = UNDO_MARK + fix.typed
+            undoShown = label; clipShown = null
+            view?.showCandidates(listOf(label) + strip.filter { !it.equals(fix.typed, ignoreCase = true) }.take(2), accent = 0)
+            return
+        }
         val clip = if (res.typed.isEmpty() && controller.wordBeforeCursor() == null) clipChipNow() else null
         clipShown = clip
         if (clip != null) { view?.showCandidates(listOf(clipLabel(clip)) + strip.take(2), accent = 0, clip = true); return }          // owner R20a: what was just copied comes first
@@ -672,6 +683,14 @@ class KeyboardPresenter(
 
     private fun handleCandidate(word: String) {
         if (word.isEmpty()) return
+        if (word == undoShown) {                                                                                  // R59-5: the automatic fix goes, what was typed comes back (and is learned as theirs)
+            undoShown = null; userMoved = false
+            session.settle()
+            if (learner.undoFix()) { latest = null; literalShown = null; suggestSeq++; noFixFor = null }
+            view?.setShift(controller.shift)
+            refreshSuggestions()
+            return
+        }
         emailLabels[word]?.let { if (emailShown.isNotEmpty()) { pickEmail(it); return } }
         if (word in glideNextShown && controller.lastGlide != null && !session.looksLikeFix(glideRaw[word] ?: word)) { pickNextAfterGlide(word); return }
         if (editWord != null && controller.lastGlide == null && editRaw.containsKey(word)) { replaceTappedWord(word); return }
@@ -768,6 +787,8 @@ class KeyboardPresenter(
         const val LANE_STALL_MS = 1500L
         /** The keys after which an automatic fix may happen: the space and the punctuation that ends a sentence or a clause. */
         val FIX_AT = setOf(" ", ".", ",", "!", "?", ";", ":")
+        /** R59-5: the mark in front of the typed word in the strip box that undoes an automatic fix (an arrow drawn as text, not as an emoji). */
+        const val UNDO_MARK = "\u21A9\uFE0E "
     }
 }
 

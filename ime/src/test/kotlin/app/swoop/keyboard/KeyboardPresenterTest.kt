@@ -368,6 +368,28 @@ class KeyboardPresenterTest {
         assertEquals("and it is not fixed a second time", "teh ", r.text)
     }
 
+    @Test fun afterAnAutomaticFixTheStripOffersTheTypedWordBackAndOneTapUndoesIt() {        // owner 2026-12-16 (R59-5)
+        val r = Rig(glidePref = false, suggest = true, autoFix = true, words = tapList)
+        for (c in "teh") r.tap(c.toString())
+        r.tap("space")
+        assertEquals("the ", r.text)
+        val undo = r.view.candidatesForTest().firstOrNull()
+        assertEquals("the first box is the word as it was typed", "\u21A9\uFE0E teh", undo)
+        r.presenter.onCandidate(undo!!); r.report()
+        assertEquals("one tap puts it back, with its space", "teh ", r.text)
+        assertTrue("the box is gone", r.view.candidatesForTest().none { it.startsWith("\u21A9") })
+        for (c in "teh") r.tap(c.toString()); r.tap("space")
+        assertEquals("and the word is the person's own now: never fixed again", "teh teh ", r.text)
+    }
+
+    @Test fun theUndoBoxGoesOnceTheNextWordStarts() {
+        val r = Rig(glidePref = false, suggest = true, autoFix = true, words = tapList)
+        for (c in "teh") r.tap(c.toString()); r.tap("space")
+        r.tap("w")
+        assertTrue(r.view.candidatesForTest().none { it.startsWith("\u21A9") })
+        assertEquals("the w", r.text)
+    }
+
     @Test fun withTheAutomaticFixOffATypoStaysAsTyped() {
         val r = Rig(glidePref = false, suggest = true, autoFix = false, words = tapList)
         for (c in "teh") r.tap(c.toString()); r.tap("space")

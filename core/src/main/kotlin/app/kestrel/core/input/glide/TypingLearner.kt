@@ -78,6 +78,13 @@ class TypingLearner(
         last = null; erased = null
     }
 
+    /** R59-5: the strip's "put back what I typed" was tapped: the automatic fix is undone and learned exactly like a Backspace that takes it back. False when the text moved on. */
+    fun undoFix(): Boolean {
+        if (!controller.undoCorrection()) return false
+        afterKey()
+        return true
+    }
+
     /** A word from the strip was tapped (or the typed word itself, to keep it): the controller puts it in and it is learned (double). False when the controller could not. */
     fun pick(word: String): Boolean {
         val g = engine()
