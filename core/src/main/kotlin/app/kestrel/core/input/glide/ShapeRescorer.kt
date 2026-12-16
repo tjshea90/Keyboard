@@ -31,13 +31,18 @@ class ShapeRescorer(
     }
 
     /** [candidates] in the order the network left them (best first), [ran]: the network was asked at all, [changedFirst]: another word is first now, [millis]: the time it took. */
-    class Outcome(val candidates: List<GlideCandidate>, val ran: Boolean, val changedFirst: Boolean, val millis: Long)
+    class Outcome(val candidates: List<GlideCandidate>, val ran: Boolean, val changedFirst: Boolean, val millis: Long, val terms: FloatArray? = null)
+
+    /** The network's weight as shipped (before this person's [JudgeTrust] scales it). */
+    val shippedWeight: Float get() = weight
 
     /**
      * Re-rank [cands] (the shipped decoder's list, best first) with the path of [count] touch points [xs] / [ys] in view pixels and [ts] in milliseconds (any origin; only the differences count).
      * Returns [cands] unchanged (ran = false) when the shipped answer is clearly ahead, when there are fewer than two words, or when the path carries no usable timing.
+     * [scale] multiplies the network's weight (R60: how much this person's glides have shown the network to be worth); [Outcome.terms] holds each word's network term before any weight, in the order of
+     * [Outcome.candidates], for that learning.
      */
-    fun rescore(xs: FloatArray, ys: FloatArray, ts: FloatArray, count: Int, cands: List<GlideCandidate>, force: Boolean = false): Outcome {
+    fun rescore(xs: FloatArray, ys: FloatArray, ts: FloatArray, count: Int, cands: List<GlideCandidate>, force: Boolean = false, scale: Float = 1f): Outcome {
         val none = Outcome(cands, false, false, 0L)
         if (cands.size < 2 || count < 4 || xs.size < count || ys.size < count || ts.size < count) return none
         if (!force && cands[0].score - cands[1].score >= gate) return none
@@ -46,16 +51,20 @@ class ShapeRescorer(
         val tr = net.trajectory(nx, ny, ts, count) ?: return none
         val em = net.emissions(tr, keyXY, 26)
         val frames = net.frames
-        val scored = cands.map { c ->
+        val w = weight * scale
+        val raw = FloatArray(cands.size)
+        val scored = cands.mapIndexed { i, c ->
             val word = letters(c.text)
             val term = if (word.isEmpty()) FLOOR else {
                 val lp = Ctc.logP(em, 26, word, frames).coerceAtLeast(FLOOR)
                 lp / lenPow[word.size.coerceAtMost(MAX_LEN)] + bonus * word.size
             }
-            GlideCandidate(c.text, c.score + weight * term, c.cost, c.prior, c.letters)
+            raw[i] = term
+            GlideCandidate(c.text, c.score + w * term, c.cost, c.prior, c.letters)
         }
-        val out = scored.sortedByDescending { it.score }                    // (stable: equal scores keep the shipped order)
-        return Outcome(out, true, out[0].text != cands[0].text, (System.nanoTime() - t0) / 1_000_000)
+        val order = scored.indices.sortedByDescending { scored[it].score }          // (stable: equal scores keep the shipped order)
+        val out = order.map { scored[it] }
+        return Outcome(out, true, out[0].text != cands[0].text, (System.nanoTime() - t0) / 1_000_000, FloatArray(order.size) { raw[order[it]] })
     }
 
     /** Two passes over a made-up path (a stroke from the left to the right of the keys): the runtime compiles the network's loops on the first one. */

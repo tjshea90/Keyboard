@@ -14,6 +14,7 @@ class GlideStats {
     private var pending = false
     private var loadMs = -1L; private var loadWords = 0; private var warmMs = -1L
     private var habitX = 0f; private var habitY = 0f
+    private var trustPrior = 1f; private var trustNet = 1f; private var trustLessons = 0f
     private var own = 0
     private var learnedWords = 0; private var learnedPairs = 0; private var learnedTop = 0; private var learnedCorrections = 0; private var learnedTriples = 0
     private var shapes = 0; private var shapeWords = 0; private var shapeLifts = 0; private var shapeFlips = 0
@@ -68,6 +69,8 @@ class GlideStats {
     @Synchronized fun onContextSkipped(freeMb: Long) { ctxSkippedMb = freeMb }
     @Synchronized fun onWarm(millis: Long) { warmMs = millis }
     @Synchronized fun onHabit(xDp: Float, yDp: Float) { habitX = xDp; habitY = yDp }
+    /** R60: what this person's glides have taught about the two judges ([JudgeTrust]). */
+    @Synchronized fun onTrust(prior: Float, net: Float, lessons: Float) { trustPrior = prior; trustNet = net; trustLessons = lessons }
     @Synchronized fun onOwnWords(n: Int) { own = n }
     @Synchronized fun onLearned(words: Int, pairs: Int, corrections: Int = 0, triples: Int = 0, shapes: Int = 0, shapeWords: Int = 0) { learnedWords = words; learnedPairs = pairs; learnedCorrections = corrections; learnedTriples = triples; this.shapes = shapes; this.shapeWords = shapeWords }
     /** A remembered glide shape lifted a word in this glide; [flipped]: it changed which word came first. */
@@ -128,6 +131,7 @@ class GlideStats {
         if (warmMs >= 0) sb.append(", first decode (warm-up) $warmMs ms")
         sb.append("; thumb habit x %.1f y %.1f dp".format(habitX, habitY))
         if (planeDp >= 0f) sb.append(", touch plane up to %.1f dp".format(planeDp))
+        if (trustLessons > 0f) sb.append("; learned weights (R60): word list x%.2f, shape model x%.2f after %.0f lessons".format(trustPrior, trustNet, trustLessons))
         if (own > 0) sb.append("; own words $own")
         if (learnedWords > 0 || learnedTop > 0) sb.append("; learned $learnedWords words and $learnedPairs word pairs from your typing, a learned word was the first guess $learnedTop times")
         if (learnedCorrections > 0 || learnedTriples > 0) sb.append("; $learnedCorrections corrections and $learnedTriples three-word phrases remembered")
@@ -337,6 +341,7 @@ class GlideTyping(
         if (personalLoaded) return
         personalLoaded = true
         try { loadPersonal()?.let { personal = PersonalModel.parse(it) } } catch (e: Exception) { /* a damaged file is just forgotten */ }
+        personal.trust.let { if (it.lessons > 0f) stats.onTrust(it.prior, it.net, it.lessons) }
         stats.onLearned(personal.wordCount, personal.pairCount, personal.confusionCount, personal.tripleCount, personal.patterns.patternCount, personal.patterns.wordCount)
     }
     private var personalDirty = false
@@ -345,15 +350,16 @@ class GlideTyping(
      * R48: the last few real glides (path and shape), newest last. Glide B is decoded on the engine's thread BEFORE the keyboard confirms glide A (nothing was typed between them), and the decoder's working state
      * and [lastPrint] are B's by then: what A teaches (thumb habit, touch plane, remembered shape) must be measured on A's own path. Executor thread.
      */
-    private class Past(val serial: Int, val xs: FloatArray, val ys: FloatArray, val count: Int, val print: FloatArray?)
+    private class Past(val serial: Int, val xs: FloatArray, val ys: FloatArray, val count: Int, val print: FloatArray?, val judged: JudgeTrust.Judged? = null)
     private val past = ArrayList<Past>()
-    private fun remember(serial: Int, xs: FloatArray, ys: FloatArray, count: Int, print: FloatArray?) {
-        past.add(Past(serial, xs, ys, count, print)); if (past.size > PAST_KEPT) past.removeAt(0)
+    private fun remember(serial: Int, xs: FloatArray, ys: FloatArray, count: Int, print: FloatArray?, judged: JudgeTrust.Judged? = null) {
+        past.add(Past(serial, xs, ys, count, print, judged)); if (past.size > PAST_KEPT) past.removeAt(0)
     }
     private fun pastOf(serial: Int): Past? = if (serial <= 0) null else past.firstOrNull { it.serial == serial }
     private var lastPrint: FloatArray? = null     // the shape of the last real glide (executor thread): what a kept, picked or corrected word is remembered with
     private var deletedPrint: FloatArray? = null  // the shape of the glide whose word was just deleted: what the word typed in its place may have been meant by
     private var deletedGuess: String? = null
+    private var deletedJudged: JudgeTrust.Judged? = null  // R60: how the deleted glide's words were judged, for the lesson the word written instead teaches
 
     /** The best-known state of the thumb habit in pitches (read on the executor thread; copied out for saving). */
     @Volatile var habitX = 0f; private set
@@ -498,8 +504,10 @@ class GlideTyping(
             val lexicons = ArrayList<GlideLexicon>(2); lexicons.add(m); userLex?.let { lexicons.add(it) }
             val my = ++serial
             val net = if (shapeModel && !shapeAutoOff && pt != null) keys?.let { shapeFor(it) } else null
+            val tr = personal.trust                                                                     // R60: how much this person's glides believe the word list and the network
+            var judged: JudgeTrust.Judged? = null
             val five = try {
-                if (net == null) cleaned(d.decode(px, py, count, lexicons, prev, 5 + EXTRA_FOR_BLOCKED, prev2), 5)
+                if (net == null) { val (l, j) = tr.judge(d.decode(px, py, count, lexicons, prev, 5 + EXTRA_FOR_BLOCKED, prev2), null, 0f); judged = j; cleaned(l, 5) }
                 else {
                     // R30: the shipped decoder's best words, asked about again by the trained network where the shipped answer is not clearly ahead (it only truncates the list: asking for 40 costs nothing)
                     val cands = d.decode(px, py, count, lexicons, prev, SHAPE_POOL + EXTRA_FOR_BLOCKED, prev2)
@@ -509,10 +517,11 @@ class GlideTyping(
                         var nx = px; var ny = py
                         if (d.hasHabit) { nx = FloatArray(count); ny = FloatArray(count); d.corrected(px, py, count, nx, ny) }
                         lastShapeInput = nx to ny
-                        val o = net.rescore(nx, ny, pt!!, count, cands)
+                        val o = net.rescore(nx, ny, pt!!, count, cands, scale = tr.net)
                         stats.onShapeModel(o.ran, o.changedFirst, o.millis)
                         if (o.ran) { if (o.millis > SHAPE_BUDGET_MS) shapeSlowStreak++ else shapeSlowStreak = 0; if (shapeSlowStreak >= 3) { shapeAutoOff = true; stats.onShapeAutoOff(o.millis) } }
-                        cleaned(o.candidates, 5)
+                        val (l, j) = tr.judge(o.candidates, if (o.ran) o.terms else null, net.shippedWeight); judged = j
+                        cleaned(l, 5)
                     } catch (e: Exception) { shapeFailed(e); cleaned(cands, 5) } catch (e: OutOfMemoryError) { shapeFailed(e); cleaned(cands, 5) }
                 }
             } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() }
@@ -526,7 +535,7 @@ class GlideTyping(
             stats.onDecoded(ms, r.isNotEmpty())
             if (r.isNotEmpty() && personal.weightOf(r[0].text) > 0f) stats.onLearnedTop()
             lastPrint = d.lastPrint
-            remember(my, px, py, count, d.lastPrint)
+            remember(my, px, py, count, d.lastPrint, judged)
             if (d.lastPatternLifted) stats.onShape(d.lastPatternFlipped)
             // R27a: AFTER the answer is out (no added delay), the same glide through a decoder that has learned nothing: how often does learning change the first word?
             val pd = plainDecoder
@@ -786,6 +795,9 @@ class GlideTyping(
             personal.add(prev, word, weight, prev2)
             if (guessed != null) personal.addConfusion(guessed, word, guessedWeight) // the keyboard guessed [guessed] and the person meant [word]: a correction
             if (fromGlide) learnShape(word, weight, guessed != null, afterUndo, pastOf(serial)?.print ?: lastPrint)
+            // R60: which judge would have put [word] first: the deleted glide's words (it was written again), this glide's (a pick from the strip: a full lesson; only kept: a fifth)
+            if (afterUndo) { teachTrust(deletedJudged, word, 1f); deletedJudged = null }
+            pastOf(serial)?.judged?.let { j -> if (guessed != null && !afterUndo) teachTrust(j, word, 1f) else if (fromGlide) teachTrust(j, word, JudgeTrust.KEEP * Math.min(1f, weight)) }
             personalDirty = true
             stats.onLearned(personal.wordCount, personal.pairCount, personal.confusionCount, personal.tripleCount, personal.patterns.patternCount, personal.patterns.wordCount)
             val now = System.nanoTime() / 1_000_000
@@ -814,13 +826,24 @@ class GlideTyping(
         return true
     }
 
+    /** R60: one lesson for [JudgeTrust] from the glide [j] records: the person settled on [word]. True when the weights moved. Executor thread. */
+    private fun teachTrust(j: JudgeTrust.Judged?, word: String, weight: Float): Boolean {
+        if (j == null) return false
+        val t = personal.trust; val before = t.lessons
+        t.teach(j, word, weight)
+        if (t.lessons == before) return false
+        stats.onTrust(t.prior, t.net, t.lessons); personalDirty = true
+        return true
+    }
+
     /** The glided word was deleted (Backspace right after the glide): its shape waits for the word that is typed instead ([retyped], or the next glide that is kept). */
-    fun glideDeleted(guess: String?) { executor.execute { deletedPrint = lastPrint; deletedGuess = guess } }
+    fun glideDeleted(guess: String?) { executor.execute { deletedPrint = lastPrint; deletedGuess = guess; deletedJudged = past.lastOrNull()?.judged } }
 
     /** [word] was typed letter by letter after a glided word was deleted: if the deleted glide could have meant it, its shape is remembered for it (the person corrected the keyboard's guess). */
     fun retyped(word: String) {
         executor.execute {
-            if (shapeOfDeleted(word)) {
+            val taught = teachTrust(deletedJudged, word, 1f); deletedJudged = null
+            if (shapeOfDeleted(word) || taught) {
                 personalDirty = true
                 stats.onLearned(personal.wordCount, personal.pairCount, personal.confusionCount, personal.tripleCount, personal.patterns.patternCount, personal.patterns.wordCount)
                 if (System.nanoTime() / 1_000_000 - lastSaveAt > SAVE_EVERY_MS) saveNow()
