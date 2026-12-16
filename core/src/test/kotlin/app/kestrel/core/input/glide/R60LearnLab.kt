@@ -141,31 +141,55 @@ class R60LearnLab {
         pool.shutdown()
     }
 
-    /** The FUTO corpus's donor sessions in order (REAL_SWIPES=1 R60=1; the slices are fetched like R46NetLab's). Scored after the first [R60_WARM] swipes (default 25) of every session of [R60_MIN]+ swipes. */
+    /** A hand laid over the real swipes: every path shrunk towards its own centre by [shrink] (a thumb that cuts corners short), then moved by ([dx], [dy]) key pitches plus a slope ([sx], [sy]) across the keys (R47's hands). */
+    class Hand(val name: String, val shrink: Float, val dx: Float, val dy: Float, val sx: Float, val sy: Float)
+
+    private fun laid(it: RealSwipeEval.Item, h: Hand, keys: GlideKeys): Pair<FloatArray, FloatArray> {
+        val n = it.xs.size; val mx = it.xs.average().toFloat(); val my = it.ys.average().toFloat()
+        val x0 = keys.cx.min(); val x1 = keys.cx.max(); val y0 = keys.cy.min(); val y1 = keys.cy.max()
+        val xs = FloatArray(n); val ys = FloatArray(n)
+        for (i in 0 until n) {
+            val x = mx + (it.xs[i] - mx) * h.shrink; val y = my + (it.ys[i] - my) * h.shrink
+            val u = (x - x0) / (x1 - x0) - 0.5f; val v = (y - y0) / (y1 - y0) - 0.5f
+            xs[i] = x + (h.dx + h.sx * u) * keys.pitch; ys[i] = y + (h.dy + h.sy * v) * keys.pitch
+        }
+        return xs to ys
+    }
+
+    /**
+     * The FUTO corpus on GitHub (REAL_SWIPES=1 R60=1; slices fetched like R46NetLab's). Two ways: every donor session on its own, in order (scored after its first [R60_WARM], default 25), and ONE LONG
+     * STREAM of all of them in order under one hand (the closest the corpus comes to one person typing for weeks: the hand's habit is the same throughout, the words are many people's). Hands: the corpus as it
+     * is, the owner's tablet thumb (R47: a third of a key left and a little up, with a slope), and that thumb also cutting corners short (shrink 0.8).
+     */
     @Test fun real() {
         assumeTrue("set REAL_SWIPES=1 R60=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R60") == "1")
         val keys = GlideEval.keysFor(); val ev = RealSwipeEval()
         val minN = System.getenv("R60_MIN")?.toIntOrNull() ?: 50; val warm = System.getenv("R60_WARM")?.toIntOrNull() ?: 25
         val missed = System.getenv("R60_MISSED")?.toFloatOrNull() ?: 0.25f
         val sessions = ArrayList<List<RealSwipeEval.Item>>()
-        for ((slice, url, off) in listOf(Triple("dev", RealSwipe.DEV_URL, 0L), Triple("dev2", RealSwipe.DEV_URL, 100L), Triple("test", RealSwipe.DEV_URL.replace("dev.jsonl", "test.jsonl"), 0L))) {
+        val slices = listOf(Triple("dev", RealSwipe.DEV_URL, 0L), Triple("dev2", RealSwipe.DEV_URL, 100L), Triple("test", RealSwipe.DEV_URL.replace("dev.jsonl", "test.jsonl"), 0L),
+            Triple("dev3", RealSwipe.DEV_URL, 200L), Triple("dev4", RealSwipe.DEV_URL, 300L))
+        for ((slice, url, off) in slices) {
             val f = File("build/r46-$slice.jsonl")
             if (!f.exists()) println("R60 fetched " + RealSwipe.fetch(url, 12_000_000L, f, off * 1_000_000L) + " bytes for slice $slice")
             val sw = RealSwipe.read(f, Int.MAX_VALUE)
             for ((_, l) in ev.items(sw, ev.calibrate(sw)).groupBy { it.session }) if (l.size >= minN) sessions.add(l.sortedBy { it.time })
         }
-        println("R60 real: ${sessions.size} sessions of $minN+ swipes, ${sessions.sumOf { it.size }} swipes, scored after the first $warm of each, the person misses ${(missed * 100).toInt()}% of wrong words")
+        val stream = sessions.flatten()
+        println("R60 real: ${sessions.size} sessions of $minN+ swipes, ${stream.size} swipes; sessions scored after their first $warm, the long stream after its first 500; the person misses ${(missed * 100).toInt()}% of wrong words")
+        val hands = listOf(Hand("as recorded", 1f, 0f, 0f, 0f, 0f), Hand("tablet thumb", 1f, -0.40f, -0.12f, 0.20f, 0.10f), Hand("tablet thumb, short corners 0.8", 0.8f, -0.40f, -0.12f, 0.20f, 0.10f))
         val pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors())
         val prm = GlideParams.forPitchDp(keys.pitchDp)
-        val res = arms.map { arm -> arm to sessions.mapIndexed { si, s -> pool.submit(Callable {
-            val kb = Kb(keys, prm, arm); val rnd = Random(1000L + si); val early = Tally(); val late = Tally()
-            for ((i, it) in s.withIndex()) step(kb, it.xs, it.ys, it.ts, it.prev, it.prev2, it.word.lowercase(), rnd, missed, if (i < warm) early else late)
-            early to late
-        }) } }
-        for ((arm, fs) in res) {
-            val e = Tally(); val l = Tally()
-            for (f in fs) { val (a, b) = f.get(); e.n += a.n; e.ok += a.ok; e.roc += a.roc; e.fixes += a.fixes; l.n += b.n; l.ok += b.ok; l.roc += b.roc; l.fixes += b.fixes }
-            println(e.line("real / first $warm of each session / ${arm.name}")); println(l.line("real / after that / ${arm.name}"))
+        fun play(arm: Arm, h: Hand, items: List<RealSwipeEval.Item>, seed: Long, skip: Int): Tally {
+            val kb = Kb(keys, prm, arm); val rnd = Random(seed); val t = Tally()
+            for ((i, it) in items.withIndex()) { val (xs, ys) = laid(it, h, keys); step(kb, xs, ys, it.ts, it.prev, it.prev2, it.word.lowercase(), rnd, missed, if (i < skip) null else t) }
+            t.a = kb.a; t.w = kb.w; return t
+        }
+        for (h in hands) {
+            val per = arms.map { arm -> arm to sessions.mapIndexed { si, s -> pool.submit(Callable { play(arm, h, s, 1000L + si, warm) }) } }
+            val long = arms.map { arm -> arm to pool.submit(Callable { play(arm, h, stream, 7L, 500) }) }
+            for ((arm, fs) in per) { val l = Tally(); for (f in fs) { val b = f.get(); l.n += b.n; l.ok += b.ok; l.roc += b.roc; l.fixes += b.fixes }; println(l.line("${h.name} / sessions / ${arm.name}")) }
+            for ((arm, f) in long) println(f.get().line("${h.name} / long stream / ${arm.name}"))
         }
         pool.shutdown()
     }
