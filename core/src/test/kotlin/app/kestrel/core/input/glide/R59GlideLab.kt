@@ -106,6 +106,78 @@ class R59GlideLab {
         }
     }
 
+    /** R59: what the person's own corrections say after the shape network has spoken: the first guess was corrected to [c] before (n times) and [c] trails by at most min([cap], [gain] ln(1 + n)): [c] goes first. */
+    fun personalAfter(pm: PersonalModel, gain: Float, cap: Float, out: List<GlideCandidate>): List<GlideCandidate> {
+        if (out.size < 2 || pm.confusionCount == 0) return out
+        val first = out[0]; var pick = -1; var best = 0f
+        for (j in 1 until minOf(out.size, CommonGuard.DEPTH)) {
+            val n = pm.confusionWeight(first.text, out[j].text); if (n <= 0f) continue
+            val lift = Math.min(cap, gain * Math.log(1.0 + n).toFloat())
+            if (first.score - out[j].score <= lift && lift - (first.score - out[j].score) > best) { best = lift - (first.score - out[j].score); pick = j }
+        }
+        return if (pick < 0) out else listOf(out[pick]) + out.filterIndexed { i, _ -> i != pick }
+    }
+
+    /** One simulated person typing the corpus [passes] times with one thumb, learning as the keyboard does: a right word is kept (learned), a wrong one is mended from the strip when it is among the three shown (or, [missed] of the time, not noticed and kept), else retyped. */
+    fun loop(keys: GlideKeys, cases: List<Case>, passes: Int, params: GlideParams, guard: (List<GlideCandidate>) -> List<GlideCandidate>, after: Pair<Float, Float>?, missed: Float, seed: Long): List<Result> {
+        val weights = File("../ime/src/main/assets/glide/futo_encoder.bin").readBytes(); val decW = File("../ime/src/main/assets/glide/futo_decoder.bin").readBytes()
+        val dec = GlideDecoder(keys, params); val resc = ShapeRescorer(FutoStack.load(weights, decW), keys)
+        val pm = PersonalModel(); dec.personal = pm
+        val rnd = Random(seed)
+        val out = ArrayList<Result>()
+        repeat(passes) {
+            var ok = 0; var cn = 0; var cok = 0; var roc = 0; var an = 0; var aok = 0
+            val slips = HashMap<String, Int>(); val andWrong = HashMap<String, Int>()
+            for (c in cases) {
+                val cs = dec.decode(c.xs, c.ys, c.xs.size, listOf<GlideLexicon>(lex), c.prev, 40, c.prev2)
+                val print = dec.lastPrint
+                if (cs.isEmpty()) continue
+                var o = resc.rescore(c.xs, c.ys, c.ts, c.xs.size, cs).candidates
+                if (after != null) o = personalAfter(pm, after.first, after.second, o)
+                o = guard(o)
+                val f = o[0].text.lowercase()
+                val right = String(GlideLetters.keyOf(f)) == String(GlideLetters.keyOf(c.word)) && (f == c.word || ln(f) >= ln(c.word) - 1f)
+                if (right) ok++
+                val lw = ln(c.word)
+                if (lw > -8.5f) { cn++; if (right) cok++ else if (ln(f) < lw - 4f) { roc++; slips.merge("${c.word}>$f", 1) { a, b -> a + b } } }
+                if (c.word == "and") { an++; if (right) aok++ else andWrong.merge(f, 1) { a, b -> a + b } }
+                // what the keyboard learns from what the person does next (GlideTyping.learn / learnWord / retyped)
+                if (right) { pm.add(c.prev, f, 1f, c.prev2); if (print != null) pm.patterns.add(f, print, 1f) }
+                else if (o.take(3).any { it.text.lowercase() == c.word }) {
+                    if (rnd.nextFloat() < missed) { pm.add(c.prev, f, 1f, c.prev2); if (print != null) pm.patterns.add(f, print, 1f) }
+                    else { pm.add(c.prev, c.word, 3f, c.prev2); pm.addConfusion(f, c.word, 3f); if (print != null) { pm.patterns.add(c.word, print, 3f); pm.patterns.contradict(c.word, print, 2f) } }
+                } else if (rnd.nextFloat() < missed) { pm.add(c.prev, f, 1f, c.prev2) }
+                else { pm.add(c.prev, c.word, 1f, c.prev2); pm.addConfusion(f, c.word, 1f); if (print != null) { pm.patterns.add(c.word, print, 3f); pm.patterns.contradict(c.word, print, 2f) } }
+            }
+            out.add(Result(cases.size, ok, cn, cok, roc, slips, an, aok, andWrong))
+        }
+        return out
+    }
+
+    /** How the keyboard learns a person over time: the same thumb types the corpus three times; each pass's numbers, for the shipped learning and stronger variants. */
+    @Test fun learning() {
+        assumeTrue("set R59=1", on)
+        val passes = System.getenv("R59_PASSES")?.toIntOrNull() ?: 3
+        val missed = System.getenv("R59_MISSED")?.toFloatOrNull() ?: 0.25f
+        val keys = GlideEval.keysFor(411f, 230f)
+        val base = GlideParams.forPitchDp(keys.pitch)
+        val scaledG = scaled(4f, 4f, 1f)
+        val vs = listOf<Triple<String, GlideParams, Pair<(List<GlideCandidate>) -> List<GlideCandidate>, Pair<Float, Float>?>>>(
+            Triple("SHIPPED", base, Pair({ c: List<GlideCandidate> -> CommonGuard.apply(c) }, null)),
+            Triple("corrections 1.5 / cap 3", GlideParams.forPitchDp(keys.pitch, confGain = 1.5f, confCap = 3f), Pair({ c: List<GlideCandidate> -> CommonGuard.apply(c) }, null)),
+            Triple("corrections also after the network", base, Pair({ c: List<GlideCandidate> -> CommonGuard.apply(c) }, 1.5f to 3f)),
+            Triple("both + scaled guard", GlideParams.forPitchDp(keys.pitch, confGain = 1.5f, confCap = 3f), Pair(scaledG, 1.5f to 3f)))
+        val thumbsL = listOf(Triple("sloppy undershoot 0.8", SimNoise.SLOPPY, 0.8f), Triple("bad undershoot 0.75", SimNoise.BAD, 0.75f))
+        val pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors())
+        val jobs = ArrayList<Pair<String, java.util.concurrent.Future<List<Result>>>>()
+        for ((tn, noise, shrink) in thumbsL) {
+            val cs = cases(keys, noise.withUserBias(4f), shrink, 591L + shrink.hashCode(), 1, extraAnd = 150)
+            for ((vn, prm, gd) in vs) jobs.add("phone / $tn / $vn" to pool.submit(Callable { loop(keys, cs, passes, prm, gd.first, gd.second, missed, 7L) }))
+        }
+        for ((name, f) in jobs) for ((i, r) in f.get().withIndex()) println(r.line("$name / pass ${i + 1}") + if (i == passes - 1) "  slips: " + r.slips.entries.sortedByDescending { it.value }.take(8).joinToString { "${it.key}:${it.value}" } else "")
+        pool.shutdown()
+    }
+
     /** A commonness guard whose margin grows with how much rarer the first guess is ([minGap] the smallest gap looked at, [m0] the margin at gap 6, [slope] per nat). */
     fun scaled(minGap: Float, m0: Float, slope: Float): (List<GlideCandidate>) -> List<GlideCandidate> = { c ->
         if (c.size < 2) c else {
