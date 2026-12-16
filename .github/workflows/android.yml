@@ -43,6 +43,10 @@ on:
         description: 'With lab: real-swipe slices, A = first 40 MB of the FUTO dev file, B = 40 MB from 150 MB on (other donors), C = from 300 MB on'
         type: string
         default: 'A,B'
+      lab_test:
+        description: 'With lab: a real-swipe LEARNING lab to run (Gradle test filter, e.g. *R60LearnLab.real; empty = none)'
+        type: string
+        default: ''
 
 # Read-only by default. Only the build job publishes a Release (`gh release create`) and only it gets `contents: write`.
 permissions:
@@ -207,3 +211,28 @@ jobs:
             echo '```'
             echo '</details>'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # R60: a learning-over-time lab on real swipes (donor sessions replayed in order, learning as it goes). LAB ONLY: never builds or publishes.
+  lab-learning:
+    needs: check
+    if: ${{ inputs.lab && inputs.lab_test != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      REAL_SWIPES: '1'
+      R60: '1'
+      FILTER: ${{ inputs.lab_test }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
+      - name: Run the learning lab
+        run: |
+          ./gradlew --no-build-cache :core:cleanTest :core:test --tests "$FILTER" -i --console=plain > lab.log 2>&1 || { tail -80 lab.log; exit 1; }
+          grep -E '^ *R60' lab.log | sed 's/^ *//' | tee lines.txt
+          if ! grep -q 'R60 ' lines.txt; then echo "::error::the lab printed no result line (skipped?)"; grep -E 'SKIPPED|tests completed' lab.log | head; exit 1; fi
+      - name: Summary
+        if: always()
+        run: |
+          { echo '### Learning lab'; echo '```'; cat lines.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
