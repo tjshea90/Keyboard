@@ -11,7 +11,7 @@ Lab: core/src/test/.../glide/R60LearnLab.kt (R60=1 simulated; real through andro
 Results: simulated bad thumbs fixes 182 -> 119; real swipes identical to shipped (runs 49845648857, 49850492399).
 
 ## Do this next
-Release swoop-v0.7.0-alpha35 (code 46): ship.sh, dispatch android.yml full_build=true, record-release.sh once green. Not tried on the phone or tablet yet.
+R60 DONE: swoop-v0.7.0-alpha35 (code 46) released (run 49856916464; ship.sh's local suite cannot run here, GitHub ran the full suite) and recorded. Not tried on the phone or tablet yet: owner to glide as usual; Diagnostics shows the learned weights and whether they are in use.
 Not done: tools/sync-browser.sh (Kestrel's built-in keyboard does not have R58-R60 core changes).
 
 ---
