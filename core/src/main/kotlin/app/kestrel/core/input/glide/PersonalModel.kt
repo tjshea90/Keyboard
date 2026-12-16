@@ -210,7 +210,7 @@ class PersonalModel(private val capWords: Int = 6000, private val capPairs: Int 
             for ((k, v) in other.confusions) confusions[k] = Math.max(confusions[k] ?: 0f, v)
             for ((k, v) in other.recent) recent[k] = Math.max(recent[k] ?: 0f, v)
             for ((k, v) in other.starts) starts[k] = Math.max(starts[k] ?: 0f, v)
-            if (other.trust.lessons > trust.lessons) trust.set(other.trust.prior, other.trust.net, other.trust.lessons)   // R60: the better-taught weights win
+            if (other.trust.lessons > trust.lessons) trust.set(other.trust.prior, other.trust.net, other.trust.lessons, other.trust.edge)   // R60: the better-taught weights win
             fixMade = Math.max(fixMade, other.fixMade); fixUndone = Math.max(fixUndone, other.fixUndone)
             for ((lower, m) in other.cases) { val mine = cases.getOrPut(lower) { HashMap(2) }; for ((f, w) in m) { if (!mine.containsKey(f)) caseEntries++; mine[f] = Math.max(mine[f] ?: 0f, w) } }
             patterns.mergeFrom(other.patterns)
@@ -342,7 +342,7 @@ class PersonalModel(private val capWords: Int = 6000, private val capPairs: Int 
         for ((k, v) in confusions) sb.append("c ").append(k).append(' ').append(f2(v)).append('\n')
         for ((k, v) in recent) sb.append("r ").append(k).append(' ').append(f3(v)).append('\n')
         for ((k, v) in starts) sb.append("b ").append(k).append(' ').append(f2(v)).append('\n')
-        if (!trust.isDefault || trust.lessons > 0f) sb.append("j ").append(f3(trust.prior)).append(' ').append(f3(trust.net)).append(' ').append(f2(trust.lessons)).append('\n')
+        if (!trust.isDefault || trust.lessons > 0f) sb.append("j ").append(f3(trust.prior)).append(' ').append(f3(trust.net)).append(' ').append(f2(trust.lessons)).append(' ').append(f2(trust.edge)).append('\n')
         if (fixMade > 0f || fixUndone > 0f) sb.append("f ").append(f2(fixMade)).append(' ').append(f2(fixUndone)).append('\n')
         for ((lower, m) in cases) for ((f, w) in m) sb.append("k ").append(lower).append(' ').append(f).append(' ').append(f2(w)).append('\n')
         sb.append(patterns.serialize())
@@ -426,7 +426,7 @@ class PersonalModel(private val capWords: Int = 6000, private val capPairs: Int 
                 for (line in text.lineSequence()) {
                     val p = line.trim().split(' ')
                     if (p.size > 3 && p[0] == "s") { m.patterns.parseLine(p); continue } // a shape's last number may be zero or negative: it is not a weight
-                    if (p.size == 4 && p[0] == "j") { val a = p[1].toFloatOrNull(); val b = p[2].toFloatOrNull(); val c = p[3].toFloatOrNull() ?: 0f; if (a != null && b != null) m.trust.set(a, b, c); continue }  // R60 (older versions skip the line)
+                    if ((p.size == 4 || p.size == 5) && p[0] == "j") { val a = p[1].toFloatOrNull(); val b = p[2].toFloatOrNull(); val c = p[3].toFloatOrNull() ?: 0f; val e = p.getOrNull(4)?.toFloatOrNull() ?: 0f; if (a != null && b != null) m.trust.set(a, b, c, e); continue }  // R60 (older versions skip the line)
                     if (p.size == 3 && p[0] == "f") { val a = p[1].toFloatOrNull(); val b = p[2].toFloatOrNull(); if (a != null && b != null && a >= 0f && b >= 0f && a <= MAX_WEIGHT && b <= MAX_WEIGHT) { m.fixMade = a; m.fixUndone = b }; continue }
                     val v = p.lastOrNull()?.toFloatOrNull() ?: continue
                     if (!(v > 0f) || v > MAX_WEIGHT) continue

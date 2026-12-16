@@ -8,27 +8,36 @@ package app.kestrel.core.input.glide
  * how far the two weights were from ranking it first, and takes ONE small step (a pairwise logistic step, the standard way to learn a ranking from what people choose): towards trusting the judge that
  * favoured the meant word. A steady pull back to 1 means nothing moves far without steady evidence; a kept word teaches a fifth of a correction (the keyboard chose it, not the person).
  *
- * Measured (research/R60-realtime-glide-learning.md, R60LearnLab): on hands unlike the ones the network was trained on (simulated thumbs) it cut the words to fix by about a third after a few thousand
- * glides; on the real FUTO swipes, where the shipped weights are already right, it changed nothing. Learned only where the keyboard learns at all; saved with the personal model; Forget learning resets it.
+ * Measured (research/R60-realtime-glide-learning.md, R60LearnLab): on simulated thumbs unlike the ones the network was trained on it cut the words to fix by about a third; on the real FUTO swipes the
+ * learned weights were no better than the shipped ones, and on one long mixed stream a little worse. So the learned weights are only USED while they win: every lesson also asks which weights, the learned or
+ * the shipped, would have put the meant word first, and a decaying tally of those disagreements ([edge]) switches the learned weights on ([EDGE_ON]) and off again ([EDGE_OFF]). Until then the keyboard
+ * glides exactly as shipped. Learned only where the keyboard learns at all; saved with the personal model; Forget learning resets it.
  */
 class JudgeTrust {
     @Volatile var prior = 1f; private set
     @Volatile var net = 1f; private set
     /** Lessons taken (corrections count 1, kept words [KEEP]): for Diagnostics. */
     @Volatile var lessons = 0f; private set
+    /** Recent lessons the learned weights got right and the shipped ones wrong, minus the other way round (decaying by [DECAY] a lesson, corrections count 1, kept words [KEEP]). */
+    @Volatile var edge = 0f; private set
+    /** The learned weights are in use (they have been winning: [edge] reached [EDGE_ON] and has not fallen to [EDGE_OFF]). */
+    @Volatile var inUse = false; private set
+    /** The weights the keyboard glides with now: the learned ones while [inUse], else the shipped 1 and 1. */
+    val usePrior: Float get() = if (inUse) prior else 1f
+    val useNet: Float get() = if (inUse) net else 1f
 
     /** One glide as it was judged: its first [texts] (best first), each word's prior, network term (0 when the network was not asked) and final score. */
-    class Judged(val texts: Array<String>, val prior: FloatArray, val term: FloatArray, val score: FloatArray, val netRan: Boolean, val netWeight: Float)
+    class Judged(val texts: Array<String>, val prior: FloatArray, val term: FloatArray, val score: FloatArray, val netRan: Boolean, val netWeight: Float, val priorUsed: Float = 1f, val netUsed: Float = 1f)
 
     val isDefault: Boolean get() = prior == 1f && net == 1f
 
     /**
-     * The word list's weight applied to [cands] (already holding the network's term at [net] x [netWeight] when [terms] is not null), best first, and the record a later lesson needs. [terms] is in the order of
+     * The word list's weight in use ([usePrior]) applied to [cands] (already holding the network's term at [useNet] x [netWeight] when [terms] is not null), best first, and the record a later lesson needs. [terms] is in the order of
      * [cands] (as [ShapeRescorer.Outcome.terms] gives it).
      */
     fun judge(cands: List<GlideCandidate>, terms: FloatArray?, netWeight: Float): Pair<List<GlideCandidate>, Judged?> {
         if (cands.isEmpty()) return cands to null
-        val a = prior
+        val a = usePrior; val nu = useNet
         var tt = terms
         val list = if (a == 1f) cands else {
             val idx = cands.indices.sortedByDescending { cands[it].score + (a - 1f) * cands[it].prior }
@@ -36,7 +45,7 @@ class JudgeTrust {
             idx.map { val c = cands[it]; GlideCandidate(c.text, c.score + (a - 1f) * c.prior, c.cost, c.prior, c.letters) }
         }
         val n = minOf(list.size, KEEP_N)
-        val j = Judged(Array(n) { list[it].text }, FloatArray(n) { list[it].prior }, FloatArray(n) { if (tt != null && it < tt.size) tt[it] else 0f }, FloatArray(n) { list[it].score }, tt != null, netWeight)
+        val j = Judged(Array(n) { list[it].text }, FloatArray(n) { list[it].prior }, FloatArray(n) { if (tt != null && it < tt.size) tt[it] else 0f }, FloatArray(n) { list[it].score }, tt != null, netWeight, a, nu)
         return list to j
     }
 
@@ -45,6 +54,12 @@ class JudgeTrust {
         val ti = j.texts.indexOfFirst { it.equals(word, ignoreCase = true) }; if (ti < 0 || weight <= 0f) return
         var ci = -1; for (i in j.texts.indices) if (i != ti && !j.texts[i].equals(word, true) && (ci < 0 || j.score[i] > j.score[ci])) ci = i
         if (ci < 0) return
+        // which weights, the learned or the shipped, would have put the meant word first (the in-use weights are taken out of each score first)
+        val learned = firstUnder(j, ti, prior, net); val shipped = firstUnder(j, ti, 1f, 1f)
+        if (learned != shipped) {
+            edge = (edge * DECAY + (if (learned) weight else -weight)).coerceIn(-EDGE_CAP, EDGE_CAP)
+            if (!inUse && edge >= EDGE_ON) inUse = true else if (inUse && edge <= EDGE_OFF) inUse = false
+        }
         val d = j.score[ti] - j.score[ci]; if (d > CONFIDENT) return
         val p = (1.0 / (1.0 + Math.exp(d.toDouble()))).toFloat()
         val lr = STEP * weight
@@ -53,12 +68,20 @@ class JudgeTrust {
         lessons = Math.min(lessons + weight, 1e6f)
     }
 
-    @Synchronized fun set(prior: Float, net: Float, lessons: Float = 0f) {
-        if (prior.isNaN() || net.isNaN()) return
-        this.prior = prior.coerceIn(PRIOR_MIN, PRIOR_MAX); this.net = net.coerceIn(0f, NET_MAX); this.lessons = lessons.coerceIn(0f, 1e6f)
+    private fun firstUnder(j: Judged, ti: Int, a: Float, n: Float): Boolean {
+        fun s(i: Int) = j.score[i] + (a - j.priorUsed) * j.prior[i] + (if (j.netRan) j.netWeight * (n - j.netUsed) * j.term[i] else 0f)
+        val st = s(ti)
+        for (i in j.texts.indices) if (i != ti && !j.texts[i].equals(j.texts[ti], true) && s(i) >= st) return false
+        return true
     }
 
-    @Synchronized fun reset() { prior = 1f; net = 1f; lessons = 0f }
+    @Synchronized fun set(prior: Float, net: Float, lessons: Float = 0f, edge: Float = 0f) {
+        if (prior.isNaN() || net.isNaN() || edge.isNaN()) return
+        this.prior = prior.coerceIn(PRIOR_MIN, PRIOR_MAX); this.net = net.coerceIn(0f, NET_MAX); this.lessons = lessons.coerceIn(0f, 1e6f)
+        this.edge = edge.coerceIn(-EDGE_CAP, EDGE_CAP); inUse = this.edge >= EDGE_ON
+    }
+
+    @Synchronized fun reset() { prior = 1f; net = 1f; lessons = 0f; edge = 0f; inUse = false }
 
     companion object {
         /** The step (R60LearnLab: 0.05 and 0.2 measured alike; the smaller one moves more calmly). */
@@ -71,6 +94,10 @@ class JudgeTrust {
         /** A word that was only kept teaches this much of a correction. */
         const val KEEP = 0.2f
         const val PRIOR_MIN = 0.6f; const val PRIOR_MAX = 1.6f; const val NET_MAX = 2f
+        /** The tally of disagreements forgets this much a lesson (about the last 100 lessons count). */
+        const val DECAY = 0.99f
+        /** The learned weights are used once they have won this many more recent corrections than they lost, and dropped again when the tally falls to [EDGE_OFF]. */
+        const val EDGE_ON = 3f; const val EDGE_OFF = 0f; const val EDGE_CAP = 20f
         /** The words of a glide kept for a later lesson. */
         const val KEEP_N = 12
     }

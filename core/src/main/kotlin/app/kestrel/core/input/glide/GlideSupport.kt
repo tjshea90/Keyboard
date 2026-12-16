@@ -14,7 +14,7 @@ class GlideStats {
     private var pending = false
     private var loadMs = -1L; private var loadWords = 0; private var warmMs = -1L
     private var habitX = 0f; private var habitY = 0f
-    private var trustPrior = 1f; private var trustNet = 1f; private var trustLessons = 0f
+    private var trustPrior = 1f; private var trustNet = 1f; private var trustLessons = 0f; private var trustInUse = false
     private var own = 0
     private var learnedWords = 0; private var learnedPairs = 0; private var learnedTop = 0; private var learnedCorrections = 0; private var learnedTriples = 0
     private var shapes = 0; private var shapeWords = 0; private var shapeLifts = 0; private var shapeFlips = 0
@@ -70,7 +70,7 @@ class GlideStats {
     @Synchronized fun onWarm(millis: Long) { warmMs = millis }
     @Synchronized fun onHabit(xDp: Float, yDp: Float) { habitX = xDp; habitY = yDp }
     /** R60: what this person's glides have taught about the two judges ([JudgeTrust]). */
-    @Synchronized fun onTrust(prior: Float, net: Float, lessons: Float) { trustPrior = prior; trustNet = net; trustLessons = lessons }
+    @Synchronized fun onTrust(prior: Float, net: Float, lessons: Float, inUse: Boolean) { trustPrior = prior; trustNet = net; trustLessons = lessons; trustInUse = inUse }
     @Synchronized fun onOwnWords(n: Int) { own = n }
     @Synchronized fun onLearned(words: Int, pairs: Int, corrections: Int = 0, triples: Int = 0, shapes: Int = 0, shapeWords: Int = 0) { learnedWords = words; learnedPairs = pairs; learnedCorrections = corrections; learnedTriples = triples; this.shapes = shapes; this.shapeWords = shapeWords }
     /** A remembered glide shape lifted a word in this glide; [flipped]: it changed which word came first. */
@@ -131,7 +131,7 @@ class GlideStats {
         if (warmMs >= 0) sb.append(", first decode (warm-up) $warmMs ms")
         sb.append("; thumb habit x %.1f y %.1f dp".format(habitX, habitY))
         if (planeDp >= 0f) sb.append(", touch plane up to %.1f dp".format(planeDp))
-        if (trustLessons > 0f) sb.append("; learned weights (R60): word list x%.2f, shape model x%.2f after %.0f lessons".format(trustPrior, trustNet, trustLessons))
+        if (trustLessons > 0f) sb.append("; learned weights (R60): word list x%.2f, shape model x%.2f after %.0f lessons, %s".format(trustPrior, trustNet, trustLessons, if (trustInUse) "in use" else "not in use yet (the shipped ones still do as well)"))
         if (own > 0) sb.append("; own words $own")
         if (learnedWords > 0 || learnedTop > 0) sb.append("; learned $learnedWords words and $learnedPairs word pairs from your typing, a learned word was the first guess $learnedTop times")
         if (learnedCorrections > 0 || learnedTriples > 0) sb.append("; $learnedCorrections corrections and $learnedTriples three-word phrases remembered")
@@ -341,7 +341,7 @@ class GlideTyping(
         if (personalLoaded) return
         personalLoaded = true
         try { loadPersonal()?.let { personal = PersonalModel.parse(it) } } catch (e: Exception) { /* a damaged file is just forgotten */ }
-        personal.trust.let { if (it.lessons > 0f) stats.onTrust(it.prior, it.net, it.lessons) }
+        personal.trust.let { if (it.lessons > 0f) stats.onTrust(it.prior, it.net, it.lessons, it.inUse) }
         stats.onLearned(personal.wordCount, personal.pairCount, personal.confusionCount, personal.tripleCount, personal.patterns.patternCount, personal.patterns.wordCount)
     }
     private var personalDirty = false
@@ -517,7 +517,7 @@ class GlideTyping(
                         var nx = px; var ny = py
                         if (d.hasHabit) { nx = FloatArray(count); ny = FloatArray(count); d.corrected(px, py, count, nx, ny) }
                         lastShapeInput = nx to ny
-                        val o = net.rescore(nx, ny, pt!!, count, cands, scale = tr.net)
+                        val o = net.rescore(nx, ny, pt!!, count, cands, scale = tr.useNet)
                         stats.onShapeModel(o.ran, o.changedFirst, o.millis)
                         if (o.ran) { if (o.millis > SHAPE_BUDGET_MS) shapeSlowStreak++ else shapeSlowStreak = 0; if (shapeSlowStreak >= 3) { shapeAutoOff = true; stats.onShapeAutoOff(o.millis) } }
                         val (l, j) = tr.judge(o.candidates, if (o.ran) o.terms else null, net.shippedWeight); judged = j
@@ -829,10 +829,10 @@ class GlideTyping(
     /** R60: one lesson for [JudgeTrust] from the glide [j] records: the person settled on [word]. True when the weights moved. Executor thread. */
     private fun teachTrust(j: JudgeTrust.Judged?, word: String, weight: Float): Boolean {
         if (j == null) return false
-        val t = personal.trust; val before = t.lessons
+        val t = personal.trust; val before = t.lessons; val was = t.inUse
         t.teach(j, word, weight)
-        if (t.lessons == before) return false
-        stats.onTrust(t.prior, t.net, t.lessons); personalDirty = true
+        if (t.lessons == before && t.inUse == was) return false
+        stats.onTrust(t.prior, t.net, t.lessons, t.inUse); personalDirty = true
         return true
     }
 

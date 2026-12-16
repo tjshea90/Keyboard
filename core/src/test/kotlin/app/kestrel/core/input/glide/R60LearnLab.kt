@@ -53,9 +53,9 @@ class R60LearnLab {
             if (dec.hasHabit) { nx = FloatArray(n); ny = FloatArray(n); dec.corrected(xs, ys, n, nx, ny) }
             if (arm.prod) {                                                                  // the code that ships (GlideTyping.decode with JudgeTrust)
                 val tr = pm.trust
-                val o = if (ts.size >= n) shipped.rescore(nx, ny, ts, n, cs, scale = tr.net) else ShapeRescorer.Outcome(cs, false, false, 0L)
+                val o = if (ts.size >= n) shipped.rescore(nx, ny, ts, n, cs, scale = tr.useNet) else ShapeRescorer.Outcome(cs, false, false, 0L)
                 val (l, j) = tr.judge(o.candidates, if (o.ran) o.terms else null, shipped.shippedWeight); judged = j
-                a = tr.prior; w = tr.net * base
+                a = tr.usePrior; w = tr.useNet * base
                 return CommonGuard.apply(CorrectionLift.apply(pm, l.take(5)))
             }
             val o = if (ts.size >= n) resc.rescore(nx, ny, ts, n, cs) else ShapeRescorer.Outcome(cs, false, false, 0L)
@@ -71,7 +71,7 @@ class R60LearnLab {
 
         /** The keyboard saw the person settle on [target] ([wt]: 1 picked or retyped, 0.2 only kept): the per-person weights take one small step. */
         fun teach(target: String, wt: Float) {
-            if (arm.prod) { judged?.let { pm.trust.teach(it, target, wt); a = pm.trust.prior; w = pm.trust.net * base }; return }
+            if (arm.prod) { judged?.let { pm.trust.teach(it, target, wt); a = pm.trust.usePrior; w = pm.trust.useNet * base }; return }
             if (arm.trust <= 0f) return
             val t = cands.firstOrNull { it.text.equals(target, true) } ?: return
             val c = cands.filter { it !== t }.maxByOrNull { it.s } ?: return

@@ -60,8 +60,29 @@ class JudgeTrustTest {
         m.add(null, "and"); m.trust.set(1.3f, 0.7f, 42f)
         val back = PersonalModel.parse(m.serialize())
         assertEquals(1.3f, back.trust.prior, 0.001f); assertEquals(0.7f, back.trust.net, 0.001f); assertEquals(42f, back.trust.lessons, 0.01f)
+        m.trust.set(1.3f, 0.7f, 42f, 5f); val on = PersonalModel.parse(m.serialize()); assertTrue(on.trust.inUse); assertEquals(5f, on.trust.edge, 0.01f)
+        assertTrue("an older 4-number line still reads", PersonalModel.parse("j 1.2 0.9 3\n").trust.let { it.prior == 1.2f && !it.inUse })
         back.clear(); assertTrue(back.trust.isDefault); assertEquals(0f, back.trust.lessons, 0f)
         val fresh = PersonalModel(); fresh.mergeFrom(PersonalModel.parse(m.serialize())); assertEquals(1.3f, fresh.trust.prior, 0.001f)
         assertTrue("an untaught model writes no line", !PersonalModel().serialize().contains("j "))
+    }
+
+    @Test fun learnedWeightsAreNotUsedUntilTheyWin() {
+        val t = JudgeTrust(); t.set(1.5f, 1f, 10f)
+        assertTrue(!t.inUse); assertEquals(1f, t.usePrior, 0f)
+        val l = listOf(c("ave", -10f, -11f), c("and", -10.4f, -4f))
+        assertSame("waiting weights glide as shipped", l, t.judge(l, null, 2f).first)
+        // corrections the learned weights would have got right and the shipped ones wrong switch them on
+        repeat(5) { t.teach(t.judge(l, null, 2f).second!!, "and", 1f) }
+        assertTrue("edge ${t.edge}", t.inUse); assertEquals("and", t.judge(l, null, 2f).first[0].text)
+        // corrections they get wrong switch them off again
+        repeat(30) { if (t.inUse) t.teach(t.judge(l, null, 2f).second!!, "ave", 1f) }
+        assertTrue("edge ${t.edge}", !t.inUse); assertSame(l, t.judge(l, null, 2f).first)
+    }
+
+    @Test fun keptWordsAloneNeverSwitchTheLearnedWeightsOn() {
+        val t = JudgeTrust()
+        repeat(500) { val l = listOf(c("ave", -10f, -11f), c("and", -10.4f, -4f)); val (out, j) = t.judge(l, null, 2f); t.teach(j!!, out[0].text, JudgeTrust.KEEP) }
+        assertTrue(!t.inUse)
     }
 }
