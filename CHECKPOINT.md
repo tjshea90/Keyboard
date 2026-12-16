@@ -1,3 +1,22 @@
+# CHECKPOINT R60 — read me first, then TASKS.md
+
+**Written:** 2026-12-16 by hand (tools/ckpt.sh not run: its sync step would merge old remote branches) · **tests:** :core:test green (893, 37 lab tests skipped), :ime tests + lint green on run 49850492399 (lab-app)
+**Branch:** `claude/glide-realtime-learning` (from claude/glide-learning-kb = alpha34 + record)
+
+## Just done
+R60-1..5: research/R60-realtime-glide-learning.md (also /mnt/project-files/keyboard/).
+JudgeTrust (core/.../glide/JudgeTrust.kt): per-person weights of the word list and the shape network, one pairwise logistic step per settled word, USED only while a decaying tally says they beat the shipped weights (EDGE_ON 3 / EDGE_OFF 0).
+ShapeRescorer.rescore(scale) + Outcome.terms; GlideTyping.decode judge/teach wiring (Past.judged, deletedJudged, teachTrust); PersonalModel line "j prior net lessons edge"; Diagnostics line.
+Lab: core/src/test/.../glide/R60LearnLab.kt (R60=1 simulated; real through android.yml lab=true lab_test='*R60LearnLab.real', job lab-learning).
+Results: simulated bad thumbs fixes 182 -> 119; real swipes identical to shipped (runs 49845648857, 49850492399).
+
+## Do this next
+Release swoop-v0.7.0-alpha35 (code 46): ship.sh, dispatch android.yml full_build=true, record-release.sh once green. Not tried on the phone or tablet yet.
+Not done: tools/sync-browser.sh (Kestrel's built-in keyboard does not have R58-R60 core changes).
+
+---
+(previous card below)
+
 # CHECKPOINT R59 — read me first, then TASKS.md
 
 **Written:** 2026-12-16 by hand (tools/ckpt.sh not run: its sync step would merge old remote branches) · **tests:** :core:test green (883, 35 lab tests skipped), :ime tests + lint green on run 49729359786

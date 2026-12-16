@@ -415,9 +415,9 @@
   - [x] R59-6 tests (:core, :ime via android.yml lab), bump, ship, release, record, plain-words report (done: swoop-v0.7.0-alpha34 code 45, run 49735061089, recorded)
 
 ## Owner batch R60 (2026-12-16): glide that keeps learning from the owner's typing in real time
-- [ ] R60 OWNER 2026-12-16, his words: "Have another separate worker review my keyboard app on github and do deep research online to figure out the best way to make the keyboard learn from my glide typing in real time, so that the more i use it, the more accurate it becomes. If any changes are warranted, build it". Branch claude/glide-realtime-learning (from claude/glide-learning-kb = alpha34 + record).
-  - [ ] R60-1 review what Swoop already learns per glide (personal words/pairs/triples, corrections, shapes, thumb shift + plane, guards) and where the gaps are
-  - [ ] R60-2 research (Gboard spatial personalization, hierarchical backoff, LM personalization, learned rescoring, implicit signals) in research/R60-realtime-glide-learning.md
-  - [ ] R60-3 a ruler for learning over time on REAL swipes: donor sessions replayed in order through the whole pipeline with a simulated person (mends from the strip, misses some), arms for each new idea; plus the simulated-thumb ruler (R59GlideLab)
-  - [ ] R60-4 build only what the numbers support; tests
-  - [ ] R60-5 :core + :ime tests, bump, ship, release, record, plain-words report (not tried on the phone or tablet)
+- [x] R60 OWNER 2026-12-16, his words: "Have another separate worker review my keyboard app on github and do deep research online to figure out the best way to make the keyboard learn from my glide typing in real time, so that the more i use it, the more accurate it becomes. If any changes are warranted, build it". Branch claude/glide-realtime-learning (from claude/glide-learning-kb = alpha34 + record).
+  - [x] R60-1 review what Swoop already learns per glide (personal words/pairs/triples, corrections, shapes, thumb shift + plane, guards) and where the gaps are
+  - [x] R60-2 research (Gboard spatial personalization, hierarchical backoff, LM personalization, learned rescoring, implicit signals) in research/R60-realtime-glide-learning.md
+  - [x] R60-3 a ruler for learning over time on REAL swipes: donor sessions replayed in order through the whole pipeline with a simulated person (mends from the strip, misses some), arms for each new idea; plus the simulated-thumb ruler (R59GlideLab). DONE: core/src/test/.../glide/R60LearnLab.kt (R60=1; real via android.yml lab=true lab_test='*R60LearnLab.real', job lab-learning)
+  - [x] R60-4 build only what the numbers support; tests. DONE: JudgeTrust (guarded), ShapeRescorer scale/terms, GlideTyping wiring, PersonalModel line j; JudgeTrustTest (8); real runs 49845648857, 49850492399
+  - [x] R60-5 :core + :ime tests, bump, ship, release, record, plain-words report (not tried on the phone or tablet)
