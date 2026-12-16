@@ -105,6 +105,43 @@ class R59GlideLab {
             }
         }
     }
+
+    /** A commonness guard whose margin grows with how much rarer the first guess is ([minGap] the smallest gap looked at, [m0] the margin at gap 6, [slope] per nat). */
+    fun scaled(minGap: Float, m0: Float, slope: Float): (List<GlideCandidate>) -> List<GlideCandidate> = { c ->
+        if (c.size < 2) c else {
+            val first = c[0]; var pick = -1
+            for (j in 1 until minOf(c.size, CommonGuard.DEPTH)) {
+                val x = c[j]; val gap = x.prior - first.prior
+                if (gap >= minGap && first.score - x.score <= m0 + slope * (gap - 6f) && (pick < 0 || x.score > c[pick].score)) pick = j
+            }
+            if (pick < 0) c else listOf(c[pick]) + c.filterIndexed { i, _ -> i != pick }
+        }
+    }
+
+    /** Candidate guards against the shipped one on the same glides. */
+    @Test fun variants() {
+        assumeTrue("set R59=1", on)
+        val rounds = System.getenv("R59_ROUNDS")?.toIntOrNull() ?: 1
+        val vs = listOf(
+            "SHIPPED" to { c: List<GlideCandidate> -> CommonGuard.apply(c) },
+            "scaled 4 / 3 / 0.75" to scaled(4f, 3f, 0.75f),
+            "scaled 4 / 3 / 1.0" to scaled(4f, 3f, 1.0f),
+            "scaled 4.5 / 3.5 / 1.0" to scaled(4.5f, 3.5f, 1.0f),
+            "scaled 5 / 4 / 1.25" to scaled(5f, 4f, 1.25f),
+            "scaled 4 / 4 / 1.0" to scaled(4f, 4f, 1.0f))
+        val tot = HashMap<String, IntArray>()
+        for ((g, wh) in geos) {
+            val keys = GlideEval.keysFor(wh.first, wh.second)
+            for ((tn, noise, shrink) in thumbs) {
+                val cs = cases(keys, noise.withUserBias(4f), shrink, 59L + wh.first.toLong() + shrink.hashCode(), rounds, extraAnd = 150)
+                for ((vn, gd) in vs) {
+                    val r = run(keys, cs, guard = gd); println(r.line("$g / $tn / $vn"))
+                    val t = tot.getOrPut(vn) { IntArray(3) }; t[0] += r.n; t[1] += r.ok; t[2] += r.rareOverCommon
+                }
+            }
+        }
+        for ((vn, _) in vs) { val t = tot[vn]!!; println("R59VAR %-26s first %.2f%%  rare-over-common %d".format(vn, 100.0 * t[1] / t[0], t[2])) }
+    }
 }
 
 /** R59: the owner's own example, drawn on purpose the ways a thumb gets "and" wrong (turn short of n, lift high towards e or left towards s), on each device: what each stage answers. */

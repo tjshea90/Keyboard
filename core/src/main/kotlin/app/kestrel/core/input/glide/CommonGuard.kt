@@ -12,19 +12,24 @@ package app.kestrel.core.input.glide
 object CommonGuard {
     /** The first guess must be at least this many nats (ln) less probable than the one that replaces it: about 400 times rarer. */
     const val GAP = 6f
-    /** The replacing guess may trail the first by at most this many score units. */
+    /** The replacing guess may trail the first by at most this many score units (at a gap of [AT] nats; see [SLOPE]). */
     const val MARGIN = 3f
+    /** R59: the margin grows by this much for every nat of gap beyond [AT] (and shrinks below it): the rarer the first guess is, the less shape evidence the common word needs. 0 = one margin for every gap. */
+    const val SLOPE = 0f
+    /** R59: the gap at which the margin is [MARGIN]. */
+    const val AT = 6f
     /** Only the guesses the keyboard keeps (three shown, two more) are looked at. */
     const val DEPTH = 5
 
     /** [c] best first; the same list, or the same guesses with one common word moved to the front. */
-    fun apply(c: List<GlideCandidate>, gap: Float = GAP, margin: Float = MARGIN): List<GlideCandidate> {
+    fun apply(c: List<GlideCandidate>, gap: Float = GAP, margin: Float = MARGIN, slope: Float = SLOPE): List<GlideCandidate> {
         if (c.size < 2) return c
         val first = c[0]
         var pick = -1
         for (j in 1 until minOf(c.size, DEPTH)) {
             val x = c[j]
-            if (x.prior - first.prior >= gap && first.score - x.score <= margin && (pick < 0 || x.score > c[pick].score)) pick = j
+            val d = x.prior - first.prior
+            if (d >= gap && first.score - x.score <= margin + slope * (d - AT) && (pick < 0 || x.score > c[pick].score)) pick = j
         }
         if (pick < 0) return c
         val out = ArrayList<GlideCandidate>(c.size)

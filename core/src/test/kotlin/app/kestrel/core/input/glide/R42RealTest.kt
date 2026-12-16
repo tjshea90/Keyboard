@@ -17,7 +17,7 @@ class R42RealTest {
     private val ev = RealSwipeEval()
 
     private class Ctx(val dec: GlideDecoder, val resc: ShapeRescorer)
-    class Row(val word: String, val key: String, val c: List<GlideCandidate>, val prev: String?, val idx: Int = 0)
+    class Row(val word: String, val key: String, val c: List<GlideCandidate>, val prev: String?, val idx: Int = 0, val pre: List<GlideCandidate> = emptyList())
 
     private fun ln(text: String): Float { val id = lex.idOf(text); return if (id < 0) -20f else lex.logProb(id) }
 
@@ -38,7 +38,7 @@ class R42RealTest {
                 if (cs.isEmpty()) return@Callable null
                 var out = if (withNet && item.ts.size >= item.xs.size) (c.resc.rescore(item.xs, item.ys, item.ts, item.xs.size, cs).candidates) else cs
                 if (guard) out = CommonGuard.apply(out)
-                Row(item.word, item.key, out.take(5), item.prev, base + ii)
+                Row(item.word, item.key, out.take(5), item.prev, base + ii, cs.take(3))
             }) }
             rows.addAll(jobs.mapNotNull { it.get() })
         }
@@ -61,7 +61,8 @@ class R42RealTest {
     @Test fun rareFirstChoices() {
         assumeTrue("set REAL_SWIPES=1 R42_REAL=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R42_REAL") == "1")
         val files = fetched()
-        val rows = run(files)
+        val raw = run(files, guard = false)                                                                      // (R59: decoded once; the shipped guard and its variants are applied to the same guesses)
+        val rows = raw.map { Row(it.word, it.key, CommonGuard.apply(it.c), it.prev, it.idx) }
         println("R42REAL ${rows.size} swipes, first ${"%.2f".format(100.0 * rows.count { ok(it.c[0], it) } / rows.size)}% top3 ${"%.2f".format(100.0 * rows.count { r -> r.c.take(3).any { ok(it, r) } } / rows.size)}%")
         // first choices that are rare in the shipped list while the meant word is not
         for (floor in listOf(-11f, -12.5f)) {
@@ -84,6 +85,7 @@ class R42RealTest {
         val bins = intArrayOf(0, 0, 0, 0, 0, 0)
         for (r in rows) { val x = ln(r.c[0].text); bins[if (x >= -6) 0 else if (x >= -8) 1 else if (x >= -10) 2 else if (x >= -12) 3 else if (x >= -14) 4 else 5]++ }
         println("R42REAL first choice by ln: >=-6 ${bins[0]} | -6..-8 ${bins[1]} | -8..-10 ${bins[2]} | -10..-12 ${bins[3]} | -12..-14 ${bins[4]} | < -14 ${bins[5]}")
+        r59Sweep(raw)
     }
 
     /** R42: how often is a RARE first choice right, by word length and by how rare; and the full candidate lines of the wrong rare ones (scores, prior, fit) so the cause can be read. */
@@ -180,11 +182,42 @@ class R42RealTest {
                 val line = StringBuilder("R42GRID $scope G=$g:")
                 for (m in listOf(2f, 3f, 5f, 8f, 12f)) {
                     var mended = 0; var spoiled = 0; var flips = 0
-                    for (r in rs) { val g2 = CommonGuard.apply(r.c, g, m); if (g2[0] !== r.c[0]) { flips++; if (ok(g2[0], r)) { if (!ok(r.c[0], r)) mended++ } else if (ok(r.c[0], r)) spoiled++ } }
+                    for (r in rs) { val g2 = CommonGuard.apply(r.c, g, m, 0f); if (g2[0] !== r.c[0]) { flips++; if (ok(g2[0], r)) { if (!ok(r.c[0], r)) mended++ } else if (ok(r.c[0], r)) spoiled++ } }
                     line.append("  M=$m flips=$flips +$mended -$spoiled (net ${mended - spoiled})")
                 }
                 println(line)
             }
+        }
+    }
+
+    /**
+     * R59 (owner 2026-12-16: "typing very rare words over common ones"): the commonness guard with a margin that grows with the gap, against the shipped one, on the same decoded guesses. All words and the 5000 commonest
+     * meant words; "rare>common" = a wrong first choice rarer than ln -11 while the meant word is not.
+     */
+    /** R59: the shape network may not put first a word more than [d] nats rarer than the decoder's own first choice (that choice goes back to the front). */
+    private fun netCap(r: Row, d: Float): List<GlideCandidate> {
+        val p = r.pre.firstOrNull() ?: return r.c
+        if (r.c.isEmpty() || r.c[0].text == p.text || r.c[0].prior >= p.prior - d) return r.c
+        val i = r.c.indexOfFirst { it.text == p.text }
+        return if (i < 0) listOf(p) + r.c.take(4) else listOf(r.c[i]) + r.c.filterIndexed { k, _ -> k != i }
+    }
+
+    private fun r59Sweep(raw: List<Row>) {
+        val top = (0 until lex.size).sortedByDescending { lex.logProb(it) }.take(5000).map { lex.text(it) }.toHashSet()
+        val vs = listOf(Triple(6f, 3f, 0f), Triple(4f, 3f, 0.75f), Triple(4f, 3f, 1f), Triple(4f, 4f, 1f), Triple(4.5f, 3.5f, 1f), Triple(5f, 4f, 1.25f), Triple(4f, 5f, 1f), Triple(5f, 3f, 0.5f))
+        for ((g, m, sl) in vs) {
+            val rs = raw.map { Row(it.word, it.key, CommonGuard.apply(it.c, g, m, sl), it.prev, it.idx) }
+            val ev = rs.filter { it.word in top }
+            val rare = rs.count { r -> !ok(r.c[0], r) && ln(r.c[0].text) < -11f && ln(r.word) >= -11f }
+            println("R42REAL R59 guard gap>=%.1f margin %.1f slope %.2f: first %.2f%% top3 %.2f%% everyday first %.2f%% rare>common %d".format(g, m, sl,
+                100.0 * rs.count { ok(it.c[0], it) } / rs.size, 100.0 * rs.count { r -> r.c.take(3).any { ok(it, r) } } / rs.size, 100.0 * ev.count { ok(it.c[0], it) } / maxOf(ev.size, 1), rare))
+        }
+        for (d in listOf(3f, 5f, 8f)) for ((g, m, sl) in listOf(Triple(6f, 3f, 0f), Triple(4f, 4f, 1f))) {
+            val rs = raw.map { Row(it.word, it.key, CommonGuard.apply(netCap(it, d), g, m, sl), it.prev, it.idx) }
+            val ev = rs.filter { it.word in top }
+            val rare = rs.count { r -> !ok(r.c[0], r) && ln(r.c[0].text) < -11f && ln(r.word) >= -11f }
+            println("R42REAL R59 net-cap %.0f + guard gap>=%.1f margin %.1f slope %.2f: first %.2f%% top3 %.2f%% everyday first %.2f%% rare>common %d".format(d, g, m, sl,
+                100.0 * rs.count { ok(it.c[0], it) } / rs.size, 100.0 * rs.count { r -> r.c.take(3).any { ok(it, r) } } / rs.size, 100.0 * ev.count { ok(it.c[0], it) } / maxOf(ev.size, 1), rare))
         }
     }
 }
