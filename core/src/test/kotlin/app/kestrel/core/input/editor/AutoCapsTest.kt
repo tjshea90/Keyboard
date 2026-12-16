@@ -41,8 +41,8 @@ class AutoCapsTest {
         assertEquals("text exists before the window: unknown", false, InputController.startsSentence("", 40))
     }
     @Test fun movingTheCursorToTheStartOfASentenceTurnsShiftOnAndAwayTurnsItOff() {
-        val r = Rig("Hello there. how are you", sentenceCaps = true); assertEquals(ShiftState.OFF, r.c.shift)
-        r.ed.userMove(13); r.sync(); assertEquals("the cursor stands where a sentence starts (after the full stop and the space)", ShiftState.ONCE, r.c.shift)
+        val r = Rig("Hello there. How are you", sentenceCaps = true); assertEquals(ShiftState.OFF, r.c.shift)
+        r.ed.userMove(13); r.sync(); assertEquals("the cursor stands where a sentence starts (after the full stop and the space, in front of a capital word)", ShiftState.ONCE, r.c.shift)
         r.ed.userMove(18); r.sync(); assertEquals("and in the middle of the sentence it does not", ShiftState.OFF, r.c.shift)
     }
     @Test fun typingAFullStopAndASpaceTurnsShiftOnAndALetterSpendsIt() {
@@ -53,6 +53,24 @@ class AutoCapsTest {
     @Test fun theSettingTurnsItOffAndEmailUrlAndPasswordFieldsNeverAsk() {
         val off = Rig("Hi. ", kind = FieldKind.TEXT, sentenceCaps = true); off.c.autoCapsOn = false; off.act { setShift(ShiftState.OFF) }; off.c.autoCaps(); assertEquals(ShiftState.OFF, off.c.shift)
         for (k in listOf(FieldKind.EMAIL, FieldKind.URL, FieldKind.PASSWORD, FieldKind.NUMBER)) assertEquals(k.name, ShiftState.OFF, Rig("Hi. ", kind = k).c.shift)
+    }
+    @Test fun aLetterTypedInsideAWordIsNeverCapitalised() {        // owner 2026-12-16 (R59-4)
+        for (lying in listOf(false, true)) {
+            val r = Rig("Hello there. Hwo are you", caps = CapFlags.SENTENCES); r.ed.capsModeAlways = lying
+            r.ed.userMove(14); r.sync(); assertEquals("inside the word after the full stop ($lying)", ShiftState.OFF, r.c.shift)
+            r.typeAll("o"); assertEquals("Hello there. Howo are you", r.text)
+            r.ed.userMove(25); r.sync(); assertEquals("at the end of a word ($lying)", ShiftState.OFF, r.c.shift)
+            r.typeAll("r"); assertEquals("Hello there. Howo are your", r.text)
+            r.ed.userMove(20); r.sync(); assertEquals("in front of a word in the middle of a sentence ($lying)", ShiftState.OFF, r.c.shift)
+            r.typeAll("x"); assertEquals("Hello there. Howo arxe your", r.text)
+        }
+        val s = Rig("Hello there. how are you", sentenceCaps = true); s.ed.userMove(13); s.sync()
+        assertEquals("in front of a small word at a sentence start the letter joins that word", ShiftState.OFF, s.c.shift)
+        s.typeAll("s"); assertEquals("Hello there. show are you", s.text)
+        val t = Rig("Hello there. How are you", sentenceCaps = true); t.ed.userMove(13); t.sync()
+        assertEquals("in front of a capital word at a sentence start a new sentence may begin", ShiftState.ONCE, t.c.shift)
+        assertEquals("an all-capitals box keeps its capitals", ShiftState.ONCE, Rig("ABC", caps = CapFlags.CHARACTERS).c.shift)
+        val u = Rig("Hello there. ", caps = CapFlags.SENTENCES).typeAll("w"); assertEquals("a new sentence still starts with a capital", "Hello there. W", u.text)
     }
     @Test fun aDeadEditorMeansNoCapitals() { val r = Rig(caps = CapFlags.SENTENCES); r.act { setShift(ShiftState.OFF) }; r.ed.failing = true; r.c.autoCaps(); assertEquals(ShiftState.OFF, r.c.shift) }
 }

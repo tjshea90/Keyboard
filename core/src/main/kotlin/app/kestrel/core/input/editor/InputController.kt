@@ -147,6 +147,9 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     fun autoCaps() {
         if (!autoCapsOn || shift == ShiftState.LOCK) return
         val flags = field.capsFlags
+        // R59-4 (owner 2026-12-16: "if i ... go back to a different word or type a letter in the middle of a word, it automatically capitalizes that one letter"): a letter typed INSIDE a word (a letter or digit right
+        // before the cursor, or one right after it) joins that word and never gets the keyboard's capital, whatever the field answers (web views and some apps answer from stale text). An all-capitals box still gets them.
+        if ((flags and CapFlags.CHARACTERS) == 0 && insideWord()) { if (shift == ShiftState.ONCE && autoShift) shift = ShiftState.OFF; autoShift = false; return }
         if (flags == 0) {
             if (field.kind != FieldKind.TEXT || !sentenceCaps) return
             if (startsSentence(before, selStart)) { if (shift == ShiftState.OFF) shift = ShiftState.ONCE } else if (shift == ShiftState.ONCE && autoShift) shift = ShiftState.OFF
@@ -159,6 +162,14 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         autoShift = shift == ShiftState.ONCE
     }
     private var autoShift = false
+
+    /** The cursor touches a word: a letter, digit or in-word mark (' -) just before it, or a lowercase letter or digit just after it (a capital after it is a word that starts a sentence: typing in front of it may start a new one). */
+    private fun insideWord(): Boolean {
+        if (selStart >= 0 && selStart != selEnd) return false
+        val b = before.lastOrNull(); val a = after.firstOrNull()
+        if (b != null && (b.isLetterOrDigit() || ((b == '\'' || b == '\u2019' || b == '-') && before.dropLast(1).lastOrNull()?.isLetter() == true))) return true
+        return a != null && (a.isDigit() || (a.isLetter() && !a.isUpperCase()))
+    }
 
     /** The field loses the focus (onFinishInput): the word being tapped stays in the text as typed. */
     fun finishInput() { endComposing(); lastGlide = null; strayOver = null; clearPending("c2") }
