@@ -827,6 +827,13 @@ class KeyboardPresenterTest {
         assertEquals("i ", off.text)
     }
 
+    @Test fun anIThePersonTookBackStaysSmallButTheNextIStillGetsItsCapital() {     // R62 (owner: "it is still not capitalizing the word i")
+        val r = Rig(glidePref = false, suggest = true); r.tap("i"); r.tap("space"); assertEquals("I ", r.text)
+        r.tap("\u232B"); r.tap("space"); assertEquals("the one taken back stays as typed", "i ", r.text)
+        for (c in "am") r.tap(c.toString()); r.tap("space"); r.tap("i"); r.tap("space")
+        assertEquals("i am I ", r.text)
+    }
+
     @Test fun theViewTakesItsLookFromTheSettings() {
         val r = Rig(extra = { it.putBoolean(Prefs.NUMBERROW, true).putInt(Prefs.KEYHEIGHT, 3).putInt(Prefs.THEME, 2).putInt(Prefs.ACCENT, 3).putBoolean(Prefs.HAPTIC, false).putBoolean(Prefs.PREVIEW, false).putBoolean(Prefs.SOUND, true).putBoolean(Prefs.TRAIL, false) })
         assertTrue(r.view.numberRow); assertEquals(1.3f, r.view.keyHeightScale, 0f); assertEquals(2, r.view.themeMode); assertEquals(Settings.ACCENTS[3].color, r.view.accent)

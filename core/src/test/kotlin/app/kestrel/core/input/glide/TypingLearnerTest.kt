@@ -16,9 +16,9 @@ class TypingLearnerTest {
     private val keys = GlideEval.keysFor(564f, 160f)
     private var clock = 1_000L
 
-    private inner class Env(kind: FieldKind = FieldKind.TEXT, noLearn: Boolean = false, text: String = "") {
+    private inner class Env(kind: FieldKind = FieldKind.TEXT, noLearn: Boolean = false, text: String = "", caps: Int = 0) {
         val saved = ArrayList<String>()
-        val rig = Rig(text, kind = kind, noLearn = noLearn)
+        val rig = Rig(text, kind = kind, noLearn = noLearn, caps = caps)
         val engine = GlideTyping({
             LexiconFile.build(listOf("hello" to 500_000L, "hellp" to 10L, "help" to 400_000L, "world" to 800_000L, "the" to 9_000_000L, "there" to 700_000L, "teh" to 1L, "zzfiller" to 500_000_000_000L).map { LexiconFile.Entry(it.first, it.second) }, emptyList())
         }, Executor { it.run() }, savePersonal = { saved.add(it) })
@@ -40,6 +40,16 @@ class TypingLearnerTest {
         assertEquals(2f, m.weightOf("hello"), 0.01f); assertEquals(2f, m.weightOf("world"), 0.01f)
         assertTrue(m.pairProb("hello", "world") > 0.9f)
         assertEquals("the word still being typed is not learned yet", 0f, Env().also { it.type("hel") }.model().weightOf("hel"), 0f)
+    }
+
+    @Test fun aCapitalTheKeyboardPutInByItselfIsNotLearnedAsTheWaysTheWordIsWritten() {    // R62: an app that says "capital" in the middle of a sentence made "Hello" here; that is not the person's habit
+        val e = Env(text = "we said ", caps = app.kestrel.core.input.editor.CapFlags.SENTENCES); e.rig.ed.capsModeAlways = true
+        repeat(3) { e.rig.c.autoCaps(); e.type("hello ") }
+        assertTrue(e.rig.text, e.rig.text.startsWith("we said Hello"))
+        assertNull("not learned as a capital word", e.model().caseForm("hello"))
+        val p = Env(text = "we said ")
+        repeat(2) { p.rig.c.tapShift(); p.type("hello ") }
+        assertEquals("the person's own Shift is still learned", "Hello", p.model().caseForm("hello"))
     }
 
     @Test fun aWordEndedByPunctuationOrEnterIsLearnedToo() {

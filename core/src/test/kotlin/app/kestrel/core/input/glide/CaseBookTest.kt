@@ -36,6 +36,15 @@ class CaseBookTest {
         pm.addCase("iPhone"); pm.addCase("iPhone"); assertEquals("iPhone", CaseBook.form("iphone", pm))
     }
 
+    @Test fun aLearnedCapitalOnAnEverydayWordIsIgnored() {     // R62: a wrong capital the keyboard learned from its own Shift ("When" in the middle of a sentence) must not come back everywhere
+        val pm = PersonalModel()
+        for (w in listOf("When", "The", "And", "Select")) { pm.addCase(w); pm.addCase(w) }
+        assertNull("when", CaseBook.form("when", pm)); assertNull("the", CaseBook.form("the", pm)); assertNull("and", CaseBook.form("and", pm))
+        assertEquals("a word that is not an everyday small word keeps what was learned", "Select", CaseBook.form("select", pm))
+        pm.addCase("US"); pm.addCase("US"); assertEquals("all capitals are a different word", "US", CaseBook.form("us", pm))
+        pm.addCase("IT"); pm.addCase("IT"); assertEquals("IT", CaseBook.form("it", pm))
+    }
+
     @Test fun aCapitalTheKeyboardPutInAndThePersonTookBackIsGivenUp() {
         val pm = PersonalModel()
         assertEquals("Monday", CaseBook.form("monday", pm))

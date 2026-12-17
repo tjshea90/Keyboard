@@ -374,6 +374,7 @@ class KeyboardPresenter(
         if (key is Key.Ch || key == Key.Backspace) dismissClip()
         session.beforeKey(key)
         val fix = autoFixFor(key)
+        val endsWord = key is Key.Ch && key.text in FIX_AT && controller.composing != null     // (R62: a space or mark ends the word being tapped)
         if (Diag.enabled && key is Key.Ch) traceKey(key, fix != null, "before")
         learner.beforeKey(key, fix)
         emailLearner.beforeKey(key)
@@ -394,6 +395,9 @@ class KeyboardPresenter(
         session.afterKey(key)
         learner.afterKey()
         emailLearner.afterKey(); saveEmailsIfChanged()
+        // R62 (owner 2026-12-17: "it is still not capitalizing the word i"): a fix the person took back stays taken back for that one word only. It used to stay blocked until the box closed, so one Backspace over an
+        // "I" left every later "i" in the box small.
+        if (endsWord) noFixFor = null
         controller.revertedCorrection?.let { noFixFor = it.typed }
         if (key == Key.Backspace && controller.strayUndone) view?.armEraseReach()          // R58: the stray letter is gone and the glided word is back: the next tap may reach for erase again
         view?.setShift(controller.shift)
