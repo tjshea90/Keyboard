@@ -433,4 +433,4 @@ Owner (via Claude Duet), his words: "For the keyboard app in my github, it is st
   - [x] R62-1 find the real causes in the code (cursor moves, stale Shift, learned capitals; where the i -> I fix runs and where it is skipped)
   - [x] R62-2 fix both; tests for mid-sentence cursor moves and tapped / glided / mid-sentence / before-punctuation "i"
   - [x] R62-3 separate fresh review; every finding checked in the code before any fix (owner: "do not assume correctness")
-  - [ ] R62-4 bump, ship, release, record, plain-words report with tablet checks
+  - [x] R62-4 bump, ship, release, record, plain-words report with tablet checks
