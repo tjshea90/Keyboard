@@ -427,3 +427,10 @@ Owner (via Claude Duet): "For the keyboard app, do not change any code except fo
   - [x] R61-1 how Gboard does it: AOSP LatinIME (Gboard's ancestor) works out capitals from its OWN copy of the text before the cursor after every cursor move (RichInputConnection.getCursorCapsMode -> CapsModeUtils, "This never calls InputConnection#getCapsMode"); a capital only at the start of the box or a paragraph, or after . ! ? and a space
   - [x] R61-2 the one change: InputController.autoCaps: with text after the cursor, a field that asked only for sentence capitals gets one only where the text before the cursor starts a sentence (the app's own answer, which can say "capital" mid-sentence, is not taken). End of the text and unreadable text: unchanged. Test AutoCapsTest.puttingTheCursorInTheMiddleOfASentenceNeverCapitalises (fails without the fix); :core:test 894 green (37 lab skipped)
   - [x] R61-3 bump, release swoop-v0.7.0-alpha36 (code 47) (run 49956847550 green: check, test-jvm, build), recorded, report (not tried on the tablet)
+
+## Owner batch R62 (2026-12-17): capitals still appear after tapping into a sentence; the capital I setting skips most "i"
+Owner (via Claude Duet), his words: "For the keyboard app in my github, it is still capitalizing the first letter When i select somewhere else within a sentence i am writing , even when it makes no sense to capitalize the letter. And it is still not capitalizing the word i even though i have the option turned on to capitalize the word I. Strangely, it capitalized the last "i" at the end of the last sentence but not any of the other I." Branch claude/swoop-caps-and-i (from claude/keyboard-midsentence-caps = alpha36 + record).
+  - [ ] R62-1 find the real causes in the code (cursor moves, stale Shift, learned capitals; where the i -> I fix runs and where it is skipped)
+  - [ ] R62-2 fix both; tests for mid-sentence cursor moves and tapped / glided / mid-sentence / before-punctuation "i"
+  - [ ] R62-3 separate fresh review; every finding checked in the code before any fix (owner: "do not assume correctness")
+  - [ ] R62-4 bump, ship, release, record, plain-words report with tablet checks
