@@ -46,13 +46,24 @@ object CaseBook {
      */
     fun form(lower: String, personal: PersonalModel?, prev: String? = null): String? {
         if (lower.length < 2) return null
-        val learned = personal?.caseForm(lower)
+        val learned = personal?.caseForm(lower)?.takeUnless { lower in NEVER_TITLE && it == lower.replaceFirstChar { c -> c.uppercase() } }
         if (learned != null) return learned.takeIf { it.isNotEmpty() }              // "" = the person writes it small: no capital whatever the list says
         builtin[lower]?.let { return it }
         val after = CONTEXT[lower]
         if (after != null && prev != null && prev in after) return lower.replaceFirstChar { it.uppercase() }
         return null
     }
+
+    /**
+     * R62 (owner 2026-12-17: "it is still capitalizing the first letter When i select somewhere else within a sentence"): everyday small words that are never written with just a first capital inside a sentence. Before
+     * R62 a capital that the keyboard's own Shift put in by mistake (after the person tapped into the middle of a sentence) was learned as the person's habit, and after two of them the word came back with a capital
+     * everywhere ("letter When i select"). A learned "When" for these words is not used (what was learned stays in the file; capitals such as "US", "IT" or "AM" still count).
+     */
+    private val NEVER_TITLE: Set<String> = ("a an the and but or nor so yet for if when whenever while where wherever what whatever which who whom whose why how that this these those there here then than because since though " +
+        "although unless until till after before about above across against along among around at by from in into of off on onto out over through to toward towards under up upon with within without " +
+        "is am are was were be been being do does did done have has had can could should would shall must might it its it's he she they them their theirs we us our ours you your yours me my mine him her hers his " +
+        "not no yes just also very all any some every each both either neither more most much many such only even still as like get got go going gone know think want really now well too i'm i'll i've i'd " +
+        "don't doesn't didn't can't won't isn't aren't wasn't weren't haven't hasn't hadn't couldn't shouldn't wouldn't let's that's there's what's who's here's").split(' ').filter { it.isNotEmpty() }.toHashSet()
 
     /** True when the built-in list (or the context rule) has a special form for [lower] (the learner then also counts how often the person writes it small). */
     fun hasBuiltin(lower: String): Boolean = builtin.containsKey(lower) || CONTEXT.containsKey(lower)

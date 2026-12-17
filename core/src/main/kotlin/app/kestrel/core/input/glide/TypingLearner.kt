@@ -202,6 +202,7 @@ class TypingLearner(
      */
     private fun learnCaseOf(g: GlideTyping, typed: String, fix: String?) {
         if (fix != null || controller.shift == ShiftState.LOCK) return
+        if (controller.capitalWasAutomatic(typed)) return                     // R62: the keyboard's own Shift gave it the capital (a wrong one, in the middle of a sentence): not the person's habit
         if (typed.length > 4 && typed == typed.uppercase()) return
         val b = controller.before
         if (!b.endsWith(typed)) return

@@ -133,6 +133,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     fun startInput(info: FieldInfo) {
         field = info
         composing = null; lastGlide = null; shift = ShiftState.OFF; composingUnknown = true; adopt = 0; keepTight = -1; autoTrailAt = -1; swapAt = -1; typedTail = ""; pastedTails.clear()
+        autoShift = false; autoCapAt = -1; keepAsTyped = null; lastGlideAutoCapital = false
         clearPending("c1"); early.clear(); inlineEditor = false
         selStart = info.initialSelStart; selEnd = info.initialSelEnd
         refresh()
@@ -170,6 +171,21 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         autoShift = shift == ShiftState.ONCE
     }
     private var autoShift = false
+    /**
+     * R62: the offset of the first letter of the word being typed when THIS keyboard's automatic Shift gave it its capital (-1 = none, or the person pressed Shift). A capital the keyboard put in by itself says nothing about
+     * how the person writes the word; learning it as their habit (a name, a place) made a wrong capital in the middle of a sentence come back on every later "When", "Select" ... ([capitalWasAutomatic]).
+     */
+    private var autoCapAt = -1
+    /** R62: the last glided word got its capital from this keyboard's own Shift (the start of a sentence, or an automatic Shift that was still on), not from the person's Shift key. */
+    var lastGlideAutoCapital = false; private set
+    /** R62: true when [word], which ends at the cursor, got its first capital from this keyboard's automatic Shift (not from the person's Shift key): it is not the person's way of writing the word. */
+    fun capitalWasAutomatic(word: String): Boolean = autoCapAt >= 0 && selStart >= 0 && word.isNotEmpty() && selStart - word.length == autoCapAt
+
+    /** R62: a letter typed now continues the word before the cursor (a letter, digit or in-word mark touches it). */
+    private fun wordGoesOn(): Boolean {
+        val b = before.lastOrNull() ?: return false
+        return b.isLetterOrDigit() || ((b == '\'' || b == '\u2019' || b == '-') && before.dropLast(1).lastOrNull()?.isLetter() == true)
+    }
 
     /** The cursor touches a word: a letter, digit or in-word mark (' -) just before it, or a lowercase letter or digit just after it (a capital after it is a word that starts a sentence: typing in front of it may start a new one). */
     private fun insideWord(): Boolean {
@@ -209,13 +225,17 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
             selStart = newSelStart; selEnd = newSelEnd; refresh()
             if (composing != null && candStart < 0) composing = null                // the editor no longer shows the word being tapped
             lastGlide?.let { g -> if (!before.endsWith(g.text) || selStart != selEnd) lastGlide = null }
+            // R62 (owner 2026-12-17: "it is still capitalizing the first letter when i select somewhere else within a sentence"): after Enter, a failed call or arrow keys the keyboard does not know where the cursor is,
+            // and the Shift it worked out then came from text that may be out of date (or unreadable: an empty read looks like the start of the box). This first report is the truth, and it may be the person's own tap
+            // into the middle of a sentence: Shift is worked out again from the text at the cursor, as after every other move.
+            autoCaps()
             return true
         }
         // somebody else moved the cursor or edited the text
         if (composing != null) ed.finishComposing()
         stats.foreignReports++
         val glide = lastGlide; val wasAt = selStart
-        composing = null; lastGlide = null; keepTight = -1; autoTrailAt = -1; swapAt = -1; typedTail = ""
+        composing = null; lastGlide = null; keepTight = -1; autoTrailAt = -1; swapAt = -1; typedTail = ""; autoCapAt = -1; keepAsTyped = null
         clearPending("c3")
         selStart = newSelStart; selEnd = newSelEnd
         refresh()
@@ -243,9 +263,9 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
 
     // ------------------------------------------------------------------------------------------------------------ typing
 
-    fun tapShift() { shift = if (shift == ShiftState.OFF) ShiftState.ONCE else ShiftState.OFF }
-    fun lockShift() { shift = ShiftState.LOCK }
-    fun setShift(s: ShiftState) { shift = s }
+    fun tapShift() { shift = if (shift == ShiftState.OFF) ShiftState.ONCE else ShiftState.OFF; autoShift = false }
+    fun lockShift() { shift = ShiftState.LOCK; autoShift = false }
+    fun setShift(s: ShiftState) { shift = s; autoShift = false }      // (R62: a Shift the person set is theirs: the keyboard never takes it back on a move and never calls the capital its own)
 
     /** A key was tapped whose label is [key]: a letter, a digit, punctuation, ".com". Letters follow the shift state. */
     fun type(key: String) {
@@ -257,6 +277,8 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         if (autoSpace && composing == null && isLetter(key) && needsAutoSpace() && commit(" ")) { lastGlide = null; autoCaps() }   // "hello." "w" -> "hello. w", and the new sentence starts with a capital
         if (composing == null && key.length == 1 && (key[0] == ' ' || key[0] in PRONOUN_BOUNDARY)) fixLoneI()
         val t = if (shift != ShiftState.OFF && isSingleCodePoint(key)) key.uppercase() else key
+        if (isLetter(key) && composing == null && !wordGoesOn()) keepAsTyped = null
+        if (isLetter(key) && composing == null && !wordGoesOn()) autoCapAt = if (shift == ShiftState.ONCE && autoShift && t != key && selStart >= 0) selStart else -1     // (R62: whose capital this is)
         typedTail = (typedTail + t).takeLast(TYPED_TAIL_MAX)                                                                       // (R23b: what was typed key by key, ending at the cursor)
         if (isLetter(t) || (composing != null && isWordConnector(t))) {
             if (field.composingAllowed) {
@@ -383,7 +405,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
             endBatch(s0, e0)
             lastGlide = null                        // (also clears lastCorrection)
             if (!ok) { resync(); return }
-            revertedCorrection = fix
+            revertedCorrection = fix; keepAsTyped = fix.typed
             ensureWindow()
             return
         }
@@ -499,11 +521,14 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         if (word.isEmpty()) return false
         strayOver = null
         settle()
+        fixIBeforeGlide()
         endComposing()
         swapAt = -1
         val form = caseForm(word, previousWord())
         val lead = leadForNewWord()
-        val w = written(when (shiftWithLead(lead)) { ShiftState.LOCK -> word.uppercase(); ShiftState.ONCE -> if (form != null && form.first().isUpperCase()) form else (form ?: word).replaceFirstChar { it.uppercase() }; ShiftState.OFF -> form ?: word })
+        val sw = shiftWithLead(lead)
+        lastGlideAutoCapital = sw == ShiftState.ONCE && (shift == ShiftState.OFF || autoShift)
+        val w = written(when (sw) { ShiftState.LOCK -> word.uppercase(); ShiftState.ONCE -> if (form != null && form.first().isUpperCase()) form else (form ?: word).replaceFirstChar { it.uppercase() }; ShiftState.OFF -> form ?: word })
         val tail = lead + w + " "
         typedTail = ""
         if (!commit(tail)) return false
@@ -882,6 +907,29 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     private fun quoteOpens(): Boolean = quoteOpensAt(before)
 
     private fun insideQuotes(curly: Boolean): Boolean = insideQuotesAt(before, curly, before.length >= WINDOW_BEFORE)
+
+    /**
+     * R62 (owner 2026-12-17: "it is still not capitalizing the word i ... it capitalized the last i at the end of the last sentence but not any of the other I"): a tapped i ended by the GLIDE that follows it ("i" then a
+     * glided "think") never met a space or a mark, so neither the keyboard's fix at the space nor [fixLoneI] ever saw it; only an i before a tapped "." was fixed. A glide that starts right after a tapped i (or i'm ...)
+     * now ends that word the way a space does: the word being tapped is written with its capital (unless the person just took that very capital back), and plain letters are fixed by [fixLoneI].
+     */
+    private fun fixIBeforeGlide() {
+        val c = composing
+        if (c == null) { fixLoneI(); return }
+        if (!pronounKind() || !isPronounI(c) || c[0] != 'i' || c == keepAsTyped || (selStart >= 0 && selStart != selEnd)) return
+        val at = before.length - c.length
+        if (at < 0 || !before.endsWith(c)) return
+        val prev = if (at > 0) before[at - 1] else null
+        if (prev != null && !prev.isWhitespace() && prev !in PRONOUN_OPENERS) return
+        if (prev == null && before.length >= WINDOW_BEFORE) return
+        val fixed = pronounI(c)
+        if (!ed.setComposingText(fixed)) { resync(); return }
+        before = before.dropLast(c.length) + fixed
+        moveSel(0)
+        composing = fixed
+    }
+    /** R62: the word a Backspace (or the strip's undo) just put back as it was typed: the person took the keyboard's fix away, so a glide right after it does not put it back. */
+    private var keepAsTyped: String? = null
 
     /**
      * A lone i (or i'm, i'll, i've, i'd) stands before the cursor as plain text and the key about to be typed ends the word: it becomes a capital. Only a whole word counts: it must begin the text, a line, or stand after a space or
