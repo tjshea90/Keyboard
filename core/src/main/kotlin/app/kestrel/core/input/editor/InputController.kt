@@ -156,6 +156,14 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
             autoShift = shift == ShiftState.ONCE
             return
         }
+        // R61 (owner 2026-12-17: "if I select somewhere to type in the middle of a sentence, it automatically capitalizes the first letter of the word"): with text AFTER the cursor (the person put the cursor inside
+        // what is already written) a field that asked only for sentence capitals gets them only where the text before the cursor starts a sentence, as Gboard does (it reads that text itself and never asks the app,
+        // whose answer can say "capital" in the middle of a sentence). At the end of the text, or when the text before the cursor could not be read, nothing changes.
+        if (flags == CapFlags.SENTENCES && after.isNotEmpty() && (before.isNotEmpty() || selStart == 0)) {
+            if (startsSentence(before, selStart)) { if (shift == ShiftState.OFF) shift = ShiftState.ONCE } else if (shift == ShiftState.ONCE && autoShift) shift = ShiftState.OFF
+            autoShift = shift == ShiftState.ONCE
+            return
+        }
         // owner R19a ("sometimes it doesn't capitalize new sentences"): the field's own answer is not trusted alone (web views and custom editors answer "no capitals" whatever the text is): the keyboard's rule counts too
         val wanted = ed.cursorCapsMode(flags) != 0 || (sentenceCaps && field.kind == FieldKind.TEXT && startsSentence(before, selStart))
         if (wanted) { if (shift == ShiftState.OFF) shift = ShiftState.ONCE } else if (shift == ShiftState.ONCE && autoShift) shift = ShiftState.OFF

@@ -1,3 +1,18 @@
+# CHECKPOINT R61 — read me first, then TASKS.md
+
+**Written:** 2026-12-17 by hand (tools/ckpt.sh not run: its sync step would merge old remote branches) · **tests:** :core:test green (894, 37 lab tests skipped; run through a core-only Gradle build because dl.google.com is blocked in this sandbox); :ime tests + lint run on GitHub
+**Branch:** `claude/keyboard-midsentence-caps` (from claude/glide-realtime-learning = alpha35 + record)
+
+## Just done
+R61-1..2: owner asked for ONE change only. InputController.autoCaps: when there is text after the cursor and the field asked only for sentence capitals, the text before the cursor decides (startsSentence), as Gboard/LatinIME does; the app's getCursorCapsMode answer is not taken there. Test AutoCapsTest.puttingTheCursorInTheMiddleOfASentenceNeverCapitalises. Version 0.7.0-alpha36 (code 47).
+
+## Do this next
+Dispatch android.yml on claude/keyboard-midsentence-caps (full_build true), wait, check the Release has swoop-0.7.0-alpha36.apk, then bash tools/record-release.sh swoop-v0.7.0-alpha36 "..." and tick R61-3.
+Not done: tools/sync-browser.sh (Kestrel's built-in keyboard is swoop-only, no copy to sync).
+
+---
+(previous card below)
+
 # CHECKPOINT R60 — read me first, then TASKS.md
 
 **Written:** 2026-12-16 by hand (tools/ckpt.sh not run: its sync step would merge old remote branches) · **tests:** :core:test green (893, 37 lab tests skipped), :ime tests + lint green on run 49850492399 (lab-app)

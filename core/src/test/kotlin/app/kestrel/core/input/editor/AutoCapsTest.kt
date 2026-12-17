@@ -72,6 +72,21 @@ class AutoCapsTest {
         assertEquals("an all-capitals box keeps its capitals", ShiftState.ONCE, Rig("ABC", caps = CapFlags.CHARACTERS).c.shift)
         val u = Rig("Hello there. ", caps = CapFlags.SENTENCES).typeAll("w"); assertEquals("a new sentence still starts with a capital", "Hello there. W", u.text)
     }
+    @Test fun puttingTheCursorInTheMiddleOfASentenceNeverCapitalises() {     // owner 2026-12-17 (R61): Gboard reads the text before the cursor itself and never takes the app's word for it
+        val t = "I went to  the Store, then home"
+        for (lying in listOf(false, true)) {
+            val r = Rig(t, caps = CapFlags.SENTENCES); r.ed.capsModeAlways = lying
+            for (p in listOf(10, 15, 21)) { r.ed.userMove(p); r.sync(); assertEquals("tapped at $p, in the middle of a sentence ($lying)", ShiftState.OFF, r.c.shift) }
+            r.ed.userMove(10); r.sync(); r.typeAll("big"); assertEquals("a new word typed there starts small ($lying)", "I went to big the Store, then home", r.text)
+            r.typeAll(" "); assertEquals("and so does the next one ($lying)", ShiftState.OFF, r.c.shift)
+            r.ed.userMove(r.text.indexOf(" then")); r.sync(); r.act { backspace() }; r.act { backspace() }; assertEquals("Backspace there does not bring a capital ($lying)", ShiftState.OFF, r.c.shift)
+        }
+        val s = Rig("Hello there. Bye now", caps = CapFlags.SENTENCES); s.ed.userMove(13); s.sync()
+        assertEquals("inside the text, a sentence start still gets its capital", ShiftState.ONCE, s.c.shift)
+        val u = Rig("Hello", sel = 0, caps = CapFlags.SENTENCES); assertEquals("so does the start of the box", ShiftState.ONCE, u.c.shift)
+        val e = Rig("I went to ", caps = CapFlags.SENTENCES); e.ed.capsModeAlways = true; e.c.autoCaps()
+        assertEquals("at the end of the text the app's own answer still counts, as before", ShiftState.ONCE, e.c.shift)
+    }
     @Test fun aDeadEditorMeansNoCapitals() { val r = Rig(caps = CapFlags.SENTENCES); r.act { setShift(ShiftState.OFF) }; r.ed.failing = true; r.c.autoCaps(); assertEquals(ShiftState.OFF, r.c.shift) }
 }
 
