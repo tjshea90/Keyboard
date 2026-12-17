@@ -46,3 +46,4 @@
 | swoop-v0.7.0-alpha34 | code 45 | 2026-12-16T06:40Z | R59: glide picks common words over rare look-alikes more often and keeps words you corrected; no stray mid-word capitals; undo an autocorrection from the strip
 | swoop-v0.7.0-alpha35 | code 46 | 2026-12-16T17:31Z | R60: glide learns how much to trust its word list and shape model from your corrections, used only while it beats the shipped settings
 | swoop-v0.7.0-alpha36 | code 47 | 2026-12-17T02:21Z | R61: tapping into the middle of a sentence no longer turns on a capital (the text before the cursor decides, as Gboard does)
+| swoop-v0.7.0-alpha37 | code 48 | 2026-12-17T20:46Z | Fixes wrong capitals after tapping into a sentence and the word i staying small
