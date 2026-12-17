@@ -43,6 +43,8 @@ class CaseBookTest {
         assertEquals("a word that is not an everyday small word keeps what was learned", "Select", CaseBook.form("select", pm))
         pm.addCase("US"); pm.addCase("US"); assertEquals("all capitals are a different word", "US", CaseBook.form("us", pm))
         pm.addCase("IT"); pm.addCase("IT"); assertEquals("IT", CaseBook.form("it", pm))
+        pm.addCase("I'm"); pm.addCase("I'm"); assertEquals("a pronoun the person writes with a capital stays learned", "I'm", CaseBook.form("i'm", pm))
+        pm.addCase("Go"); pm.addCase("Go"); assertEquals("Go", CaseBook.form("go", pm))
     }
 
     @Test fun aCapitalTheKeyboardPutInAndThePersonTookBackIsGivenUp() {

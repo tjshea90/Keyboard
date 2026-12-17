@@ -40,6 +40,16 @@ class CapsAndIAfterR62Test {
         assertFalse("the person's own capital", r.c.capitalWasAutomatic("Rome"))
     }
 
+    @Test fun aShiftThePersonPressedStaysTheirsAfterACursorMove() {      // R62 review: a later autoCaps used to call any Shift that was on "automatic"
+        val r = Rig("we went to  ", caps = CapFlags.SENTENCES); r.c.autoCaps(); r.act { tapShift() }
+        r.ed.userMove(11); r.sync()
+        assertEquals("still on", ShiftState.ONCE, r.c.shift)
+        r.typeAll("rome"); assertEquals("we went to Rome ", r.text)
+        assertFalse("the person's capital is learned as theirs", r.c.capitalWasAutomatic("Rome"))
+        val g = Rig("we went to  ", caps = CapFlags.SENTENCES); g.c.autoCaps(); g.act { tapShift() }; g.ed.userMove(11); g.sync()
+        g.act { commitGlide("rome") }; assertFalse("a glide too", g.c.lastGlideAutoCapital)
+    }
+
     @Test fun aCapitalTheKeyboardPutInByItselfIsMarkedAsTheKeyboards() {
         val r = Rig("we went to ", caps = CapFlags.SENTENCES); r.ed.capsModeAlways = true; r.c.autoCaps()    // an app that answers "capital" in the middle of a sentence
         assertEquals(ShiftState.ONCE, r.c.shift)

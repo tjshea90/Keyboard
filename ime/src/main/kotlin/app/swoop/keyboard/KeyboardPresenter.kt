@@ -670,6 +670,7 @@ class KeyboardPresenter(
         glide.engine.decode(xs, ys, count, p1, p2, ts) { res: GlideResult -> post(Runnable {
             if (step.cancelled) return@Runnable                                                                       // the field changed or the answer took too long: nothing is put in now
             step.action = {
+                if (controller.composing != null) noFixFor = null                                                   // (R62 review: the glide ends the word being tapped, so a fix taken back on it no longer blocks later words)
                 session.onDecoded(res, p1, p2); view?.setShift(controller.shift)
                 if (controller.lastGlide != null) view?.armEraseReach()                                             // R58: the next tap low on L or K may be a thumb that reached for erase
                 if (practice) {                                                                                      // (R34a2: the prompted word's glide, nothing else)

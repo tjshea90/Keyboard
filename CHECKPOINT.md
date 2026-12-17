@@ -1,3 +1,16 @@
+# CHECKPOINT R62 — read me first, then TASKS.md
+
+**Written:** 2026-12-17 by hand · **tests:** :core:test green (core-only Gradle build, dl.google.com blocked here); :ime tests + lint green on GitHub lab run 50148926283 (before the review fixes; the release run repeats them)
+**Branch:** `claude/swoop-caps-and-i` (from claude/keyboard-midsentence-caps = alpha36 + record)
+
+## Just done
+R62-1..3. Capitals mid-sentence: (a) the first selection report after an unknown state (Enter, failed call, arrows) now re-runs autoCaps; (b) a capital made by the keyboard's own Shift is never learned as the person's case habit (autoCapAt/capitalWasAutomatic in TypingLearner, lastGlideAutoCapital in GlideSession), and CaseBook ignores a learned Titlecase form on everyday small words (NEVER_TITLE); (c) a Shift the person pressed stays theirs (autoShift only for autoCaps' own Shift). The word i: a tapped i/i'm/... ended by a glide is fixed (fixIBeforeGlide; keepAsTyped respects a Backspace revert); the presenter's noFixFor now blocks only the one word taken back (cleared at the next space/mark or glide). Tests: CapsAndIAfterR62Test, CaseBookTest, TypingLearnerTest, KeyboardPresenterTest. Tried and dropped: letting the text decide at the END of the text too (broke "H? A. B", initials rule). Review: separate fresh session; 3 findings confirmed and fixed (person's Shift marked automatic, glide not clearing noFixFor, NEVER_TITLE too wide), 1 left (a glide-made I has no one-Backspace undo). Version 0.7.0-alpha37 (code 48).
+
+## Do this next
+R62-4: dispatch android.yml full_build on claude/swoop-caps-and-i, then tools/record-release.sh swoop-v0.7.0-alpha37. Open owner choice: capitals learned wrongly BEFORE this release (words outside NEVER_TITLE) still come back until taken back with Backspace a couple of times; a one-time clean-up would be the owner's call.
+
+---
+(previous card below)
 # CHECKPOINT R61 — read me first, then TASKS.md
 
 **Written:** 2026-12-17 by hand (tools/ckpt.sh not run: its sync step would merge old remote branches) · **tests:** :core:test green (894, 37 lab tests skipped; run through a core-only Gradle build because dl.google.com is blocked in this sandbox); :ime tests + lint run on GitHub
