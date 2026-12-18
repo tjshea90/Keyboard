@@ -2,6 +2,7 @@ package app.kestrel.core.input.glide
 
 import app.kestrel.core.input.Key
 import app.kestrel.core.input.editor.InputController
+import app.kestrel.core.input.editor.ShiftState
 
 /**
  * What a glide MEANS to the keyboard's memory, on top of the text it put in (ported from the browser's MiniNav glue, with the editor now behind [InputController]).
