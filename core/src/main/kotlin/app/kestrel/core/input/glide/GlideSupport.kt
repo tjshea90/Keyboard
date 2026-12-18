@@ -843,7 +843,15 @@ class GlideTyping(
     fun retyped(word: String) {
         executor.execute {
             val taught = teachTrust(deletedJudged, word, 1f); deletedJudged = null
-            if (shapeOfDeleted(word) || taught) {
+            val guess = deletedGuess
+            val fits = shapeOfDeleted(word)
+            if (fits && guess != null && !guess.equals(word, ignoreCase = true)) {
+                // the keyboard guessed [guess], the glide fits [word] and the person typed it instead: the same correction a new glide after a deletion records (GlideLearning), at the same weight
+                ensureDictionary()
+                val known = (main?.idOf(word) ?: -1) >= 0 || (userLex?.idOf(word) ?: -1) >= 0
+                if (known && !dictionary.isBlocked(word)) { ensurePersonal(); personal.addConfusion(guess, word, 0.5f) }
+            }
+            if (fits || taught) {
                 personalDirty = true
                 stats.onLearned(personal.wordCount, personal.pairCount, personal.confusionCount, personal.tripleCount, personal.patterns.patternCount, personal.patterns.wordCount)
                 if (System.nanoTime() / 1_000_000 - lastSaveAt > SAVE_EVERY_MS) saveNow()
