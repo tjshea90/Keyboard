@@ -2019,3 +2019,36 @@
 ## 2026-12-18T18:33:01Z
 > The core tests are still running in the background. I'll look at the result when it finishes.
 <!-- sha:7cabb834d2ca -->
+
+## 2026-12-18T18:58:55Z
+> I released version 0.7.0-alpha38. The GitHub run was green (tests, signed build and publish), and the release is recorded. I could only partly test the fixes: they pass on the computer (the core tests, the keyboard-app tests and lint), but I did not try them on the tablet, the phone or an emulator. The labs (the accuracy, learning and app-lab runs) were skipped because I only took changes that needed no lab.
+>
+> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha38
+>
+> - **Started from:** branch `claude/swoop-caps-and-i`, commit `2856a01`.
+> - **Finished on:** the same branch, commit `58197c6f`. The tag is `swoop-v0.7.0-alpha38`.
+> - **Default branch:** it does not hold this release, and I did not move it.
+> - **Not synced:** the Kestrel browser repo is not attached to this session, so I did not bring these changes into the browser keyboard. That sync is still open.
+>
+> **What changed.** None of these adds work at start-up, on the tap path or on the main thread, and none changes file size or memory.
+> - **Wrong glide shape learned (M1):** a short glide with no shape, or one the keyboard had already forgotten, no longer picks up the shape or thumb lesson of the glide after it. Checked in `GlideSupport.kt` (`learn` and `accepted`).
+> - **Wrong word before learned (M2):** when the next glide corrects the word before it, the pair is learned with the corrected word, not the first guess (`GlideSession.kt`, `onDecoded` and `revisePrevious`). I added assertions to an existing test.
+> - **Typed fix after a deleted glide (M3):** if you delete a wrong glide and type the right word, the keyboard now learns that correction. It uses the same weight, shape check and word-list check as the re-glide path (`retyped` in `GlideSupport.kt`). I added no new test for it.
+> - **Undo taught repeatedly (M5):** one take-back is learned once, and Enter or Shift no longer leave the "don't fix this word" flag stuck. I added a test.
+> - **Strip box (M8):** the stale "typed word" box can no longer be typed into the text, and a long-press on it no longer offers to remove it.
+> - **Strip replacement (M9):** a replacement no longer matches the end of a longer word, so "ave" no longer matches inside "save".
+> - **Caps Lock (M11):** gliding with Caps Lock no longer teaches an all-caps habit.
+> - **Small i (M12):** a small "i" you took back with Backspace stays small when you press Enter.
+> - **Small guards (M14, M15):** the erase-reach flag is cleared when the keyboard resets, and the grip in the Settings preview no longer moves it. I did not trace the full layout effect of the grip.
+>
+> **Left out, and why**
+> - **Learn switch (M7):** you said no, so glide learning stays on whatever that switch says.
+> - **Chip after punctuation (M4):** I did not make this change, to avoid touching the strip logic without a presenter test.
+> - **Contraction fix (M6):** this changes the order of corrections, so I held it for a lab run.
+> - **Import hardening (M13):** it needs a file-format test I did not write.
+> - **Save timing (M16):** it is a measurement only, so I held it.
+> - **No-lab changes:** the lower-case lookup for glide personal data, the path-fit limit on the correction boost, the thumb-habit limits and the comma context all change glide accuracy. They need the lab runs to show they hold up. They stay in the queue, but I did not run them this round.
+> - **Other items:** the typed word followed by a glide, the retype ended by punctuation and the other low-value items stay open, as in the report.
+>
+> **What I need from you:** whether you want me to run the lab runs on GitHub in a later round. Those runs decide the held accuracy changes.
+<!-- sha:bf1cfad661f2 -->
