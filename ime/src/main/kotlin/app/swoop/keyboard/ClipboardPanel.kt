@@ -30,6 +30,8 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
         fun clipChanged()
         /** The "turn on" button of the off message. */
         fun clipTurnOn()
+        /** "Clear all" was pressed (owner 2026-12-18): the host also empties Android's own clipboard, so nothing copied can still be pasted. */
+        fun clipCleared() {}
     }
 
     var host: Host? = null
@@ -220,7 +222,7 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
     private fun release(x: Float, y: Float) {
         val st = store
         if (pressedHeader == 1 && backBox().contains(x, y)) { host?.clipClose(); return }
-        if (pressedHeader == 2 && clearBox().contains(x, y)) { st?.clearUnpinned(); menuFor = null; refresh(); host?.clipChanged(); return }
+        if (pressedHeader == 2 && clearBox().contains(x, y)) { st?.clearUnpinned(); menuFor = null; refresh(); host?.clipChanged(); host?.clipCleared(); return }
         if (!historyOn && turnOnBox().contains(x, y)) { host?.clipTurnOn(); return }
         val open = menuFor
         if (open != null) {                                   // the Pin / Delete menu of one card is open

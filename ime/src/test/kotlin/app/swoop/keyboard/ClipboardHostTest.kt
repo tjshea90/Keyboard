@@ -49,6 +49,16 @@ class ClipboardHostTest {
         copy("an ordinary copy"); h.capture(); assertFalse("the next copy is not secret", h.latestFresh(CLIP_CHIP_TTL_MS)!!.sensitive)
     }
 
+    @Test fun clearingEmptiesAndroidsClipboardSoTheLastCopyCannotBePasted() {
+        // owner 2026-12-18: after "Clear all" the last thing copied must not paste anywhere
+        val h = host(); copy("last copy"); h.capture(); assertNotNull(h.latestFresh(CLIP_CHIP_TTL_MS))
+        h.clearSystem()
+        val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        assertFalse("Android's clipboard is empty", cm.hasPrimaryClip()); assertNull(cm.primaryClip)
+        assertNull("the strip offers nothing", h.latestFresh(CLIP_CHIP_TTL_MS))
+        assertFalse("a capture after the clear keeps nothing", h.capture()); assertNull(h.latest)
+    }
+
     @Test fun aNewCopyOfTheSameTextIsANewCopyWithANewTime() {
         val h = host(); copy("same"); h.capture(); val first = h.latest!!.at
         Thread.sleep(5); copy("same"); h.capture()

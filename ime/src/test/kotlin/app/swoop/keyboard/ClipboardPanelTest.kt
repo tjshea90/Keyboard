@@ -22,8 +22,8 @@ import org.robolectric.annotation.GraphicsMode
 class ClipboardPanelTest {
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private var t = 1_000_000L
-    private class Calls : ClipboardPanel.Host { val pasted = ArrayList<String>(); var closed = 0; var changed = 0; var turnedOn = 0
-        override fun clipPaste(text: String) { pasted.add(text) }; override fun clipClose() { closed++ }; override fun clipChanged() { changed++ }; override fun clipTurnOn() { turnedOn++ } }
+    private class Calls : ClipboardPanel.Host { val pasted = ArrayList<String>(); var closed = 0; var changed = 0; var turnedOn = 0; var cleared = 0
+        override fun clipPaste(text: String) { pasted.add(text) }; override fun clipClose() { closed++ }; override fun clipChanged() { changed++ }; override fun clipTurnOn() { turnedOn++ }; override fun clipCleared() { cleared++ } }
 
     private fun panel(vararg items: String, on: Boolean = true): Triple<ClipboardPanel, ClipboardStore, Calls> {
         val keys = KeysView(app)
@@ -43,6 +43,7 @@ class ClipboardPanelTest {
         val (p, _, c) = panel("first", "second")
         assertEquals(2, p.cardCountForTest()); tap(p, p.cardCenterForTest(0)!!); assertEquals(listOf("second"), c.pasted)
     }
+    @Test fun clearAllAsksTheHostToEmptyAndroidsClipboard() { val (p, _, c) = panel("a", "b"); tap(p, p.clearCenterForTest()); assertEquals(1, c.cleared); assertEquals(0, p.cardCountForTest()) }
     @Test fun theBackButtonLeaves() { val (p, _, c) = panel("x"); tap(p, p.backCenterForTest()); assertEquals(1, c.closed) }
     @Test fun thePinKeepsAnItemAndSortsItFirstAndSurvivesClearAll() {
         val (p, s, c) = panel("a", "b", "c")

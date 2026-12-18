@@ -64,6 +64,15 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
     /** The newest copy was marked sensitive (a password manager sets that): it may be offered masked and pasted, but it is never put in the history. */
     var latestSensitive = false; private set
 
+    /**
+     * Owner 2026-12-18: "Clear all" also empties Android's own clipboard and forgets the newest copy, so the last thing copied can no longer be pasted anywhere (the keyboard's strip, a long-press Paste in any app).
+     * Any app may clear the clipboard (API 28+, minSdk is 29); the clipboard listener then sees no clip and keeps nothing.
+     */
+    fun clearSystem() {
+        latest = null; latestSensitive = false
+        try { (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).clearPrimaryClip() } catch (_: Exception) { }
+    }
+
     /** The newest copy if it is no older than [ttlMs], with whether it is sensitive; null when there is none or it is too old. */
     fun latestFresh(ttlMs: Long): ClipOffer? { val c = latest ?: return null; return if (now() - c.at <= ttlMs) ClipOffer(c.text, c.at, latestSensitive) else null }
 
