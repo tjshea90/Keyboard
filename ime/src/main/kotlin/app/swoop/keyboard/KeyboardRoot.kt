@@ -500,6 +500,7 @@ class KeyboardRoot(context: Context) : FrameLayout(context), GripBar.Host {
     // ------------------------------------------------------------------ the bar's gestures
 
     override fun gripDetach(rawX: Float, rawY: Float) {
+        if (previewOnly) return                                    // the "Try it" preview in Settings is never moved by its grip
         // the panel leaves the bottom and stands with its bar under the finger; the window becomes the whole screen first, so the position is worked out in screen terms
         val w = screenW(); val h = screenH() - navBottom
         val pw = Math.round(FloatingMath.clampWidthDp(if (wDp > 0f) wDp else FloatingMath.defaultWidthDp(w / d), w / d) * d)

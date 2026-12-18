@@ -164,7 +164,7 @@ class KeyboardPresenter(
     }
 
     override fun onCandidateLong(word: String) {
-        if (EmojiMap.isEmoji(word) || word == literalShown || emailLabels.containsKey(word)) return          // (an e-mail address or a domain is no word of the dictionary: nothing to remove)
+        if (EmojiMap.isEmoji(word) || word == literalShown || word.startsWith(UNDO_MARK) || emailLabels.containsKey(word)) return          // (an e-mail address or a domain is no word of the dictionary: nothing to remove)
         view?.confirmWord = word
     }
 
@@ -688,6 +688,7 @@ class KeyboardPresenter(
 
     private fun handleCandidate(word: String) {
         if (word.isEmpty()) return
+        if (word.startsWith(UNDO_MARK) && word != undoShown) { refreshSuggestions(); return }                  // a take-back box that is already out of date (the strip is waiting for its next answer): never typed into the text
         if (word == undoShown) {                                                                                  // R59-5: the automatic fix goes, what was typed comes back (and is learned as theirs)
             undoShown = null; userMoved = false
             session.settle()
