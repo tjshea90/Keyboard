@@ -61,9 +61,13 @@ class TypingLearner(
         }
     }
 
+    private var handledFix: InputController.Correction? = null
+
     /** Call AFTER the controller handled the key: a Backspace may just have taken an automatic fix back. */
     fun afterKey() {
         val fix = controller.revertedCorrection ?: return
+        if (fix === handledFix) return                                                                           // the same take-back stays set until the next typed letter: Shift, Enter or a pick must not teach it again
+        handledFix = fix
         if (diary()) log()?.fixUndone(fix.word, fix.typed)
         val g = engine() ?: return
         if (!active()) return
