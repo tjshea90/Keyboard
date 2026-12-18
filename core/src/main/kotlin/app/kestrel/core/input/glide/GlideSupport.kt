@@ -794,7 +794,7 @@ class GlideTyping(
             if (dictionary.isBlocked(word)) return@execute
             personal.add(prev, word, weight, prev2)
             if (guessed != null) personal.addConfusion(guessed, word, guessedWeight) // the keyboard guessed [guessed] and the person meant [word]: a correction
-            if (fromGlide) learnShape(word, weight, guessed != null, afterUndo, pastOf(serial)?.print ?: lastPrint)
+            if (fromGlide) learnShape(word, weight, guessed != null, afterUndo, if (serial > 0) pastOf(serial)?.print else lastPrint)   // (a glide of its own with no shape, or one already dropped from [past], teaches none: [lastPrint] is a LATER glide's)
             // R60: which judge would have put [word] first: the deleted glide's words (it was written again), this glide's (a pick from the strip: a full lesson; only kept: a fifth)
             if (afterUndo) { teachTrust(deletedJudged, word, 1f); deletedJudged = null }
             pastOf(serial)?.judged?.let { j -> if (guessed != null && !afterUndo) teachTrust(j, word, 1f) else if (fromGlide) teachTrust(j, word, JudgeTrust.KEEP * Math.min(1f, weight)) }
@@ -937,6 +937,7 @@ class GlideTyping(
             if (mi >= 0) { lex = m; id = mi } else { val ui = u?.idOf(word) ?: -1; if (ui < 0 || u == null) return@execute; lex = u; id = ui }
             // R48: measured on the path of the glide that gave this word (a later glide may have been decoded since). The habit as it is NOW is taken off that path, so a second lesson from the same glide only adds what is left.
             val own = pastOf(serial)
+            if (serial > 0 && own == null) return@execute      // that glide is no longer remembered: the decoder's path is a later glide's, the thumb must not learn from it
             if (own != null && !d.restorePath(own.xs, own.ys, own.count)) return@execute
             d.learnFrom(lex, id)
             if (own != null) past.lastOrNull()?.let { d.restorePath(it.xs, it.ys, it.count) }          // the working state is the newest glide's again (the glide training's teach() relies on that)
