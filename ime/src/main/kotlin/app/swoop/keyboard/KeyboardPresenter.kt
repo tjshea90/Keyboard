@@ -120,6 +120,7 @@ class KeyboardPresenter(
     /** R59-5: the strip box that takes the last automatic fix back ("↩ teh"), or null when none is shown. */
     private var undoShown: String? = null
     /** The typed word whose automatic fix the person just took back: it is not fixed again, whatever the engine still thinks. */
+    private var noFixSrc: Correction? = null
     private var noFixFor: String? = null
     private var lastShiftTap = Long.MIN_VALUE / 2   // "never": a first tap shortly after boot must not count as a double tap
     private val clock = now
@@ -397,8 +398,8 @@ class KeyboardPresenter(
         emailLearner.afterKey(); saveEmailsIfChanged()
         // R62 (owner 2026-12-17: "it is still not capitalizing the word i"): a fix the person took back stays taken back for that one word only. It used to stay blocked until the box closed, so one Backspace over an
         // "I" left every later "i" in the box small.
-        if (endsWord) noFixFor = null
-        controller.revertedCorrection?.let { noFixFor = it.typed }
+        if (endsWord || key == Key.Go) noFixFor = null
+        controller.revertedCorrection?.let { if (it !== noFixSrc) { noFixSrc = it; noFixFor = it.typed } }       // (once per take-back: Shift or Enter after it must not block the word again)
         if (key == Key.Backspace && controller.strayUndone) view?.armEraseReach()          // R58: the stray letter is gone and the glided word is back: the next tap may reach for erase again
         view?.setShift(controller.shift)
         refreshSuggestions()
