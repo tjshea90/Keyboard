@@ -110,7 +110,7 @@ class GlideSession(
             return
         }
         pendingStart = startsHere
-        pendingShown = if (inSentence && !keyboardsForm && !controller.lastGlideAutoCapital) controller.lastGlide?.word else null      // (R62: a capital from the keyboard's own Shift is not the person's habit)
+        pendingShown = if (inSentence && !keyboardsForm && !controller.lastGlideAutoCapital && controller.shift != ShiftState.LOCK) controller.lastGlide?.word else null      // (R62: a capital from the keyboard's own Shift is not the person's habit)
         pendingWord = best.text; pendingWeight = 1f; pendingGuessed = null; pendingHabitDone = false
         pendingFirst = best.text
         topGuess = best.text

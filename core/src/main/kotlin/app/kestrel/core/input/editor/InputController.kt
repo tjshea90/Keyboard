@@ -659,6 +659,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         val k = before.length - before.trimEnd(' ').length
         val core = before.dropLast(k)
         if (k > 2 || !core.endsWith(old, ignoreCase = true)) return false
+        if (core.length > old.length && core[core.length - old.length - 1].isLetterOrDigit()) return false      // the end of a longer word ("ave" in "save"), not the glided word
         val shown = core.takeLast(old.length)
         val n = old.length + k
         if (!verifyBefore(before.takeLast(n))) return false
@@ -938,7 +939,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     private fun fixLoneI(): Boolean {
         if (!pronounKind() || (selStart >= 0 && selStart != selEnd) || composing != null) return false
         val w = wordBeforeCursor() ?: return false
-        if (!isPronounI(w) || w[0] != 'i') return false
+        if (!isPronounI(w) || w[0] != 'i' || w == keepAsTyped) return false      // (a small i the person took back with Backspace stays small)
         val at = before.length - w.length
         val prev = if (at > 0) before[at - 1] else null
         if (prev != null && !prev.isWhitespace() && prev !in PRONOUN_OPENERS) return false
