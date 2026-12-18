@@ -99,7 +99,7 @@ class GlideSession(
         }
         val best = cands[0]
         retypeWatch = false                       // a new glide: its own confirmation handles the deleted one
-        revisePrevious(best.text)                 // R26a: the word this glide gives may show that the glided word before it was a look-alike
+        val revised = revisePrevious(best.text)   // R26a: the word this glide gives may show that the glided word before it was a look-alike
         confirmPrevious()                         // the glide before this one stays: learn from it first (one thread, in order)
         val startsHere = controller.nextWordStartsSentence()
         val inSentence = !startsHere
@@ -114,8 +114,9 @@ class GlideSession(
         pendingWord = best.text; pendingWeight = 1f; pendingGuessed = null; pendingHabitDone = false
         pendingFirst = best.text
         topGuess = best.text
-        pendingPrev = prev; pendingPrev2 = prev2
-        prevAll = cands + res.more; prevLm = res.lm; prevCtx = prev; pendingSerial = res.serial; pendingRevised = false
+        val before = revised ?: prev              // (the word before is the one that is NOW on screen: the revised one, not the first guess it replaced)
+        pendingPrev = before; pendingPrev2 = prev2
+        prevAll = cands + res.more; prevLm = res.lm; prevCtx = before; pendingSerial = res.serial; pendingRevised = false
         glidedNow = best.text; glidedAt = now()
         show(cands.map { it.text })
     }
@@ -126,15 +127,15 @@ class GlideSession(
      * (the same swap as picking it in the strip). On 6 000+ real swipes: of every 100 words, about one was fixed for each 0.1 that was spoiled. Only when the glided word is still the last thing typed, the
      * person did not choose or retype it, and the engine knows the new word. What is learned for the word before is then the fixed word, not the first guess.
      */
-    private fun revisePrevious(nextWord: String) {
-        if (!reviseBefore) return
-        val old = pendingWord ?: return
-        if (pendingWeight != 1f || afterUndo || old != topGuess || controller.lastGlide == null) return
-        val g = engine() ?: return
+    private fun revisePrevious(nextWord: String): String? {
+        if (!reviseBefore) return null
+        val old = pendingWord ?: return null
+        if (pendingWeight != 1f || afterUndo || old != topGuess || controller.lastGlide == null) return null
+        val g = engine() ?: return null
         val all = prevAll
-        if (all.size < 2 || all[0].text != old) return
-        val lnP = g.nextWordLnProbs(all.map { it.text }, nextWord, prevCtx) ?: return
-        val oldLn = g.contextLn(old, null, null) ?: return                                  // R40: the weight of the word on screen (unknown: nothing is changed)
+        if (all.size < 2 || all[0].text != old) return null
+        val lnP = g.nextWordLnProbs(all.map { it.text }, nextWord, prevCtx) ?: return null
+        val oldLn = g.contextLn(old, null, null) ?: return null                                  // R40: the weight of the word on screen (unknown: nothing is changed)
         var best = 0; var bestTotal = all[0].score + prevLm * lnP[0]; val first = bestTotal
         var refused = false
         for (i in 1 until all.size) {
@@ -145,12 +146,13 @@ class GlideSession(
             if (newLn == null || (guardRevisions && !CorrectionGuard.allows(oldLn, newLn, g.pairLn(old, nextWord), g.pairLn(all[i].text, nextWord)))) { if (t - first > REVISE_MARGIN) refused = true; continue }
             bestTotal = t; best = i
         }
-        if (best == 0 || bestTotal - first <= REVISE_MARGIN) { if (refused) g.stats.onReviseRefused(); return }
+        if (best == 0 || bestTotal - first <= REVISE_MARGIN) { if (refused) g.stats.onReviseRefused(); return null }
         val w = all[best].text
-        if (!controller.swapGlide(w)) return
+        if (!controller.swapGlide(w)) return null
         pendingWord = w; pendingGuessed = null; topGuess = w; pendingRevised = true; glidedNow = w
         pendingShown = if (pendingShown != null) controller.lastGlide?.word else null
         g.stats.onRevised()
+        return w
     }
 
     /** True while the strip shows the guesses of a glide (a tap on one replaces the glided word). */
