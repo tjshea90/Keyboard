@@ -2015,3 +2015,7 @@
 > - A fresh glide-training recording from the tablet, in portrait and landscape at normal speed, attached as a file and not pasted. It's the only way the tuning and layout checks can use real tablet data.
 > - After a day of use, the numbers from the keyboard's Diagnostics screen.
 <!-- sha:534e16c1e41c -->
+
+## 2026-12-18T18:33:01Z
+> The core tests are still running in the background. I'll look at the result when it finishes.
+<!-- sha:7cabb834d2ca -->
