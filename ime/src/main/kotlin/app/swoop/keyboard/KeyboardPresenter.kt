@@ -8,6 +8,7 @@ import app.kestrel.core.input.ImeLayout
 import app.kestrel.core.input.Key
 import app.kestrel.core.input.editor.FieldKind
 import app.kestrel.core.input.editor.InputController
+import app.kestrel.core.input.editor.Correction
 import app.kestrel.core.input.glide.EmojiMap
 import app.kestrel.core.input.glide.GlideResult
 import app.kestrel.core.input.glide.GlideSession
