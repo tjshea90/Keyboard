@@ -3,6 +3,7 @@ package app.kestrel.core.input.glide
 import app.kestrel.core.input.Key
 import app.kestrel.core.input.editor.FieldKind
 import app.kestrel.core.input.editor.InputController
+import app.kestrel.core.input.editor.Correction
 import app.kestrel.core.input.editor.ShiftState
 
 /**
@@ -61,7 +62,7 @@ class TypingLearner(
         }
     }
 
-    private var handledFix: InputController.Correction? = null
+    private var handledFix: Correction? = null
 
     /** Call AFTER the controller handled the key: a Backspace may just have taken an automatic fix back. */
     fun afterKey() {
