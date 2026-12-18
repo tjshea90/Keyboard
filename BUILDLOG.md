@@ -48,3 +48,4 @@
 | swoop-v0.7.0-alpha36 | code 47 | 2026-12-17T02:21Z | R61: tapping into the middle of a sentence no longer turns on a capital (the text before the cursor decides, as Gboard does)
 | swoop-v0.7.0-alpha37 | code 48 | 2026-12-17T20:46Z | Fixes wrong capitals after tapping into a sentence and the word i staying small
 | swoop-v0.7.0-alpha38 | code 49 | 2026-12-18T18:58Z | Audit fixes: glide learning uses the right glide shape and revised word, typed correction after a deleted glide learned, take-back learned once, caps-lock glides and small i respected
+| swoop-v0.7.0-alpha39 | code 50 | 2026-12-18T19:25Z | Clear all in the clipboard also empties the Android clipboard, so the last copy can no longer be pasted
