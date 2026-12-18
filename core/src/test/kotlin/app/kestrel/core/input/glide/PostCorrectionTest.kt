@@ -50,6 +50,8 @@ class PostCorrectionTest {
         val pm = PersonalModel.parse(e.saved.last())
         assertTrue(pm.weightOf("from") > 0f)
         assertEquals(0f, pm.weightOf("form"), 0f)
+        assertTrue("the pair learned is the fixed word, not the first guess", pm.pairProb("from", "the") > 0f)      // audit M2
+        assertEquals(0f, pm.pairProb("form", "the"), 0f)
     }
 
     @Test fun nothingChangesWithoutEvidenceFromTheNextWord() {

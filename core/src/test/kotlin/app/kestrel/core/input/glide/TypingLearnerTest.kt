@@ -109,6 +109,14 @@ class TypingLearnerTest {
         assertTrue("so it is a known word now", Suggester.suggest(LexiconFile.read(LexiconFile.build(listOf(LexiconFile.Entry("the", 9_000_000L), LexiconFile.Entry("zzfiller", 500_000_000_000L)), emptyList())), m, keys, "teh", null, null).typedKnown)
     }
 
+    @Test fun aTakenBackFixIsLearnedOnceEvenWhenMoreKeysFollowBeforeTheNextLetter() {      // audit M5: Shift / Enter / a pick kept the take-back set and taught it again
+        val e = Env(); e.type("teh"); e.key(Key.Ch(" "), fix = "the")
+        e.key(Key.Backspace)
+        assertEquals(2f, e.model().weightOf("teh"), 0.01f)
+        e.learner.afterKey(); e.learner.afterKey()
+        assertEquals("the same take-back is not taught again", 2f, e.model().weightOf("teh"), 0.01f)
+    }
+
     @Test fun anAutomaticFixUndoneFromTheStripPutsTheTypedWordBackAndIsLearned() {        // owner 2026-12-16 (R59-5)
         val e = Env(); e.type("Hi teh"); e.key(Key.Ch(" "), fix = "the")
         assertEquals("Hi the ", e.rig.text)
