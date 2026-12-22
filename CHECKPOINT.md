@@ -1,13 +1,13 @@
 # CHECKPOINT 1964 — read me first, then TASKS.md
 
-**Written:** 2026-12-18T19:26:14Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/swoop-clear-clipboard` · **builds on:** `1c9a9f36` (this checkpoint is the commit after it)
+**Written:** 2026-12-22T10:10:00Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/speed-profile` (from `claude/swoop-clear-clipboard`) · **builds on:** `1c9a9f36` (this checkpoint is the commit after it)
 
 ## Just done
-R63 released: swoop-v0.7.0-alpha39 (code 50), run 50368642782 green (unit tests + lint + build + signed APK).
+R64: the speed profile (TASKS.md, last block): written, tested on emulators, version bumped to 0.7.0-alpha40 (code 51). Files: tools/SpeedProfile.java, gradle/speed-profile.gradle, ime/.../SpeedUp.java, FreshStart.kt, KeysService (window shown/hidden), SetupActivity, Diagnostics, manifest, tools/verify-apk.sh.
 
 ## Do this next
-Nothing left for R63. Not tried on a device yet: on the tablet/phone copy text, open the clipboard panel, press Clear all, then long-press Paste in any app: nothing should paste.
+One fresh review of `git diff c347e76..HEAD`, fix what is real, then dispatch android.yml on this branch with full_build=true and a note; when green: `bash tools/record-release.sh swoop-v0.7.0-alpha40 "note"`. Check BUILDLOG.md and the Releases first: never ship a tag twice.
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
