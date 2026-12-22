@@ -58,6 +58,7 @@ class TrainingActivity : Activity(), Practice.Sink {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(settingsTheme(Settings(this).theme))
         super.onCreate(savedInstanceState)
+        FreshStart.hold(true)                                                                      // no restart after an update while the glides are only in memory
         title = getString(R.string.training_title)
         st = Settings(this)
         u = Ui(this, st.accentColor, st.theme)
@@ -92,6 +93,7 @@ class TrainingActivity : Activity(), Practice.Sink {
     }
 
     override fun onPause() { if (Practice.sink === this) Practice.sink = null; super.onPause() }
+    override fun onDestroy() { FreshStart.hold(false); super.onDestroy() }
 
     /** Android 12 and older (the tablet): the back key. Android 13 and newer (the phone) call the callback registered in [onCreate] instead, predictive back included. */
     @Suppress("OVERRIDE_DEPRECATION")

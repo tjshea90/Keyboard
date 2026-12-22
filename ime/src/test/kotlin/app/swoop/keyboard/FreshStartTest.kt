@@ -55,7 +55,20 @@ class FreshStartTest {
     @Test fun anOpenScreenOfOursIsNotTakenAway() {
         importance = RunningAppProcessInfo.IMPORTANCE_FOREGROUND
         FreshStart.want(app); pass(120); assertEquals(0, ends)
-        importance = RunningAppProcessInfo.IMPORTANCE_CACHED; pass(30); assertEquals(1, ends)
+        importance = RunningAppProcessInfo.IMPORTANCE_CACHED; pass(15); assertEquals("it closed only just now: an import may still be running", 0, ends)
+        pass(30); assertEquals(1, ends)
+    }
+
+    @Test fun aGlideTrainingIsNotTakenAwayAlsoBehindAnotherApp() {
+        val training = Robolectric.buildActivity(TrainingActivity::class.java).setup()
+        FreshStart.want(app); training.pause().stop(); pass(300); assertEquals("its glides are only in memory", 0, ends)
+        training.destroy(); pass(6); assertEquals(1, ends)
+    }
+
+    @Test fun theServiceSaysWhenTheKeyboardIsOnTheScreen() {
+        val s = Robolectric.setupService(KeysService::class.java)
+        s.onWindowShown(); FreshStart.want(app); pass(60); assertEquals("in use", 0, ends)
+        s.onWindowHidden(); pass(6); assertEquals(1, ends)
     }
 
     @Test fun withoutACompileTheKeyboardNeverRestarts() {

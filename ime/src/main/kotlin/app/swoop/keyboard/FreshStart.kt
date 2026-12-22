@@ -25,14 +25,17 @@ class UpdatedReceiver : BroadcastReceiver() {
 }
 
 /**
- * One restart of the keyboard's process, asked for after [SpeedUp] compiled the app. It waits until nobody sees the keyboard or one of its screens, so nothing disappears under a finger; everything
- * learned was saved when the keyboard went away. Android starts the keyboard again by itself, about a second later, as it does after every update.
+ * One restart of the keyboard's process, asked for after [SpeedUp] compiled the app. It waits until nobody sees the keyboard or one of its screens, so nothing disappears under a finger; what was
+ * learned is saved when the keyboard goes away (at most the very last glided word is not learned yet). Android starts the keyboard again by itself, as it does after every update: about a second later
+ * when a text box has used it since the update, else with the next text box.
  */
 object FreshStart {
     private const val QUIET_MS = 4_000L
     private val main = Handler(Looper.getMainLooper())
     private var app: Context? = null
     private var shown = false
+    private var held = 0
+    private var ours = false                                    // one of our screens was open at the last look
     private val attempt = Runnable { attempt() }
     /** What Android thinks of this process, and how it ends (tests put their own here). */
     internal var importance: () -> Int = { ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }.importance }
@@ -44,17 +47,21 @@ object FreshStart {
     /** The keyboard came on the screen or went away (UI thread). */
     fun keyboardShown(on: Boolean) { shown = on; look() }
 
-    private fun look() { main.removeCallbacks(attempt); if (app != null && !shown) main.postDelayed(attempt, QUIET_MS) }
+    /** A Glide training is open, on the screen or behind another app: its glides, up to twenty minutes of them, are only in memory (UI thread). */
+    fun hold(on: Boolean) { held += if (on) 1 else -1; look() }
+
+    private fun look() { main.removeCallbacks(attempt); if (app != null && !shown && held == 0) main.postDelayed(attempt, QUIET_MS) }
 
     private fun attempt() {
         val c = app ?: return
-        if (shown) return                                       // the next time the keyboard goes away
-        if (importance() < ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) { main.postDelayed(attempt, QUIET_MS * 5); return }      // one of our screens is open (a hidden keyboard counts as VISIBLE at most)
+        if (shown || held != 0) return                          // the next time the keyboard goes away, or the training ends
+        val open = importance() < ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE      // one of our screens is open (a hidden keyboard counts as VISIBLE at most)
+        if (open || ours) { ours = open; main.postDelayed(attempt, QUIET_MS * 5); return }      // ... or closed only just now: an import it started may still be running
         app = null
         CrashGuard(FileStore(File(c.filesDir, "crash_guard.txt")), { SystemClock.elapsedRealtime() }).healthy()       // a start on purpose is not a crash
         Log.i("SpeedUp", "fresh start with the compiled code")
         Io.exec { end() }                                       // after everything that still waits to be written
     }
 
-    internal fun resetForTest() { main.removeCallbacks(attempt); app = null; shown = false }
+    internal fun resetForTest() { main.removeCallbacks(attempt); app = null; shown = false; held = 0; ours = false }
 }
