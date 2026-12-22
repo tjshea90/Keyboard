@@ -1,13 +1,13 @@
 # CHECKPOINT 1964 — read me first, then TASKS.md
 
-**Written:** 2026-12-22T10:10:00Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Written:** 2026-12-22T10:40:00Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
 **Branch:** `claude/speed-profile` (from `claude/swoop-clear-clipboard`) · **builds on:** `1c9a9f36` (this checkpoint is the commit after it)
 
 ## Just done
-R64: the speed profile (TASKS.md, last block): written, tested on emulators, version bumped to 0.7.0-alpha40 (code 51). Files: tools/SpeedProfile.java, gradle/speed-profile.gradle, ime/.../SpeedUp.java, FreshStart.kt, KeysService (window shown/hidden), SetupActivity, Diagnostics, manifest, tools/verify-apk.sh.
+R64 released: swoop-v0.7.0-alpha40 (code 51), run 51033105327 green: the speed profile (TASKS.md, last block). The newest line is this branch, `claude/speed-profile`.
 
 ## Do this next
-One fresh review of `git diff c347e76..HEAD`, fix what is real, then dispatch android.yml on this branch with full_build=true and a note; when green: `bash tools/record-release.sh swoop-v0.7.0-alpha40 "note"`. Check BUILDLOG.md and the Releases first: never ship a tag twice.
+Nothing left for R64. Not tried on a device yet: after the update, does the first use of the keyboard feel quicker; Setup > Diagnostics says "speed: the whole app is compiled" (on the tablet after the keyboard was closed once for a few seconds).
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
