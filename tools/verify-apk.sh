@@ -89,6 +89,11 @@ for f in futo_encoder.bin futo_decoder.bin futo-swipe-LICENSE.md; do
   [ "${HAVE:-0}" -ge 1 ] && ok "assets/glide/$f is in the APK" || bad "assets/glide/$f is missing from the APK (the FUTO licence requires its text to ship with the weights)"
 done
 
+# KB-700: a release carries the speed profile of the WHOLE app for the phone (Android compiles from it while it installs) and for the tablet (SpeedUp), made from exactly these dex files.
+if [ "$CERT" -eq 1 ] && command -v java >/dev/null 2>&1; then
+  if SP="$(java tools/SpeedProfile.java check "$APK" 2>&1)"; then ok "$SP"; else bad "speed profile: $SP"; fi
+fi
+
 [ "$FAILS" -eq 0 ] && { echo "  OK    $(basename "$APK") passed all checks"; exit 0; }
 echo "  $FAILS check(s) failed - do not publish or install $(basename "$APK")."
 exit 1

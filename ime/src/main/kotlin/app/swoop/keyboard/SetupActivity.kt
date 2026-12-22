@@ -50,6 +50,7 @@ class SetupActivity : Activity() {
                     .setPositiveButton(yes) { _, _ -> result(true) }.setNegativeButton(no) { _, _ -> result(false) }.show()
             }
         })
+        if (SpeedUp.needed(this)) { val app = applicationContext; SpeedUp.later(app) { compiled -> if (compiled) FreshStart.want(app) } }     // a first install: nothing of ours runs before this screen does
         flow.onLearnedChanged = { refreshLearned() }                                                // R55: after a forget or an import has really landed (it used to refresh before the person even confirmed)
         build()
         // R24a: the emulator check (net-probe) starts THIS exported screen with probe=true and it hands on to the Diagnostics connection test; a debug build only

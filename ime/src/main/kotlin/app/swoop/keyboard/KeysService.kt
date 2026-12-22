@@ -156,7 +156,8 @@ class KeysService : InputMethodService() {
 
     /** The keyboard goes away (Back, another app): what was learned is handed to the disk thread now (R55: written there within moments, not between glides), so a later kill of the process loses nothing. */
     override fun onFinishInputView(finishingInput: Boolean) { presenter.saveLearned(); presenter.inputViewFinished(); super.onFinishInputView(finishingInput) }
-    override fun onWindowHidden() { presenter.saveLearned(); presenter.inputViewFinished(); super.onWindowHidden() }
+    override fun onWindowShown() { super.onWindowShown(); FreshStart.keyboardShown(true) }
+    override fun onWindowHidden() { presenter.saveLearned(); presenter.inputViewFinished(); super.onWindowHidden(); FreshStart.keyboardShown(false) }
     override fun onDestroy() { presenter.saveLearned(); main.removeCallbacksAndMessages(null); try { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).removePrimaryClipChangedListener(clipListener) } catch (_: Exception) { }; super.onDestroy() }
 
     /** Android tells us every selection change, ours and everybody else's; the controller tells them apart (plan 6.4). */

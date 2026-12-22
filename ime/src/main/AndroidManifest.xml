@@ -78,6 +78,15 @@
             android:label="@string/receive_label"
             android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
 
+        <!-- Android tells the updated app itself, and only it, that it was replaced: the new version is compiled at once (SpeedUp). NOT exported. -->
+        <receiver
+            android:name=".UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
     </application>
 
 </manifest>

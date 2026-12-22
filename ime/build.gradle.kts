@@ -99,6 +99,9 @@ dependencies {
     testImplementation(libs.robolectric)
 }
 
+// Speed profile: Android compiles the whole keyboard when it is installed (see the script and tools/SpeedProfile.java); no library is added.
+apply(from = rootProject.file("gradle/speed-profile.gradle"))
+
 // Robolectric downloads its Android framework jar at test time; the sandbox's Maven Central route is the Google-hosted mirror.
 tasks.withType<Test>().configureEach {
     systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
