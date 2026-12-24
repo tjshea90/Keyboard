@@ -157,6 +157,9 @@ class R65HandLab {
     /** Round 2: the better first look ([GlideParams.quickPool]) in the whole decoder, with the softer ends and limits of round 1 ("base"). */
     @Test fun round2() = recall(2)
 
+    /** Round 4: around the numbers switched on after round 2 (is the second look at rare answers still worth its time, is the language or the network worth more or less now), and what a decode costs. */
+    @Test fun round4() = recall(4)
+
     private fun recall(round: Int) {
         assumeTrue("set REAL_SWIPES=1 R60=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R60") == "1")
         val its = items(); val top = (0 until lex.size).sortedByDescending { lex.logProb(it) }.take(3000).toHashSet()
@@ -188,7 +191,12 @@ class R65HandLab {
                 "look 1200 > 200, shape x.7" to { val g = q(200, 1200)(); tweak(g, "shapeW" to g.shapeW * .7f) }, "look 1200 > 200, shape x1.4" to { val g = q(200, 1200)(); tweak(g, "shapeW" to g.shapeW * 1.4f) },
                 "look 1200 > 200, length x.6" to q(200, 1200, "lengthW" to .6f), "look 1200 > 200, length x1.5" to q(200, 1200, "lengthW" to 1.5f), "look 1200 > 200, visitCap 8" to q(200, 1200, "visitCap" to 8f),
                 "look 1200 > 200, ends and shift as shipped" to q(200, 1200, "endW" to 3f, "biasW" to 3f), "look 1200 > 200, endW 1, biasW 1" to q(200, 1200, "endW" to 1f, "biasW" to 1f), "look 1200 > 200, limits as shipped" to q(200, 1200, "maxPerLetter" to 3.4f, "rareMaxPerLetter" to 1.1f))
-            for ((name, p) in if (round == 2) cfg2 else cfg) {
+            fun pt(rescue: Float = GlideParams.DEFAULT_RESCUE_BELOW, lmMin: Float = .45f, lmMax: Float = 1.2f, rareW: Float = 1f, vararg t: Pair<String, Float>) = tweak(GlideParams.forPitchDp(keys.pitchDp, rescueBelow = rescue, lmMin = lmMin, lmMax = lmMax, rareW = rareW), *t)
+            val cfg4 = listOf<Pair<String, () -> GlideParams>>("alpha40" to { GlideParams.forPitchDp(keys.pitchDp, r65 = false) }, "R65" to { pt() }, "R65, no second look at rare answers" to { pt(-100f) },
+                "R65, keep 150" to { ints(pt(-100f), "keep" to 150) }, "R65, keep 300" to { ints(pt(-100f), "keep" to 300) }, "R65, pool 800" to { ints(pt(-100f), "quickPool" to 800) }, "R65, pool 1600" to { ints(pt(-100f), "quickPool" to 1600) },
+                "R65, lmMin .35" to { pt(-100f, lmMin = .35f) }, "R65, lmMin .6" to { pt(-100f, lmMin = .6f) }, "R65, lmMax 1.6" to { pt(-100f, lmMax = 1.6f) }, "R65, lmMax .9" to { pt(-100f, lmMax = .9f) }, "R65, lmA 1.1" to { pt(-100f, t = arrayOf("lmA" to 1.1f)) }, "R65, lmA 2" to { pt(-100f, t = arrayOf("lmA" to 2f)) },
+                "R65, rare x.6" to { pt(-100f, rareW = .6f) }, "R65, rare x1.5" to { pt(-100f, rareW = 1.5f) }, "R65, endW 2" to { pt(-100f, t = arrayOf("endW" to 2f)) }, "R65, biasW 2.2" to { pt(-100f, t = arrayOf("biasW" to 2.2f)) }, "R65, biasKeep 80" to { ints(pt(-100f), "biasKeep" to 80) })
+            for ((name, p) in when (round) { 4 -> cfg4; 2 -> cfg2; else -> cfg }) {
                 val decs = ThreadLocal.withInitial { GlideDecoder(keys, p()) }; val t0 = System.nanoTime()
                 val rs = its.indices.map { i -> pool.submit(Callable {
                     val it = its[i]; val (xs, ys) = paths[i]; val d = decs.get()
@@ -196,6 +204,12 @@ class R65HandLab {
                     Row(FloatArray(cs.size) { k -> cs[k].score }, FloatArray(cs.size) { k -> cs[k].prior }, d.lastLm, IntArray(cs.size) { k -> letters(cs[k].text).size }, FloatArray(cs.size) { k -> val w = letters(cs[k].text); if (em == null || w.isEmpty()) -300f else Ctc.logP(em, 26, w, 32) },
                         BooleanArray(cs.size) { k -> String(GlideLetters.keyOf(cs[k].text)) == it.key }, it.lexId in top, lex.logProb(it.lexId), FloatArray(cs.size) { k -> val id = lex.idOf(cs[k].text.lowercase()); if (id < 0) -25f else lex.logProb(id) })
                 }) }.map { it.get() }
+                if (round == 4) {                                                       // one thread, the decode alone: how long it takes on average, for the slowest hundredth and at worst
+                    val d = GlideDecoder(keys, p()); val ms = DoubleArray(2000); for (r in 0..1) for (i in 0 until 2000) { val it = its[i * 4 % its.size]; val (xs, ys) = paths[i * 4 % its.size]; val a = System.nanoTime(); d.decode(xs, ys, xs.size, listOf<GlideLexicon>(lex), it.prev, 40, it.prev2); ms[i] = (System.nanoTime() - a) / 1e6 }
+                    ms.sort(); println("R60 ${h.name} | %-34s time %.2f ms a glide, slowest hundredth %.2f, worst %.2f".format(name, ms.average(), ms[1980], ms[1999]))
+                    for (w in floatArrayOf(2f, 1.4f, 1f)) println("R60 ${h.name} | %-34s   40 words, w %.1f, gate 3.5 %s".format(name, w, evalPool(rs, 40, w, 3.5f)))
+                    continue
+                }
                 fun at(k: Int) = 100.0 * rs.count { r -> (0 until minOf(k, r.hit.size)).any { r.hit[it] } } / rs.size
                 println("R60 ${h.name} | %-34s meant word in 5 %.2f  40 %.2f  100 %.2f  400 %.2f  (list %.0f words, %.0f s)".format(name, at(5), at(40), at(100), at(400), rs.map { it.score.size }.average(), (System.nanoTime() - t0) / 1e9))
                 println("R60 ${h.name} | %-34s   no network          %s".format(name, evalPool(rs, 40, 0f, 0f)))

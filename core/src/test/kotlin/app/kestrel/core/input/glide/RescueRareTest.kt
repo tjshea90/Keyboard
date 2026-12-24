@@ -30,7 +30,10 @@ class RescueRareTest {
 
     private fun first(dec: GlideDecoder, p: Path, prev: String? = null) = dec.decode(p.xs, p.ys, p.xs.size, listOf(lex), prev, 5).firstOrNull()?.text
 
-    private fun old(keys: GlideKeys) = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp, rescueBelow = -100f))
+    /** The decoder as it was before R42: the strict limits and prices of then, no second look. */
+    private fun old(keys: GlideKeys) = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp, rescueBelow = -100f, r65 = false))
+    /** Today's decoder without the second look. */
+    private fun once(keys: GlideKeys) = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp, rescueBelow = -100f))
     private fun shipped(keys: GlideKeys) = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp))
 
     @Test fun theRescueIsOnInWhatShips() {

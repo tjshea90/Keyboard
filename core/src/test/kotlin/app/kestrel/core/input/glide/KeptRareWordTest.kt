@@ -38,8 +38,9 @@ class KeptRareWordTest {
         val s = GlideSession(rig.c, { engine }, { clock }, hold = 0)
         val sim = GestureSim(keys, Random(5))
         init { engine.prepare(keys, null, null); assertTrue(engine.ready); s.ui = object : GlideSession.Ui { override fun showCandidates(words: List<String>) {}; override fun clearCandidates() {}; override fun showNoWord() {} } }
-        fun glide(word: String) {
-            val p = sim.path(word, none)!!
+        /** [left]: the finger starts this many key widths left of the first letter (R65: so "save" is no neighbour of a clean "ave" for the decoder alone; in the app the network settles that). */
+        fun glide(word: String, left: Float = 0f) {
+            val p = sim.path(word, none)!!; for (i in p.xs.indices) p.xs[i] -= left * keys.pitch * Math.max(0f, 1f - 3f * i / p.xs.size)
             val (prev2, prev) = s.context(); s.glideLifted(); s.beforeKey(Key.Ch("~glide"))
             var res: GlideResult? = null
             engine.decode(p.xs, p.ys, p.xs.size, prev, prev2) { res = it }
@@ -87,9 +88,9 @@ class KeptRareWordTest {
 
     @Test fun pickingTheMeantWordTakesTheWrongOneBack() {
         val e = Env()
-        repeat(3) { e.glide("ave"); e.space() }
+        repeat(3) { e.glide("ave", left = 0.5f); e.space() }
         val before = e.engine.contextLn("ave", null, null)!!
-        e.glide("ave")                                       // a fourth ave, and this time the strip is used: and is picked
+        e.glide("ave", left = 0.5f)                                       // a fourth ave, and this time the strip is used: and is picked
         assertTrue(e.s.pick("and")); e.space()
         val after = e.engine.contextLn("ave", null, null)!!
         assertTrue("ave is less likely after the correction than before ($after vs $before)", after < before)
