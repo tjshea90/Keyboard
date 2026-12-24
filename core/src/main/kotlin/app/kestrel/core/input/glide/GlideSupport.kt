@@ -807,7 +807,9 @@ class GlideTyping(
             ensurePersonal(); ensureDictionary()
             if (dictionary.isBlocked(word)) return@execute
             personal.add(prev, word, weight, prev2)
-            if (guessed != null) personal.addConfusion(guessed, word, guessedWeight) // the keyboard guessed [guessed] and the person meant [word]: a correction
+            // the keyboard guessed [guessed] and the person meant [word]: a correction. R65-2: a word written in the place of an ERASED one is only taken for what that glide meant when the glide could have been it
+            // (people also erase a right word to say something else); [retyped] always asked this
+            if (guessed != null && (!afterUndo || deletedFits(word))) personal.addConfusion(guessed, word, guessedWeight)
             if (fromGlide) learnShape(word, weight, guessed != null, afterUndo, if (serial > 0) pastOf(serial)?.print else lastPrint)   // (a glide of its own with no shape, or one already dropped from [past], teaches none: [lastPrint] is a LATER glide's)
             // R60: which judge would have put [word] first: the deleted glide's words (it was written again), this glide's (a pick from the strip: a full lesson; only kept: a fifth)
             if (afterUndo) { teachTrust(deletedJudged, word, 1f); deletedJudged = null }
@@ -829,13 +831,15 @@ class GlideTyping(
         if (afterUndo) shapeOfDeleted(word)
     }
 
+    /** True when the deleted glide could have been drawn for [word], or when its shape is not known. */
+    private fun deletedFits(word: String): Boolean { val dp = deletedPrint ?: return true; val ideal = Fingerprint.ofWord(word, keys ?: return true) ?: return true; return Fingerprint.distance(ideal, dp) <= FIT_D }
+
     /** The deleted glide's shape is [word]'s too when the word could have been drawn like that (the straight line through its letters is not far from it). */
     private fun shapeOfDeleted(word: String): Boolean {
         val dp = deletedPrint ?: return false
+        val fits = keys?.let { Fingerprint.ofWord(word, it) } != null && deletedFits(word)
         deletedPrint = null; deletedGuess = null
-        val k = keys ?: return false
-        val ideal = Fingerprint.ofWord(word, k) ?: return false
-        if (Fingerprint.distance(ideal, dp) > FIT_D) return false
+        if (!fits) return false
         personal.patterns.add(word, dp, 3f); personal.patterns.contradict(word, dp, 2f)
         return true
     }

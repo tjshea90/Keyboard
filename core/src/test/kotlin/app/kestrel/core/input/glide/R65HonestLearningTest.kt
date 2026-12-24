@@ -17,7 +17,7 @@ import java.util.concurrent.Executor
 class R65HonestLearningTest {
     private val keys = GlideEval.keysFor(564f, 160f)
     private var clock = 1_000L
-    private val list = listOf("for" to 900L, "fir" to 300L, "fur" to 100L, "hello" to 500L, "world" to 800L, "there" to 700L, "meet" to 600L, "met" to 550L, "him" to 640L, "her" to 660L, "today" to 520L, "we" to 900L, "here" to 610L, "school" to 300L)
+    private val list = listOf("for" to 900L, "fir" to 300L, "fur" to 100L, "hello" to 500L, "world" to 800L, "there" to 700L, "meet" to 600L, "met" to 550L, "him" to 640L, "hum" to 300L, "her" to 660L, "today" to 520L, "we" to 900L, "here" to 610L, "school" to 300L)
 
     private inner class Env(kind: app.kestrel.core.input.editor.FieldKind = app.kestrel.core.input.editor.FieldKind.TEXT, noLearn: Boolean = false) {
         val rig = Rig("", kind = kind, noLearn = noLearn)
@@ -70,26 +70,34 @@ class R65HonestLearningTest {
 
     @Test fun aWordErasedAfterTheNextGlideIsNotLearnedAsKept() {
         val e = Env()
-        e.glide("for"); e.glide("meet"); e.glide("him")
-        e.erase(1)                                    // "him " goes whole
-        e.erase(5)                                    // "meet " letter by letter
+        e.glide("for"); e.glide("him"); e.glide("today")
+        e.erase(1)                                    // "today " goes whole
+        e.erase(4)                                    // "him " letter by letter
         assertEquals("for ", e.rig.text)
-        e.glide("world"); e.glide("here"); e.done()
-        assertEquals("the erased word earned nothing", 0f, e.pm.weightOf("meet"))
-        assertEquals("nor did the pair", 0f, e.pm.pairProb("for", "meet"))
-        assertTrue("the word written instead is learned", e.pm.weightOf("world") >= 1f)
-        assertTrue("and what it was mistaken for", e.pm.confusionWeight("meet", "world") > 0f)
-        assertEquals("the word that only stood in the way is no correction", 0f, e.pm.confusionWeight("him", "world"))
+        e.glide("hum"); e.glide("here"); e.done()
+        assertEquals("the erased word earned nothing", 0f, e.pm.weightOf("him"))
+        assertEquals("nor did the pair", 0f, e.pm.pairProb("for", "him"))
+        assertTrue("the word written instead is learned", e.pm.weightOf("hum") >= 1f)
+        assertTrue("and what it was mistaken for", e.pm.confusionWeight("him", "hum") > 0f)
+        assertEquals("the word that only stood in the way is no correction", 0f, e.pm.confusionWeight("today", "hum"))
         assertTrue(e.numbers(), e.numbers().contains("erased later 1"))
     }
 
     @Test fun aWordErasedWithTheHeldKeyIsNotLearnedAsKept() {
         val e = Env()
-        e.glide("for"); e.glide("meet"); e.glide("him")
+        e.glide("for"); e.glide("him"); e.glide("today")
         e.key(Key.Backspace, word = true); e.key(Key.Backspace, word = true)
         assertEquals("for ", e.rig.text)
+        e.glide("hum"); e.done()
+        assertEquals(0f, e.pm.weightOf("him")); assertTrue(e.pm.confusionWeight("him", "hum") > 0f)
+    }
+
+    @Test fun aRightWordErasedToSaySomethingElseIsNoCorrection() {
+        val e = Env(); e.glide("for"); e.glide("meet"); e.glide("him"); e.key(Key.Backspace, word = true); e.key(Key.Backspace, word = true)
         e.glide("world"); e.done()
-        assertEquals(0f, e.pm.weightOf("meet")); assertTrue(e.pm.confusionWeight("meet", "world") > 0f)
+        assertEquals("a glide of 'meet' cannot have meant 'world'", 0, e.pm.confusionCount); assertTrue(e.pm.weightOf("world") > 0f)
+        val f = Env(); f.glide("hello"); f.key(Key.Backspace); f.glide("there"); f.done()
+        assertEquals(0, f.pm.confusionCount)
     }
 
     @Test fun wordsThatStayAreLearnedAsBefore() {
