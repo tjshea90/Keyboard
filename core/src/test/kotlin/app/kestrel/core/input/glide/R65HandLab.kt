@@ -52,7 +52,7 @@ class R65HandLab {
             Hand("tablet wide, his scatter in dp", 55.5f, 45f, 0.28f, 0.12f))
     }
 
-    class Row(val score: FloatArray, val prior: FloatArray, val lm: Float, val len: IntArray, val lp: FloatArray, val hit: BooleanArray, val everyday: Boolean)
+    class Row(val score: FloatArray, val prior: FloatArray, val lm: Float, val len: IntArray, val lp: FloatArray, val hit: BooleanArray, val everyday: Boolean, val meantLn: Float = 0f, val lnOf: FloatArray = FloatArray(0))
 
     private fun letters(t: String) = IntArray(t.count { it.lowercaseChar() in 'a'..'z' }).also { var i = 0; for (c in t) { val l = c.lowercaseChar(); if (l in 'a'..'z') it[i++] = l - 'a' } }
 
@@ -131,6 +131,64 @@ class R65HandLab {
                 "shapeW x.7" to { val p = prm(); tweak(p, "shapeW" to p.shapeW * 0.7f) }, "shapeW x1.4" to { val p = prm(); tweak(p, "shapeW" to p.shapeW * 1.4f) },
                 "endReach 4.5" to { tweak(prm(), "endReach2" to 4.5f) }, "lengthW .6" to { tweak(prm(), "lengthW" to 0.6f) }, "biasW 1.5" to { tweak(prm(), "biasW" to 1.5f) }, "biasW 5" to { tweak(prm(), "biasW" to 5f) }, "maxPerLetter 5" to { tweak(prm(), "maxPerLetter" to 5f) })
             for ((name, p) in tw) say(name, eval(rows(p), 2f, 1f, 3.5f))
+        }
+        pool.shutdown()
+    }
+
+    /** As [eval], over the first [pool] words only; adds how often a common word came out as a much rarer one (the owner's "ave for and"). */
+    private fun evalPool(rs: List<Row>, pool: Int, w: Float, gate: Float): String {
+        var n = 0; var a1 = 0; var a3 = 0; var en = 0; var e1 = 0; var roc = 0; var asked = 0
+        for (r in rs) {
+            n++; if (r.everyday) en++
+            val m = minOf(r.score.size, pool); if (m == 0) continue
+            val ask = w > 0f && m >= 2 && r.score[0] - r.score[1] < gate; if (ask) asked++
+            val s = if (!ask) r.score else FloatArray(m) { r.score[it] + w * (r.lp[it].coerceAtLeast(-300f) / Math.sqrt(Math.max(r.len[it], 1).toDouble()).toFloat() + r.len[it]) }
+            val ord = (0 until m).sortedByDescending { s[it] }.take(5)
+            val fin = CommonGuard.apply(ord.map { GlideCandidate(it.toString(), s[it], 0f, r.prior[it]) }).map { it.text.toInt() }
+            if (r.hit[fin[0]]) { a1++; if (r.everyday) e1++ } else if (r.meantLn > -8.5f && r.lnOf[fin[0]] < r.meantLn - 4f) roc++
+            if (fin.take(3).any { r.hit[it] }) a3++
+        }
+        return "first %.2f in three %.2f everyday %.2f rare-for-common %d asked %.0f%%".format(100.0 * a1 / n, 100.0 * a3 / n, 100.0 * e1 / maxOf(en, 1), roc, 100.0 * asked / n)
+    }
+
+    /** Where do the words go that are never offered, and what does it cost to offer them? (R65: with his scatter 6.5 % of the words meant are not among the 40 the network is asked about; on the corpus as it is only 2 %.) */
+    @Test fun recall() {
+        assumeTrue("set REAL_SWIPES=1 R60=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R60") == "1")
+        val its = items(); val top = (0 until lex.size).sortedByDescending { lex.logProb(it) }.take(3000).toHashSet()
+        println("R60 R65 recall: ${its.size} real swipes")
+        val pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors())
+        for ((hi, h) in HANDS.withIndex()) {
+            if (hi == 1) continue
+            val keys = keysOf(base, h)
+            val left = keys.cx.min() - keys.keyW / 2f; val topY = keys.cy.min() - keys.keyH / 2f; val ww = keys.cx.max() + keys.keyW / 2f - left; val hh = keys.cy.max() + keys.keyH / 2f - topY
+            val kk = FloatArray(52); for (k in 0 until 26) { kk[2 * k] = (keys.cx[k] - left) / ww; kk[2 * k + 1] = (keys.cy[k] - topY) / hh }
+            val paths = its.mapIndexed { i, it -> lay(it.xs, it.ys, base, h, Random(7919L * hi + i)) }
+            val stacks = ThreadLocal.withInitial { FutoStack.load(enc, decW) }
+            val ems = its.indices.map { i -> pool.submit(Callable { val (xs, ys) = paths[i]; val n = xs.size
+                FutoNet.trajectoryOf(FloatArray(n) { (xs[it] - left) / ww }, FloatArray(n) { (ys[it] - topY) / hh }, its[i].ts, n)?.let { tr -> stacks.get().emissions(tr, kk, 26).copyOf() } }) }.map { it.get() }
+            fun prm(vararg t: Pair<String, Float>) = tweak(GlideParams.forPitchDp(keys.pitchDp), *t)
+            fun ints(p: GlideParams, vararg t: Pair<String, Int>): GlideParams { for ((n, v) in t) { val f = GlideParams::class.java.getDeclaredField(n); f.isAccessible = true; f.setInt(p, v) }; return p }
+            val open = arrayOf("maxPerLetter" to 50f, "rareMaxPerLetter" to 50f); val soft = arrayOf("endW" to 1.5f, "biasW" to 1.5f)
+            val cfg = listOf<Pair<String, () -> GlideParams>>(
+                "shipped" to { prm() }, "no fit limits" to { prm(*open) }, "limit 5, rare 1.1" to { prm("maxPerLetter" to 5f) }, "limit 5, rare 2.2" to { prm("maxPerLetter" to 5f, "rareMaxPerLetter" to 2.2f) },
+                "no limits, endW 1.5" to { prm(*open, "endW" to 1.5f) }, "no limits, endW 1.5, biasW 1.5" to { prm(*open, *soft) }, "no limits, endW 1, biasW 1" to { prm(*open, "endW" to 1f, "biasW" to 1f) },
+                "no limits, soft, keep 800" to { ints(prm(*open, *soft), "keep" to 800) }, "no limits, soft, biasKeep 100" to { ints(prm(*open, *soft), "biasKeep" to 100) },
+                "no limits, soft, visitCap 8" to { prm(*open, *soft, "visitCap" to 8f) }, "no limits, soft, quickEnds .35" to { prm(*open, *soft, "quickEnds" to 0.35f) }, "no limits, soft, reach 5, miss 9" to { prm(*open, *soft, "endReach2" to 5f, "missLimit2" to 9f) },
+                "limit 5, rare 2.2, soft" to { prm("maxPerLetter" to 5f, "rareMaxPerLetter" to 2.2f, *soft) })
+            for ((name, p) in cfg) {
+                val decs = ThreadLocal.withInitial { GlideDecoder(keys, p()) }; val t0 = System.nanoTime()
+                val rs = its.indices.map { i -> pool.submit(Callable {
+                    val it = its[i]; val (xs, ys) = paths[i]; val d = decs.get()
+                    val cs = d.decode(xs, ys, xs.size, listOf<GlideLexicon>(lex), it.prev, 400, it.prev2); val em = ems[i]
+                    Row(FloatArray(cs.size) { k -> cs[k].score }, FloatArray(cs.size) { k -> cs[k].prior }, d.lastLm, IntArray(cs.size) { k -> letters(cs[k].text).size }, FloatArray(cs.size) { k -> val w = letters(cs[k].text); if (em == null || w.isEmpty()) -300f else Ctc.logP(em, 26, w, 32) },
+                        BooleanArray(cs.size) { k -> String(GlideLetters.keyOf(cs[k].text)) == it.key }, it.lexId in top, lex.logProb(it.lexId), FloatArray(cs.size) { k -> val id = lex.idOf(cs[k].text.lowercase()); if (id < 0) -25f else lex.logProb(id) })
+                }) }.map { it.get() }
+                fun at(k: Int) = 100.0 * rs.count { r -> (0 until minOf(k, r.hit.size)).any { r.hit[it] } } / rs.size
+                println("R60 ${h.name} | %-34s meant word in 5 %.2f  40 %.2f  100 %.2f  400 %.2f  (list %.0f words, %.0f s)".format(name, at(5), at(40), at(100), at(400), rs.map { it.score.size }.average(), (System.nanoTime() - t0) / 1e9))
+                println("R60 ${h.name} | %-34s   no network          %s".format(name, evalPool(rs, 40, 0f, 0f)))
+                for (k in intArrayOf(40, 100, 400)) for (g in floatArrayOf(3.5f, 5f, 1e9f)) println("R60 ${h.name} | %-34s   %3d words gate %-5s %s".format(name, k, if (g > 100f) "off" else "$g", evalPool(rs, k, 2f, g)))
+                for (w in floatArrayOf(1.4f, 2.8f)) println("R60 ${h.name} | %-34s   100 words, w %.1f, gate 5 %s".format(name, w, evalPool(rs, 100, w, 5f)))
+            }
         }
         pool.shutdown()
     }

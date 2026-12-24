@@ -1,0 +1,190 @@
+package app.kestrel.core.input.glide
+
+import app.kestrel.core.input.Key
+import app.kestrel.core.input.editor.Rig
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.io.File
+import java.util.Random
+import java.util.concurrent.Callable
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+
+/**
+ * R65 (owner 2026-12-24: "It also doesn't seem to learn very well from my daily typing"). The WHOLE keyboard as it ships ([GlideSession] on a real [app.kestrel.core.input.editor.InputController], the real [GlideTyping] with
+ * the language model and the shape network, everything it learns) used by a person who behaves like one: sees a wrong word at once and picks from the strip or erases and glides again; or sees it a word or two later and erases
+ * back to it; or never sees it. The words before a glide are what really stands in the text, mistakes included. Scored: the first guess of every word the first time it is glided, in the second half of the text.
+ *  - [simulated]: everyday sentences ([EvalCorpus]), made-up strokes laid on the owner's tablet keys with his scatter (R65HandLab.Hand); R60=1, runs anywhere;
+ *  - [real]: the FUTO swipes, session after session as one long stream (REAL_SWIPES=1 R60=1, on GitHub).
+ */
+class R65PersonLab {
+    private val lexBytes by lazy { File("../ime/src/main/assets/glide/en.klx").readBytes() }
+    private val enc by lazy { File("../ime/src/main/assets/glide/futo_encoder.bin").readBytes() }
+    private val decW by lazy { File("../ime/src/main/assets/glide/futo_decoder.bin").readBytes() }
+    private val lex = GlideEval.loadLexicon()
+
+    /** [set]: what this arm changes on a fresh engine. */
+    class Arm(val name: String, val learn: Boolean = true, val hold: Int = GlideSession.HOLD, val params: ((GlideKeys) -> GlideParams)? = null, val set: (GlideTyping) -> Unit = {})
+
+    class Task(val word: String, val before: List<String>, val follows: Boolean, val draw: (Random) -> Triple<FloatArray, FloatArray, FloatArray>)
+
+    class Score { var n = 0; var ok = 0; var top3 = 0; var never = 0; var late = 0; var now = 0; var ms = 0L
+        fun add(o: Score) { n += o.n; ok += o.ok; top3 += o.top3; never += o.never; late += o.late; now += o.now } }
+
+    private fun ln(w: String): Float { val id = lex.idOf(w.lowercase()); return if (id < 0) -25f else lex.logProb(id) }
+    private fun same(f: String, meant: String): Boolean { val a = f.lowercase(); return a == meant || (String(GlideLetters.keyOf(a)) == String(GlideLetters.keyOf(meant)) && ln(a) >= ln(meant) - 1f) }
+
+    private inner class Person(val keys: GlideKeys, val arm: Arm, seed: Long) {
+        val rnd = Random(seed)
+        val rig = Rig("", noLearn = !arm.learn)
+        val engine = GlideTyping({ lexBytes }, Executor { it.run() }, loadShape = { enc }, loadShapeDecoder = { decW }, loadContext = { File("../ime/src/main/assets/glide/en.klm").inputStream().buffered(1 shl 16) }, contextMinFree = 0L, gangOf = { null })
+        var clock = 1_000_000L; var strip: List<String> = emptyList()
+        val s = GlideSession(rig.c, { engine }, { clock }, {}, arm.hold)
+        val learner = TypingLearner(rig.c, { engine }, { clock })
+        init {
+            engine.shapeModel = true
+            engine.prepare(keys, null, null); check(engine.ready)
+            arm.set(engine)
+            arm.params?.let { p -> val d = GlideDecoder(keys, p(keys)); d.personal = engine.personalForTest(); val f = GlideTyping::class.java.getDeclaredField("decoder"); f.isAccessible = true; f.set(engine, d) }
+            s.reviseBefore = false                                                       // (the owner has this switch off)
+            s.ui = object : GlideSession.Ui { override fun showCandidates(words: List<String>) { strip = words }; override fun clearCandidates() { strip = emptyList() }; override fun showNoWord() {} }
+        }
+        fun key(k: Key) { clock += 180; s.beforeKey(k); learner.beforeKey(k); when (k) { Key.Backspace -> rig.c.backspace(); is Key.Ch -> rig.c.type(k.text); else -> {} }; rig.sync(); s.afterKey(k); learner.afterKey() }
+        fun type(t: String) { for (c in t) key(Key.Ch(c.toString())) }
+        fun lastWord() = rig.text.trimEnd().substringAfterLast(' ').substringAfterLast('\n').lowercase()
+
+        fun glide(t: Task): String? {
+            clock += 900
+            val (xs, ys, ts) = t.draw(rnd); val (p2, p1) = s.context()
+            s.glideLifted(); var res: GlideResult? = null
+            engine.decode(xs, ys, xs.size, p1, p2, ts) { res = it }
+            s.onDecoded(res!!, p1, p2); rig.sync()
+            return if (res!!.candidates.isEmpty()) null else lastWord()
+        }
+
+        /** Glides [t]'s word until it stands or the person gives up; false: a wrong word stands and nobody saw it. */
+        fun write(t: Task, sc: Score?, careful: Boolean = false): Boolean {
+            var f = glide(t)
+            if (sc != null) { sc.n++; if (f != null && same(f, t.word)) sc.ok++; if (strip.take(3).any { same(it, t.word) } || (f != null && same(f, t.word))) sc.top3++ }
+            var tries = 0
+            while (f == null || !same(f, t.word)) {
+                if (!careful && tries == 0 && f != null) {
+                    val r = rnd.nextFloat()
+                    if (r > NOW) return false
+                    sc?.let { it.now++ }
+                }
+                if (f != null) {
+                    val inStrip = strip.firstOrNull { same(it, t.word) }
+                    if (inStrip != null && (tries > 0 || rnd.nextFloat() < 0.6f)) { s.pick(inStrip); rig.sync(); return true }
+                    key(Key.Backspace)
+                }
+                if (++tries >= 3) { type(t.word + " "); return true }
+                f = glide(t)
+            }
+            return true
+        }
+
+        fun run(tasks: List<Task>, from: Int): Score {
+            val sc = Score(); var i = 0
+            var wrongAt = -1; var lookBackAt = -1                                        // the word the person will notice later, and when
+            while (i < tasks.size) {
+                val t = tasks[i]
+                if (!t.follows) { wrongAt = -1; lookBackAt = -1; s.settle(); learner.settle(); if (rig.c.before.isNotEmpty()) { key(Key.Ch("\n")) }; for (w in t.before) { rig.c.type(" "); for (c in w) rig.c.type(c.toString()); rig.c.type(" ") }; rig.sync() }
+                val fine = write(t, if (i >= from) sc else null)
+                if (!fine && wrongAt < 0) { if (rnd.nextFloat() < LATE) { wrongAt = i; lookBackAt = i + 1 + rnd.nextInt(2) } else if (i >= from) sc.never++ }
+                i++
+                if (wrongAt >= 0 && (i > lookBackAt || i >= tasks.size || !tasks[i].follows)) {      // looks up, erases back to the wrong word and writes it and what followed again
+                    if (wrongAt >= from) sc.late++
+                    val back = i - wrongAt
+                    for (k in 0 until back) { var guard = 0; val n = rig.text.trimEnd().count { it == ' ' || it == '\n' }; while (guard++ < 30 && rig.text.isNotEmpty() && (rig.text.trimEnd().count { it == ' ' || it == '\n' } >= n && rig.text.trimEnd().isNotEmpty() && !(rig.text.endsWith("\n")))) key(Key.Backspace) }
+                    for (k in wrongAt until i) write(tasks[k], null, careful = true)
+                    wrongAt = -1; lookBackAt = -1
+                }
+            }
+            s.finish(); engine.saveLearned()
+            return sc
+        }
+    }
+
+    private fun tweak(p: GlideParams, vararg set: Pair<String, Float>): GlideParams { for ((n, v) in set) { val f = GlideParams::class.java.getDeclaredField(n); f.isAccessible = true; f.setFloat(p, v) }; return p }
+
+    private fun arms(first: Int = 99): List<Arm> {
+        val all = listOf(
+            Arm("learns nothing", learn = false),
+            Arm("learns at once, weights as in alpha40", hold = 0),
+            Arm("learns late, weights as in alpha40"),
+            Arm("learns late, judge weights never used") { it.personalForTest().trust.lab = 1 },
+            Arm("learns late, judge weights, fair tally") { it.personalForTest().trust.lab = 2 },
+            Arm("late, no weights, no touch plane", params = { GlideParams.forPitchDp(it.pitchDp, touchField = false) }) { it.personalForTest().trust.lab = 1 },
+            Arm("late, no weights, no shapes", params = { tweak(GlideParams.forPitchDp(it.pitchDp), "patGain" to 0f) }) { it.personalForTest().trust.lab = 1 },
+            Arm("late, no weights, no corrections", params = { tweak(GlideParams.forPitchDp(it.pitchDp), "confGain" to 0f) }) { it.personalForTest().trust.lab = 1 })
+        val want = System.getenv("R65_ARMS")?.split(',')?.map { it.trim().toInt() } ?: return all.take(first)
+        return want.map { all[it] }
+    }
+
+    private fun play(title: String, keys: GlideKeys, streams: List<List<Task>>, first: Int = 99) {
+        val pool = Executors.newFixedThreadPool(System.getenv("R65_THREADS")?.toIntOrNull() ?: Runtime.getRuntime().availableProcessors())
+        val jobs = arms(first).map { a -> a to streams.mapIndexed { i, st -> pool.submit(Callable { val p = Person(keys, a, 100L + i); val sc = p.run(st, st.size / 2); sc to p.engine.stats.line() }) } }
+        for ((a, fs) in jobs) {
+            val sum = Score(); var line = ""; for (f in fs) { val (sc, l) = f.get(); sum.add(sc); line = l }
+            println("R60 $title | %-46s first %.2f%%  in three %.2f%%  (n %d; seen at once %d, later %d, never %d)  %s".format(a.name, 100.0 * sum.ok / sum.n, 100.0 * sum.top3 / sum.n, sum.n, sum.now, sum.late, sum.never, Regex("learned weights[^;]*").find(line)?.value ?: ""))
+        }
+        pool.shutdown()
+    }
+
+    @Test fun simulated() {
+        assumeTrue("set R60=1", System.getenv("R60") == "1")
+        val passes = System.getenv("R65_PASSES")?.toIntOrNull() ?: 3; val people = System.getenv("R65_PEOPLE")?.toIntOrNull() ?: 4
+        val base = GlideEval.keysFor()
+        for (h in listOf(R65HandLab.Hand("simulated, his keys and scatter", 37.5f, 39.5f, 0.42f, 0.18f))) {
+            val keys = R65HandLab.keysOf(base, h)
+            val streams = (0 until people).map { u ->
+                val sim = GestureSim(base, Random(31L * u + 5)); val mix = Random(77L + u)
+                val sents = (0 until passes).flatMap { EvalCorpus.sentences.shuffled(java.util.Random(1000L * u + it)) }
+                sents.flatMap { se ->
+                    val ws = se.map { it.lowercase() }; val out = ArrayList<Task>(); var typed = ArrayList<String>()
+                    for ((i, w) in ws.withIndex()) {
+                        if (GlideLetters.keyOf(w).toSet().size < 2) { typed.add(w); continue }
+                        val follows = out.isNotEmpty() && typed.isEmpty() && i > 0
+                        val before = if (follows) emptyList() else ws.subList(maxOf(0, i - 2), i)
+                        val speed = 0.35f + mix.nextFloat() * 0.4f
+                        out.add(Task(w, before, follows) { r ->
+                            val p = sim.path(w, SimNoise.aim(6f))!!
+                            val (xs, ys) = R65HandLab.lay(p.xs, p.ys, base, h, r)
+                            val ts = FloatArray(xs.size); for (k in 1 until ts.size) ts[k] = ts[k - 1] + (Math.hypot((xs[k] - xs[k - 1]).toDouble(), (ys[k] - ys[k - 1]).toDouble()).toFloat() / speed).coerceAtLeast(4f)
+                            Triple(xs, ys, ts)
+                        }); typed = ArrayList()
+                    }
+                    out
+                }
+            }
+            println("R60 ${h.name}: ${streams.size} people, ${streams.sumOf { it.size }} words, scored on the second half")
+            play(h.name, keys, streams)
+        }
+    }
+
+    @Test fun real() {
+        assumeTrue("set REAL_SWIPES=1 R60=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R60") == "1")
+        val base = GlideEval.keysFor(); val ev = RealSwipeEval()
+        val per = ArrayList<List<RealSwipeEval.Item>>()
+        for ((slice, url, off) in listOf(Triple("dev", RealSwipe.DEV_URL, 0L), Triple("dev2", RealSwipe.DEV_URL, 100L), Triple("test", RealSwipe.DEV_URL.replace("dev.jsonl", "test.jsonl"), 0L), Triple("dev3", RealSwipe.DEV_URL, 200L))) {
+            val f = File("build/r46-$slice.jsonl"); if (!f.exists()) println("R60 fetched " + RealSwipe.fetch(url, 12_000_000L, f, off * 1_000_000L) + " bytes for slice $slice")
+            val sw = RealSwipe.read(f); per.add(ev.items(sw, ev.calibrate(sw)).filter { it.ts.size >= 4 }.groupBy { it.session }.values.flatMap { l -> l.sortedBy { it.time } })
+        }
+        for (h in listOf(R65HandLab.HANDS[2], R65HandLab.HANDS[0])) {
+            val keys = R65HandLab.keysOf(base, h)
+            val streams = per.map { items -> items.mapIndexed { i, it ->
+                val b = items.getOrNull(i - 1)
+                val follows = b != null && b.session == it.session && it.prev != null && b.word.lowercase() == it.prev && (it.prev2 == null || it.prev2 == b.prev)
+                Task(it.word.lowercase(), if (follows) emptyList() else listOfNotNull(it.prev2, it.prev), follows) { r -> val (xs, ys) = R65HandLab.lay(it.xs, it.ys, base, h, r); Triple(xs, ys, it.ts) }
+            } }
+            println("R60 real, ${h.name}: ${streams.size} long streams, ${streams.sumOf { it.size }} swipes (${streams.sumOf { l -> l.count { it.follows } }} follow the one before in a sentence), scored on the second half")
+            play("real, ${h.name}", keys, streams, 5)
+        }
+    }
+
+    private companion object {
+        /** Of 100 wrong words: seen at once; of the rest: seen a word or two later (the others stay in the text). */
+        const val NOW = 0.5f; const val LATE = 0.6f
+    }
+}
