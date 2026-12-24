@@ -110,7 +110,7 @@ class R65PersonLab {
 
     private fun tweak(p: GlideParams, vararg set: Pair<String, Float>): GlideParams { for ((n, v) in set) { val f = GlideParams::class.java.getDeclaredField(n); f.isAccessible = true; f.setFloat(p, v) }; return p }
 
-    private fun arms(first: Int = 99): List<Arm> {
+    private fun arms(first: Int = 99, pick: List<Int>? = null): List<Arm> {
         val all = listOf(
             Arm("learns nothing", learn = false),
             Arm("learns late (R65), else as alpha40"),
@@ -120,14 +120,18 @@ class R65PersonLab {
             Arm("late, thumb learned a third as fast") { it.thumbRate = 0.04f },
             Arm("late, no corrections in the search", params = { tweak(GlideParams.forPitchDp(it.pitchDp), "confGain" to 0f) }),
             Arm("late, no shapes", params = { tweak(GlideParams.forPitchDp(it.pitchDp), "patGain" to 0f) }),
-            Arm("late, no touch plane", params = { GlideParams.forPitchDp(it.pitchDp, touchField = false) }))
+            Arm("late, no touch plane", params = { GlideParams.forPitchDp(it.pitchDp, touchField = false) }),
+            Arm("late, the search as in alpha40", params = { GlideParams.forPitchDp(it.pitchDp, r65 = false) }),
+            Arm("at once, the search as in alpha40", hold = 0, params = { GlideParams.forPitchDp(it.pitchDp, r65 = false) }),
+            Arm("learns nothing, the search as in alpha40", learn = false, params = { GlideParams.forPitchDp(it.pitchDp, r65 = false) }))
+        if (pick != null) return pick.map { all[it] }
         val want = System.getenv("R65_ARMS")?.split(',')?.map { it.trim().toInt() } ?: return all.take(first)
         return want.map { all[it] }
     }
 
-    private fun play(title: String, keys: GlideKeys, streams: List<List<Task>>, first: Int = 99) {
+    private fun play(title: String, keys: GlideKeys, streams: List<List<Task>>, first: Int = 99, pick: List<Int>? = null) {
         val pool = Executors.newFixedThreadPool(System.getenv("R65_THREADS")?.toIntOrNull() ?: Runtime.getRuntime().availableProcessors())
-        val jobs = arms(first).map { a -> a to streams.mapIndexed { i, st -> pool.submit(Callable { val p = Person(keys, a, 100L + i); val sc = p.run(st, st.size / 2); sc to p.engine.stats.line() }) } }
+        val jobs = arms(first, pick).map { a -> a to streams.mapIndexed { i, st -> pool.submit(Callable { val p = Person(keys, a, 100L + i); val sc = p.run(st, st.size / 2); sc to p.engine.stats.line() }) } }
         for ((a, fs) in jobs) {
             val sum = Score(); var line = ""; for (f in fs) { val (sc, l) = f.get(); sum.add(sc); line = l }
             println("R60 $title | %-46s first %.2f%%  in three %.2f%%  (n %d; seen at once %d, later %d, never %d)  %s".format(a.name, 100.0 * sum.ok / sum.n, 100.0 * sum.top3 / sum.n, sum.n, sum.now, sum.late, sum.never, Regex("learned weights[^;]*").find(line)?.value ?: ""))
@@ -166,7 +170,12 @@ class R65PersonLab {
         }
     }
 
-    @Test fun real() {
+    /** Round 3: the new search with learning on, against the one of alpha40, and which part of the learning costs anything on other people's sentences. */
+    @Test fun round3() { everydayReal(listOf(0, 1, 9, 10, 11, 3)); real(listOf(0, 1, 9, 10, 11, 6, 7, 8)) }
+
+    @Test fun real() = real(null)
+
+    private fun real(pick: List<Int>?) {
         assumeTrue("set REAL_SWIPES=1 R60=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R60") == "1")
         val base = GlideEval.keysFor(); val ev = RealSwipeEval()
         val per = ArrayList<List<RealSwipeEval.Item>>()
@@ -182,7 +191,7 @@ class R65PersonLab {
                 Task(it.word.lowercase(), if (follows) emptyList() else listOfNotNull(it.prev2, it.prev), follows) { r -> val (xs, ys) = R65HandLab.lay(it.xs, it.ys, base, h, r); Triple(xs, ys, it.ts) }
             } }
             println("R60 real, ${h.name}: ${streams.size} long streams, ${streams.sumOf { it.size }} swipes (${streams.sumOf { l -> l.count { it.follows } }} follow the one before in a sentence), scored on the second half")
-            play("real, ${h.name}", keys, streams, 5)
+            play("real, ${h.name}", keys, streams, 5, pick)
         }
     }
 
@@ -190,7 +199,9 @@ class R65PersonLab {
      * The closest this lab comes to the owner: EVERYDAY sentences ([EvalCorpus]) drawn with REAL strokes: for every word a real swipe of that very word (another donor's each time), laid on his keys with his scatter and the
      * lean his tablet reported (thumb habit and touch plane: about a tenth of a key left and up, more at the sides). A word nobody swiped is drawn by the simulator.
      */
-    @Test fun everydayReal() {
+    @Test fun everydayReal() = everydayReal(null)
+
+    private fun everydayReal(pick: List<Int>?) {
         assumeTrue("set REAL_SWIPES=1 R60=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R60") == "1")
         val base = GlideEval.keysFor(); val ev = RealSwipeEval(); val by = HashMap<String, MutableList<RealSwipeEval.Item>>()
         for ((slice, url, off) in listOf(Triple("dev", RealSwipe.DEV_URL, 0L), Triple("dev2", RealSwipe.DEV_URL, 100L), Triple("test", RealSwipe.DEV_URL.replace("dev.jsonl", "test.jsonl"), 0L), Triple("dev3", RealSwipe.DEV_URL, 200L), Triple("dev4", RealSwipe.DEV_URL, 300L))) {
@@ -219,7 +230,7 @@ class R65PersonLab {
             out
         }
         println("R60 everyday sentences, real strokes: ${streams.size} people, ${streams.sumOf { it.size }} words ($real with a real stroke of that word, $made simulated), scored on the second half")
-        play("everyday, real strokes, his hand", keys, streams)
+        play("everyday, real strokes, his hand", keys, streams, 99, pick)
     }
 
     private companion object {

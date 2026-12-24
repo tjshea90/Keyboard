@@ -204,11 +204,28 @@ class GlideParams(
         const val DEFAULT_LEARN_CAP_BASE = 2f
         const val DEFAULT_LEARN_CAP_PER_LN = 2.5f
 
-        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W, rescueBelow: Float = DEFAULT_RESCUE_BELOW, rareByUnigram: Boolean = true, lmMin: Float = 0.45f, lmMax: Float = 1.2f, rareW: Float = 1.0f, rareFloor: Float = Rarity.FLOOR, learnCap: Boolean = true, confGain: Float = DEFAULT_CONF_GAIN, confCap: Float = DEFAULT_CONF_CAP): GlideParams {
+        /**
+         * R65: the numbers a loose hand needs (research/R65-lab-versus-hands.md 4 and 6): a short list chosen better ([quickPool]) and half as long, ends and the shift of the whole path priced at half (his thumb lands 0.55 key widths beside
+         * the letter it aims at), and looser fit limits: the network and the language decide between words, a hard limit only throws the right one away.
+         */
+        const val KEEP = 200
+        const val QUICK_POOL = 1200
+        const val QUICK_ENDS = 0.4f
+        const val END_W = 1.5f
+        const val BIAS_W = 1.5f
+        const val END_REACH2 = 5f
+        const val MISS_LIMIT2 = 9f
+        const val MAX_PER_LETTER = 5f
+        const val RARE_MAX_PER_LETTER = 2.2f
+
+        fun forPitchDp(pitchDp: Float, touchField: Boolean = true, letterW: Float = DEFAULT_LETTER_W, rescueBelow: Float = DEFAULT_RESCUE_BELOW, rareByUnigram: Boolean = true, lmMin: Float = 0.45f, lmMax: Float = 1.2f, rareW: Float = 1.0f, rareFloor: Float = Rarity.FLOOR, learnCap: Boolean = true, confGain: Float = DEFAULT_CONF_GAIN, confCap: Float = DEFAULT_CONF_CAP, r65: Boolean = true): GlideParams {
             val t = ((pitchDp - SMALL_PITCH_DP) / (LARGE_PITCH_DP - SMALL_PITCH_DP)).coerceIn(0f, 1f)
             val d = GlideParams()
             val g = learnedReach(pitchDp)
-            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = lmMin, lmMax = lmMax, rareW = rareW, rareFloor = rareFloor, rareByUnigram = rareByUnigram, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g, rescueBelow = rescueBelow, learnCapBase = if (learnCap) DEFAULT_LEARN_CAP_BASE else -1f, learnCapPerLn = if (learnCap) DEFAULT_LEARN_CAP_PER_LN else 0f, minLength = Math.min(DEFAULT_MIN_LENGTH, MIN_GLIDE_DP / Math.max(pitchDp, 1f)), confGain = confGain, confCap = confCap)      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
+            return GlideParams(shapeW = 1.0f + t, visitCap = 5.0f - 2.0f * t, lmMin = lmMin, lmMax = lmMax, rareW = rareW, rareFloor = rareFloor, rareByUnigram = rareByUnigram, touchField = touchField, letterW = letterW, patMaxGap = d.patMaxGap * g, confMaxGap = d.confMaxGap * g, rescueBelow = rescueBelow, learnCapBase = if (learnCap) DEFAULT_LEARN_CAP_BASE else -1f, learnCapPerLn = if (learnCap) DEFAULT_LEARN_CAP_PER_LN else 0f, minLength = Math.min(DEFAULT_MIN_LENGTH, MIN_GLIDE_DP / Math.max(pitchDp, 1f)), confGain = confGain, confCap = confCap,
+                keep = if (r65) KEEP else d.keep, quickPool = if (r65) QUICK_POOL else 0, quickEnds = if (r65) QUICK_ENDS else d.quickEnds, endW = if (r65) END_W else d.endW, biasW = if (r65) BIAS_W else d.biasW,
+                endReach2 = if (r65) END_REACH2 else d.endReach2, missLimit2 = if (r65) MISS_LIMIT2 else d.missLimit2,
+                maxPerLetter = if (r65) MAX_PER_LETTER else d.maxPerLetter, rareMaxPerLetter = if (r65) RARE_MAX_PER_LETTER else d.rareMaxPerLetter)      // (lmMin: the language keeps at least this weight on a CLEAN glide, where look-alike words fit equally well; +0.1 / +0.2 points first choice on both slices, fewer short-for-long slips)
         }
     }
 }
