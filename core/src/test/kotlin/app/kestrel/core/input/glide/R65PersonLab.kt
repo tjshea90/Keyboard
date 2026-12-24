@@ -35,7 +35,10 @@ class R65PersonLab {
     private fun same(f: String, meant: String): Boolean { val a = f.lowercase(); return a == meant || (String(GlideLetters.keyOf(a)) == String(GlideLetters.keyOf(meant)) && ln(a) >= ln(meant) - 1f) }
 
     private inner class Person(val keys: GlideKeys, val arm: Arm, seed: Long) {
-        val rnd = Random(seed)
+        private val seed = seed
+        /** The person's luck with word [i]: the same in every arm (its first stroke, whether a mistake is seen and when), so two arms differ only by what they learned. */
+        var rnd = Random(seed); private set
+        fun luck(i: Int) { rnd = Random(seed * 1_000_003L + i) }
         val rig = Rig("", noLearn = !arm.learn)
         val engine = GlideTyping({ lexBytes }, Executor { it.run() }, loadShape = { enc }, loadShapeDecoder = { decW }, loadContext = { File("../ime/src/main/assets/glide/en.klm").inputStream().buffered(1 shl 16) }, contextMinFree = 0L, gangOf = { null })
         var clock = 1_000_000L; var strip: List<String> = emptyList()
@@ -88,7 +91,7 @@ class R65PersonLab {
             val sc = Score(); var i = 0
             var wrongAt = -1; var lookBackAt = -1                                        // the word the person will notice later, and when
             while (i < tasks.size) {
-                val t = tasks[i]
+                val t = tasks[i]; luck(i)
                 if (!t.follows) { wrongAt = -1; lookBackAt = -1; s.settle(); learner.settle(); if (rig.c.before.isNotEmpty()) { key(Key.Ch("\n")) }; for (w in t.before) { rig.c.type(" "); for (c in w) rig.c.type(c.toString()); rig.c.type(" ") }; rig.sync() }
                 val fine = write(t, if (i >= from) sc else null)
                 if (!fine && wrongAt < 0) { if (rnd.nextFloat() < LATE) { wrongAt = i; lookBackAt = i + 1 + rnd.nextInt(2) } else if (i >= from) sc.never++ }
@@ -111,13 +114,14 @@ class R65PersonLab {
     private fun arms(first: Int = 99): List<Arm> {
         val all = listOf(
             Arm("learns nothing", learn = false),
-            Arm("learns at once, weights as in alpha40", hold = 0),
-            Arm("learns late, weights as in alpha40"),
-            Arm("learns late, judge weights never used") { it.personalForTest().trust.lab = 1 },
-            Arm("learns late, judge weights, fair tally") { it.personalForTest().trust.lab = 2 },
-            Arm("late, no weights, no touch plane", params = { GlideParams.forPitchDp(it.pitchDp, touchField = false) }) { it.personalForTest().trust.lab = 1 },
-            Arm("late, no weights, no shapes", params = { tweak(GlideParams.forPitchDp(it.pitchDp), "patGain" to 0f) }) { it.personalForTest().trust.lab = 1 },
-            Arm("late, no weights, no corrections", params = { tweak(GlideParams.forPitchDp(it.pitchDp), "confGain" to 0f) }) { it.personalForTest().trust.lab = 1 })
+            Arm("learns late (R65), else as alpha40"),
+            Arm("learns at once (alpha40)", hold = 0),
+            Arm("late, judge weights never used") { it.personalForTest().trust.lab = 1 },
+            Arm("late, judge weights, fair tally") { it.personalForTest().trust.lab = 2 },
+            Arm("late, thumb learned a third as fast") { it.thumbRate = 0.04f },
+            Arm("late, no corrections in the search", params = { tweak(GlideParams.forPitchDp(it.pitchDp), "confGain" to 0f) }),
+            Arm("late, no shapes", params = { tweak(GlideParams.forPitchDp(it.pitchDp), "patGain" to 0f) }),
+            Arm("late, no touch plane", params = { GlideParams.forPitchDp(it.pitchDp, touchField = false) }))
         val want = System.getenv("R65_ARMS")?.split(',')?.map { it.trim().toInt() } ?: return all.take(first)
         return want.map { all[it] }
     }
@@ -181,6 +185,42 @@ class R65PersonLab {
             println("R60 real, ${h.name}: ${streams.size} long streams, ${streams.sumOf { it.size }} swipes (${streams.sumOf { l -> l.count { it.follows } }} follow the one before in a sentence), scored on the second half")
             play("real, ${h.name}", keys, streams, 5)
         }
+    }
+
+    /**
+     * The closest this lab comes to the owner: EVERYDAY sentences ([EvalCorpus]) drawn with REAL strokes: for every word a real swipe of that very word (another donor's each time), laid on his keys with his scatter and the
+     * lean his tablet reported (thumb habit and touch plane: about a tenth of a key left and up, more at the sides). A word nobody swiped is drawn by the simulator.
+     */
+    @Test fun everydayReal() {
+        assumeTrue("set REAL_SWIPES=1 R60=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R60") == "1")
+        val base = GlideEval.keysFor(); val ev = RealSwipeEval(); val by = HashMap<String, MutableList<RealSwipeEval.Item>>()
+        for ((slice, url, off) in listOf(Triple("dev", RealSwipe.DEV_URL, 0L), Triple("dev2", RealSwipe.DEV_URL, 100L), Triple("test", RealSwipe.DEV_URL.replace("dev.jsonl", "test.jsonl"), 0L), Triple("dev3", RealSwipe.DEV_URL, 200L), Triple("dev4", RealSwipe.DEV_URL, 300L))) {
+            val f = File("build/r46-$slice.jsonl"); if (!f.exists()) println("R60 fetched " + RealSwipe.fetch(url, 12_000_000L, f, off * 1_000_000L) + " bytes for slice $slice")
+            val sw = RealSwipe.read(f); for (it in ev.items(sw, ev.calibrate(sw))) if (it.ts.size >= 4) by.getOrPut(it.word.lowercase()) { ArrayList() }.add(it)
+        }
+        val h = R65HandLab.HANDS[2]; val keys = R65HandLab.keysOf(base, h); var real = 0; var made = 0
+        val x0 = keys.cx.min(); val x1 = keys.cx.max(); val y0 = keys.cy.min(); val y1 = keys.cy.max()
+        val streams = (0 until 4).map { u ->
+            val sim = GestureSim(base, Random(31L * u + 5)); val mix = Random(77L + u); val out = ArrayList<Task>()
+            for (se in (0 until 3).flatMap { EvalCorpus.sentences.shuffled(java.util.Random(1000L * u + it)) }) {
+                val ws = se.map { it.lowercase() }; var gap = true
+                for ((i, w) in ws.withIndex()) {
+                    if (GlideLetters.keyOf(w).toSet().size < 2) { gap = true; continue }
+                    val follows = !gap; gap = false
+                    val pool = by[w]; if (pool != null) real++ else made++
+                    val it = pool?.get(mix.nextInt(pool.size)); val speed = 0.35f + mix.nextFloat() * 0.4f
+                    out.add(Task(w, if (follows) emptyList() else ws.subList(maxOf(0, i - 2), i), follows) { r ->
+                        val (xs, ys) = if (it != null) R65HandLab.lay(it.xs, it.ys, base, h, r) else { val p = sim.path(w, SimNoise.aim(6f))!!; R65HandLab.lay(p.xs, p.ys, base, h, r) }
+                        for (k in xs.indices) { val a = (xs[k] - x0) / (x1 - x0) - 0.5f; val b = (ys[k] - y0) / (y1 - y0) - 0.5f; xs[k] += (-0.10f + 0.20f * a) * keys.pitch; ys[k] += (-0.10f + 0.10f * b) * keys.pitch }
+                        val ts = it?.ts ?: FloatArray(xs.size).also { t -> for (k in 1 until t.size) t[k] = t[k - 1] + (Math.hypot((xs[k] - xs[k - 1]).toDouble(), (ys[k] - ys[k - 1]).toDouble()).toFloat() / speed).coerceAtLeast(4f) }
+                        Triple(xs, ys, ts)
+                    })
+                }
+            }
+            out
+        }
+        println("R60 everyday sentences, real strokes: ${streams.size} people, ${streams.sumOf { it.size }} words ($real with a real stroke of that word, $made simulated), scored on the second half")
+        play("everyday, real strokes, his hand", keys, streams)
     }
 
     private companion object {

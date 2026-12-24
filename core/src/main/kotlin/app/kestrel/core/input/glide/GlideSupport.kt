@@ -959,6 +959,9 @@ class GlideTyping(
         }
     }
 
+    /** How far one kept glide moves the single shift of the thumb habit towards where it landed (R65 lab: internal). */
+    internal var thumbRate = 0.12f
+
     /** The person kept [word] (the best candidate: the decoder learns where their finger lands. [habit] gets the new habit in pitches. */
     fun accepted(word: String, serial: Int = 0, habit: (FloatArray) -> Unit) {
         executor.execute {
@@ -972,7 +975,7 @@ class GlideTyping(
             val own = pastOf(serial)
             if (serial > 0 && own == null) return@execute      // that glide is no longer remembered: the decoder's path is a later glide's, the thumb must not learn from it
             if (own != null && !d.restorePath(own.xs, own.ys, own.count)) return@execute
-            d.learnFrom(lex, id)
+            d.learnFrom(lex, id, thumbRate)
             if (own != null) past.lastOrNull()?.let { d.restorePath(it.xs, it.ys, it.count) }          // the working state is the newest glide's again (the glide training's teach() relies on that)
             thumbMoved(d, habit)
         }
