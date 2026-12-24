@@ -154,8 +154,8 @@ class R65HandLab {
     /** Where do the words go that are never offered, and what does it cost to offer them? (R65: with his scatter 6.5 % of the words meant are not among the 40 the network is asked about; on the corpus as it is only 2 %.) */
     @Test fun recall() = recall(1)
 
-    /** Round 2: the better first look ([GlideParams.quickLm]) in the whole decoder, with the softer ends and limits of round 1 ("base"). */
-    @Test fun recall2() = recall(2)
+    /** Round 2: the better first look ([GlideParams.quickPool]) in the whole decoder, with the softer ends and limits of round 1 ("base"). */
+    @Test fun round2() = recall(2)
 
     private fun recall(round: Int) {
         assumeTrue("set REAL_SWIPES=1 R60=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R60") == "1")
@@ -180,12 +180,14 @@ class R65HandLab {
                 "no limits, soft, keep 800" to { ints(prm(*open, *soft), "keep" to 800) }, "no limits, soft, biasKeep 100" to { ints(prm(*open, *soft), "biasKeep" to 100) },
                 "no limits, soft, visitCap 8" to { prm(*open, *soft, "visitCap" to 8f) }, "no limits, soft, quickEnds .35" to { prm(*open, *soft, "quickEnds" to 0.35f) }, "no limits, soft, reach 5, miss 9" to { prm(*open, *soft, "endReach2" to 5f, "missLimit2" to 9f) },
                 "limit 5, rare 2.2, soft" to { prm("maxPerLetter" to 5f, "rareMaxPerLetter" to 2.2f, *soft) })
-            fun q(keep: Int, pool: Int, lm: Float, ends: Float, vararg t: Pair<String, Float>): () -> GlideParams = { ints(prm("maxPerLetter" to 5f, "rareMaxPerLetter" to 2.2f, *soft, "quickLm" to lm, "quickEndW" to ends, *t), "keep" to keep, "quickPool" to pool) }
-            val cfg2 = listOf<Pair<String, () -> GlideParams>>("shipped" to { prm() }, "base" to { prm("maxPerLetter" to 5f, "rareMaxPerLetter" to 2.2f, *soft) }, "base, old look, keep 800" to { ints(prm("maxPerLetter" to 5f, "rareMaxPerLetter" to 2.2f, *soft), "keep" to 800) },
-                "new look 400" to q(400, 0, .5f, 1f), "new look 1200 > 400" to q(400, 1200, .5f, 1f), "new look 1200 > 250" to q(250, 1200, .5f, 1f), "new look 1200 > 150" to q(150, 1200, .5f, 1f), "new look 2400 > 400" to q(400, 2400, .5f, 1f), "new look 2400 > 1200" to q(1200, 2400, .5f, 1f),
-                "new look 1200 > 400, reach 5, miss 9" to q(400, 1200, .5f, 1f, "endReach2" to 5f, "missLimit2" to 9f), "new look 1200 > 400, reach 8, miss 12" to q(400, 1200, .5f, 1f, "endReach2" to 8f, "missLimit2" to 12f),
-                "new look 1200 > 400, shape x.7" to { val g = q(400, 1200, .5f, 1f)(); tweak(g, "shapeW" to g.shapeW * .7f) }, "new look 1200 > 400, shape x1.4" to { val g = q(400, 1200, .5f, 1f)(); tweak(g, "shapeW" to g.shapeW * 1.4f) },
-                "new look 1200 > 400, length x.6" to q(400, 1200, .5f, 1f, "lengthW" to .6f), "new look 1200 > 400, visitCap 8" to q(400, 1200, .5f, 1f, "visitCap" to 8f))
+            val fit = arrayOf("maxPerLetter" to 5f, "rareMaxPerLetter" to 2.2f)
+            fun q(keep: Int, pool: Int, vararg t: Pair<String, Float>): () -> GlideParams = { ints(prm(*fit, *soft, "quickEnds" to 0.4f, *t), "keep" to keep, "quickPool" to pool) }
+            val cfg2 = listOf<Pair<String, () -> GlideParams>>("shipped" to { prm() }, "base" to { prm(*fit, *soft) },
+                "look 1200 > 400" to q(400, 1200), "look 1200 > 200" to q(200, 1200), "look 1200 > 100" to q(100, 1200), "look 2400 > 1200" to q(1200, 2400),
+                "look 1200 > 200, reach 5, miss 9" to q(200, 1200, "endReach2" to 5f, "missLimit2" to 9f), "look 1200 > 200, reach 8, miss 12" to q(200, 1200, "endReach2" to 8f, "missLimit2" to 12f),
+                "look 1200 > 200, shape x.7" to { val g = q(200, 1200)(); tweak(g, "shapeW" to g.shapeW * .7f) }, "look 1200 > 200, shape x1.4" to { val g = q(200, 1200)(); tweak(g, "shapeW" to g.shapeW * 1.4f) },
+                "look 1200 > 200, length x.6" to q(200, 1200, "lengthW" to .6f), "look 1200 > 200, length x1.5" to q(200, 1200, "lengthW" to 1.5f), "look 1200 > 200, visitCap 8" to q(200, 1200, "visitCap" to 8f),
+                "look 1200 > 200, ends and shift as shipped" to q(200, 1200, "endW" to 3f, "biasW" to 3f), "look 1200 > 200, endW 1, biasW 1" to q(200, 1200, "endW" to 1f, "biasW" to 1f), "look 1200 > 200, limits as shipped" to q(200, 1200, "maxPerLetter" to 3.4f, "rareMaxPerLetter" to 1.1f))
             for ((name, p) in if (round == 2) cfg2 else cfg) {
                 val decs = ThreadLocal.withInitial { GlideDecoder(keys, p()) }; val t0 = System.nanoTime()
                 val rs = its.indices.map { i -> pool.submit(Callable {

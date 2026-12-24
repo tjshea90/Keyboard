@@ -40,9 +40,19 @@ class R65QuickLab {
         Rule("sum: in order + ends x1 + length x.5 - share x.5") { it.ord5 + it.ends + 0.5f * it.len - 0.5f * it.lp },
         Rule("sum: in order 9 + ends x1 + length - share x.5") { it.ord9 + it.ends + it.len - 0.5f * it.lp })
 
-    private val sizes = intArrayOf(100, 200, 300, 400, 600, 800, 1200, 1600, 2400)
+    /** Round 2: around the best of round 1 (letters in order, averaged; the length price; the ends for less): which weights, for the first cut (any order) and for the second (in order). */
+    private val rules2 = ArrayList<Rule>().apply {
+        for (e in listOf(.1f, .2f)) for (l in listOf(.3f, .5f)) for (w in listOf(.07f, .1f, .14f)) add(Rule("any order, ends x$e length x$l share x$w") { it.cov5 / it.m + e * it.ends + l * it.len - w * it.lp })
+        for (e in listOf(.1f, .15f, .2f)) for (l in listOf(.2f, .3f, .45f)) for (w in listOf(.07f, .1f, .14f)) add(Rule("in order, ends x$e length x$l share x$w") { it.ord5 / it.m + e * it.ends + l * it.len - w * it.lp })
+        add(Rule("in order 9, ends x.2 length x.3 share x.1") { it.ord9 / it.m + .2f * it.ends + .3f * it.len - .1f * it.lp })
+    }
 
-    @Test fun ranks() {
+    private val sizes = intArrayOf(60, 100, 150, 200, 300, 400, 600, 800, 1200, 1600, 2400)
+
+    @Test fun ranks() = ranks(rules)
+    @Test fun round2() = ranks(rules2)
+
+    private fun ranks(rules: List<Rule>) {
         assumeTrue("set REAL_SWIPES=1 R60=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R60") == "1")
         val its = R65HandLab().items(); val nT = Runtime.getRuntime().availableProcessors(); val pool = Executors.newFixedThreadPool(nT)
         for (hi in listOf(2, 0, 3)) {
