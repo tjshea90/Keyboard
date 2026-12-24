@@ -11,7 +11,7 @@ class GlideStats {
     private var rareKept = 0; private var stripReplaced = 0; private var stripFix = 0; private var stripRescued = 0; private var stripAdded = 0
     private var guarded = 0; private var shadowDiffer = 0; private var shadowLearnedKept = 0; private var shadowPlainPicked = 0; private var planeDp = -1f
     private var ms = 0L; private var msMax = 0L
-    private var pending = false
+    private var erasedLater = 0; private var keysDp = 0f; private var rowsDp = 0f
     private var loadMs = -1L; private var loadWords = 0; private var warmMs = -1L
     private var habitX = 0f; private var habitY = 0f
     private var trustPrior = 1f; private var trustNet = 1f; private var trustLessons = 0f; private var trustInUse = false
@@ -25,7 +25,7 @@ class GlideStats {
     private var others = 0; private var otherMs = 0L; private var otherMax = 0L; private var cores = 0
     private var suggested = 0; private var suggestMs = 0L; private var suggestMax = 0L; private var suggPicked = 0; private var typedLearned = 0; private var autoFixed = 0; private var autoUndone = 0; private var retyped = 0
 
-    @Synchronized fun onDecoded(millis: Long, found: Boolean) { glides++; if (!found) noMatch++; ms += millis; if (millis > msMax) msMax = millis; if (found) pending = true }
+    @Synchronized fun onDecoded(millis: Long, found: Boolean) { glides++; if (!found) noMatch++; ms += millis; if (millis > msMax) msMax = millis }
     /** Whatever the person did next that was not a correction: the word stays. */
     /** R30: the trained shape network was asked about a glide ([ran]) or skipped because the shipped answer was clearly ahead; [changedFirst]: it put another word first; [millis]: its time. */
     @Synchronized fun onShapeModel(ran: Boolean, changedFirst: Boolean, millis: Long) { if (!ran) { shapeSkipped++; return }; shapeRuns++; if (changedFirst) shapeChanged++; shapeMs += millis; if (millis > shapeMsMax) shapeMsMax = millis }
@@ -34,9 +34,21 @@ class GlideStats {
     private var shapeFailedWith: String? = null
     /** R53: the shape network threw on a glide (its kind of failure, never any text): off for the rest of the run. */
     @Synchronized fun onShapeFailed(kind: String) { shapeFailedWith = kind }
-    @Synchronized fun onKept() { if (pending) { kept++; pending = false } }
-    @Synchronized fun onPicked() { if (pending) { picked++; pending = false } }
-    @Synchronized fun onUndone() { if (pending) { undone++; pending = false } }
+    /**
+     * R65-1: how each glide ended, counted ONCE and when it is settled: the first guess stood ([onKept]), another word was picked for it ([onPicked]), Backspace took it right away ([onUndone]) or later, when the person looked
+     * back ([onErasedLater]). Until R65 one shared "a glide is open" mark was cleared by the word BEFORE: in a run of glides every pick and every deletion was lost and the picked words were counted as right first guesses
+     * (his tablet said "kept 97 %, deleted right away 12" for a real rate well below 90).
+     */
+    @Synchronized fun onKept() { kept++ }
+    /** [wasKept]: the word had already been counted as kept (it was picked after its lesson was given). */
+    @Synchronized fun onPicked(wasKept: Boolean = false) { picked++; if (wasKept && kept > 0) kept-- }
+    @Synchronized fun onUndone() { undone++ }
+    /** ... and it was put back from the strip: it was no mistake. */
+    @Synchronized fun onUndoneBack() { if (undone > 0) undone-- }
+    @Synchronized fun onErasedLater() { erasedLater++ }
+    @Synchronized fun onErasedLaterBack() { if (erasedLater > 0) erasedLater-- }
+    /** The keys the engine was set up for: how far apart they stand and how far apart the rows are, in dp (Diagnostics). */
+    @Synchronized fun onKeys(pitchDp: Float, rowDp: Float) { keysDp = pitchDp; rowsDp = rowDp }
     /** R27a: a second decode WITHOUT any personal learning (no thumb habit, no touch plane, no own words, pairs or shapes) gave another first word than the real one. */
     @Synchronized fun onShadow(differ: Boolean) { if (differ) shadowDiffer++ }
     /** ... and the person then kept the word learning chose (a glide they did not change). */
@@ -106,9 +118,9 @@ class GlideStats {
         val sb = StringBuilder("Glide typing: ")
         if (glides == 0) sb.append("no glide yet")
         else {
-            val judged = kept + picked + undone
+            val judged = kept + picked + undone + erasedLater
             sb.append("$glides glides")
-            if (judged > 0) sb.append(": best word kept $kept (${100 * kept / judged} %), another candidate picked $picked, deleted right away $undone")
+            if (judged > 0) sb.append(": best word kept $kept (${100 * kept / judged} %), another candidate picked $picked, deleted right away $undone, erased later $erasedLater")
             if (revised > 0) sb.append(", word before fixed by the next word $revised times")
             if (reviseRefused > 0) sb.append(", word before kept because the other reading was far rarer $reviseRefused times")
             if (shadowDiffer > 0) sb.append("; learning changed the first guess $shadowDiffer times (you kept the learned word $shadowLearnedKept times, you picked the plain decoder's word $shadowPlainPicked times)")
@@ -130,6 +142,7 @@ class GlideStats {
         if (ctxMs >= 0) sb.append(", language model with ${ctxBi / 1000} thousand word pairs and ${ctxTri / 1000} thousand word triples ready after $ctxMs ms")
         if (warmMs >= 0) sb.append(", first decode (warm-up) $warmMs ms")
         sb.append("; thumb habit x %.1f y %.1f dp".format(habitX, habitY))
+        if (keysDp > 0f) sb.append(", keys %.0f dp apart, rows %.0f dp".format(keysDp, rowsDp))
         if (planeDp >= 0f) sb.append(", touch plane up to %.1f dp".format(planeDp))
         if (trustLessons > 0f) sb.append("; learned weights (R60): word list x%.2f, shape model x%.2f after %.0f lessons, %s".format(trustPrior, trustNet, trustLessons, if (trustInUse) "in use" else "not in use yet (the shipped ones still do as well)"))
         if (own > 0) sb.append("; own words $own")
@@ -408,6 +421,7 @@ class GlideTyping(
                 decoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp)).also { it.biasX = bx; it.biasY = by; it.personal = personal; touchSaved?.let { a -> it.field.fromArray(a) }; it.gang = gang }
                 plainDecoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp, touchField = false)).also { it.gang = gang }
                 stats.onCores(gang?.workers ?: 1)
+                stats.onKeys(k.pitchDp, (k.cy['a' - 'a'] - k.cy['q' - 'a']) * k.pitchDp / k.pitch)
                 // (R56: the live previews stay on their one thread: they run while the finger moves, when the screen needs the other cores to draw the trail)
                 previewDecoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp, rescueBelow = -100f)).also { it.biasX = bx; it.biasY = by; it.personal = personal; touchSaved?.let { a -> it.field.fromArray(a) } }
                 decoder?.let { publishHabit(it) }
@@ -837,7 +851,14 @@ class GlideTyping(
     }
 
     /** The glided word was deleted (Backspace right after the glide): its shape waits for the word that is typed instead ([retyped], or the next glide that is kept). */
-    fun glideDeleted(guess: String?) { executor.execute { deletedPrint = lastPrint; deletedGuess = guess; deletedJudged = past.lastOrNull()?.judged } }
+    /** ... or, R65-2, a glided word further back was erased: [serial] is the decode that gave it (0: the last one). */
+    fun glideDeleted(guess: String?, serial: Int = 0) { executor.execute { val p = if (serial > 0) pastOf(serial) else null; deletedPrint = if (serial > 0) p?.print else lastPrint; deletedGuess = guess; deletedJudged = if (serial > 0) p?.judged else past.lastOrNull()?.judged } }
+
+    /** R65-3: the deleted word was put back: its glide waits for no other word. */
+    fun glideRestored() { executor.execute { deletedPrint = null; deletedGuess = null; deletedJudged = null } }
+
+    /** R65-3: the keyboard knows [word] (its list, the person's own words, or what they have written before). Table look-ups only, any thread. */
+    fun knows(word: String): Boolean { val w = word.lowercase(); return (main?.idOf(w) ?: -1) >= 0 || (userLex?.idOf(w) ?: -1) >= 0 || personal.weightOf(w) > 0f }
 
     /** [word] was typed letter by letter after a glided word was deleted: if the deleted glide could have meant it, its shape is remembered for it (the person corrected the keyboard's guess). */
     fun retyped(word: String) {
@@ -1005,8 +1026,8 @@ class GlideTyping(
         const val KEEP_HIGH = -8.5f
         const val KEEP_MIN = 0.1f
         private const val SAVE_EVERY_MS = 10_000L
-        /** R48: how many recent glides keep their path and shape for a late lesson. */
-        private const val PAST_KEPT = 4
+        /** R48: how many recent glides keep their path and shape for a late lesson (R65-2: a word is learned [GlideSession.HOLD] glides later, and glides that gave no word or were deleted count here too). */
+        private const val PAST_KEPT = 12
         /** R53: how many times the language model is tried when too little memory was free (each try is one look at the heap; the read itself only when there is room). */
         private const val CONTEXT_TRIES = 3
         /** The engine is asked for this many more guesses than are shown, so that removing the words the person blocked still leaves a full strip. */

@@ -126,6 +126,31 @@ class TypingLog(
         }
     }
 
+    /** R65-2: a glided word that had been written down as kept was erased a few words later: it was a miss after all, and waits for the word that comes instead. */
+    fun erasedLater(word: String) {
+        val w = clean(word) ?: return
+        synchronized(this) {
+            if (closed) return
+            val i = entries.indexOfLast { it.how == How.GLIDE && it.word == w && it.kind != Kind.GLIDE_DELETED }
+            if (i < 0 || i < entries.size - 12) return
+            val e = Entry(clock(), w, How.GLIDE, Kind.GLIDE_DELETED, null)
+            entries[i] = e; pendingDeleted = e; unsaved++
+        }
+    }
+
+    /** R65-3: a glided word that was erased a moment ago was put back: it had been right. [again]: it will be written down once more when it stays, so the entry goes. */
+    fun putBack(word: String, again: Boolean) {
+        val w = clean(word) ?: return
+        synchronized(this) {
+            if (closed) return
+            pendingDeleted = null
+            val i = entries.indexOfLast { it.how == How.GLIDE && it.word == w && it.kind == Kind.GLIDE_DELETED && it.guess == null }
+            if (i < 0 || i < entries.size - 12) return
+            if (again) entries.removeAt(i) else entries[i] = Entry(entries[i].time, w, How.GLIDE, Kind.GLIDE_KEPT, null)
+            unsaved++
+        }
+    }
+
     /** Backspace took an automatic fix back: the newest "fix kept" entry for [fix] becomes "fix undone" (word = what was typed). */
     fun fixUndone(fix: String, typed: String) {
         val f = clean(fix); val t = clean(typed)

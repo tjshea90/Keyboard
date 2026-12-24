@@ -289,7 +289,7 @@ class KeyboardPresenter(
         val offNotice = (wasOn && !sameBox) || autoOffNotice
         translateBox = box; viewLeft = false; autoOffNotice = false
         if (Diag.enabled) Diag.d("startInput kind=${field.kind} noLearn=${field.noPersonalizedLearning} noSuggest=${field.noSuggestions} caps=${field.capsFlags} action=${field.imeAction} pkgIsKestrel=${info.packageName?.startsWith("app.kestrel.browser") == true} omnibox=${FieldInfos.hasOmniboxOption(info.privateImeOptions)}")     // (debug builds: facts only, never text)
-        session.settle(); learner.settle()
+        session.finish(); learner.settle()
         if (!restarting) dropLane()
         val st = Settings(context)
         typingLog = if (safeMode) null else glide.typingLog(st.typingCheck); session.log = typingLog
@@ -331,14 +331,14 @@ class KeyboardPresenter(
         if (offNotice && !safeMode) onTranslateMessage(context.getString(R.string.translate_auto_off))
     }
 
-    fun finishInput() { dropLane(); translateLeft(); session.settle(); learner.settle(); suggestSeq++; emailLearner.finishField(); saveEmailsIfChanged(); controller.finishInput(); typingLog?.flush(); if (!safeMode) glide.engine.saveLearned() }
+    fun finishInput() { dropLane(); translateLeft(); session.finish(); learner.settle(); suggestSeq++; emailLearner.finishField(); saveEmailsIfChanged(); controller.finishInput(); typingLog?.flush(); if (!safeMode) glide.engine.saveLearned() }
 
     /** The keyboard went off the screen (Back, another app or tab, the screen turned off, a rotation): R34e, translating that was on is over; the strip says so the next time the keyboard shows. */
     fun inputViewFinished() { translateLeft(); viewLeft = true }
     private fun translateLeft() { if (flow.isOn()) { turnTranslateOff(); autoOffNotice = true } }
 
     /** Writes what was learned (cheap when nothing changed). */
-    fun saveLearned() { if (!safeMode) try { typingLog?.flush(); glide.engine.saveLearned() } catch (_: Exception) { } }
+    fun saveLearned() { if (!safeMode) try { session.learnWaiting(); typingLog?.flush(); glide.engine.saveLearned() } catch (_: Exception) { } }
 
     fun onUpdateSelection(newSelStart: Int, newSelEnd: Int, candStart: Int, candEnd: Int) {
         val ours = controller.onSelectionUpdate(newSelStart, newSelEnd, candStart, candEnd)
@@ -457,7 +457,11 @@ class KeyboardPresenter(
         val typed = controller.wordBeforeCursor()
         val b = controller.before
         val startsWord = typed == null && controller.selStart == controller.selEnd && (b.isEmpty() || b.last().isWhitespace())
-        if (typed == null && !startsWord) { latest = null; literalShown = null; suggestSeq++; view?.clearCandidates(); return }
+        if (typed == null && !startsWord) {
+            latest = null; literalShown = null; suggestSeq++
+            if (!showErased(emptyList(), false)) view?.clearCandidates()
+            return
+        }
         val (p2, p1) = if (typed != null) controller.contextBefore(typed) else controller.previousTwo()
         val my = ++suggestSeq
         glide.engine.suggest(typed ?: "", p1, p2, 3) { res -> post(Runnable { if (my == suggestSeq) applySuggestions(res) }) }
@@ -546,7 +550,7 @@ class KeyboardPresenter(
         val (p2, p1, _) = controller.contextAround(span)
         session.settle(); learner.settle()
         if (!controller.replaceWordAround(shown)) { refreshSuggestions(); return }
-        if (!controller.wasPasted(span.text)) learner.replaced(span.text, shown, p2, p1)          // (R23b: a correction of text that came from the clipboard teaches nothing)
+        if (!controller.wasPasted(span.text) && !session.replacedInText(span.text, shown)) learner.replaced(span.text, shown, p2, p1)          // (R65-2: a glided word not learned yet is a pick, only later; R23b: a correction of text that came from the clipboard teaches nothing)
         editWord = null; userMoved = true; suggestSeq++
         view?.setShift(controller.shift)
         refreshSuggestions()
@@ -574,11 +578,36 @@ class KeyboardPresenter(
             view?.showCandidates(listOf(label) + strip.filter { !it.equals(fix.typed, ignoreCase = true) }.take(2), accent = 0)
             return
         }
+        if (showErased(strip, res.typed.isNotEmpty())) { clipShown = null; return }
         val clip = if (res.typed.isEmpty() && controller.wordBeforeCursor() == null) clipChipNow() else null
         clipShown = clip
         if (clip != null) { view?.showCandidates(listOf(clipLabel(clip)) + strip.take(2), accent = 0, clip = true); return }          // owner R20a: what was just copied comes first
         val shown = withEmoji(strip, res.typed.ifEmpty { null })
         if (shown.isEmpty()) view?.clearCandidates() else view?.showCandidates(shown)
+    }
+
+    /**
+     * R65-3 (owner 2026-12-24: "If I erase a word, put that same word as a suggestion in case I deleted it on accident"): the word Backspace just took away here is the first box, with the take-back arrow in front of it; [others]
+     * fill the other two. A word that was still being tapped is offered only once it is gone and only when it is a word the keyboard knows (a typo being mended is not worth a box). [tapping]: letters of a word stand before
+     * the cursor, so the accent stays on the word a Space would take. False: nothing to offer.
+     */
+    private fun showErased(others: List<String>, tapping: Boolean): Boolean {
+        val o = controller.erasedOffer() ?: return false
+        if (o.unfinished && (o.half || !glide.engine.knows(o.word))) return false
+        val label = UNDO_MARK + o.label
+        val rest = others.filter { !it.equals(o.label, ignoreCase = true) }.take(2)
+        view?.showCandidates(listOf(label) + rest, accent = if (tapping && rest.isNotEmpty()) 1 else 0)
+        return true
+    }
+
+    /** The erased word's box was tapped: it goes back exactly as it stood and its erasing is forgotten by everything that learned from it; the word erased before it, if any, is offered next. */
+    private fun putBackErased() {
+        userMoved = false
+        latest = null; literalShown = null; noFixFor = null; suggestSeq++
+        val o = controller.putBackErased()
+        if (o != null) { learner.putBack(o.word); session.putBack(o.word, controller.lastGlide != null) }          // (the session last: a glide that is on screen again fills the strip with its other guesses)
+        view?.setShift(controller.shift)
+        refreshSuggestions()
     }
 
     // ------------------------------------------------------------------ R20a: the copied text as the first box
@@ -690,6 +719,7 @@ class KeyboardPresenter(
 
     private fun handleCandidate(word: String) {
         if (word.isEmpty()) return
+        if (word.startsWith(UNDO_MARK) && word != undoShown && controller.erasedOffer()?.let { UNDO_MARK + it.label } == word) { putBackErased(); return }          // R65-3 (asked of the text itself, not of what the strip showed last)
         if (word.startsWith(UNDO_MARK) && word != undoShown) { refreshSuggestions(); return }                  // a take-back box that is already out of date (the strip is waiting for its next answer): never typed into the text
         if (word == undoShown) {                                                                                  // R59-5: the automatic fix goes, what was typed comes back (and is learned as theirs)
             undoShown = null; userMoved = false

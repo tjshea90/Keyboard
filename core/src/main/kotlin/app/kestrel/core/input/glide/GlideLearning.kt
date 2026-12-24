@@ -38,7 +38,7 @@ object GlideLearning {
 
     /** [habitChanged] gets the new thumb habit when a kept glide moved it (the caller saves it). */
     fun confirm(g: GlideTyping, k: KeptGlide, learnAllowed: Boolean, habitChanged: (FloatArray) -> Unit) {
-        g.stats.onKept()
+        if (k.weight > 1f && k.pickedOver != null) g.stats.onPicked() else g.stats.onKept()          // (R65-1: how this glide ended, once: picked from the strip, or the first guess stood)
         // R53: the comparison with the decoder that learned nothing is worked out on the engine's thread just after the word is handed out; a word kept while it is still running is judged there,
         // after it, so the guard against learning from its own mistakes sees it (it used to be judged without it).
         if (g.shadowFor(k.serial) == null && k.serial != 0 && g.shadowRunning == k.serial) g.onEngine { judge(g, k, learnAllowed, habitChanged) }

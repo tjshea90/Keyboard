@@ -32,7 +32,7 @@ class GlideSessionTest {
             Executor { it.run() }, savePersonal = { saved.add(it) })
         val ui = Strip()
         val habits = ArrayList<FloatArray>()
-        val s = GlideSession(rig.c, { engine }, { clock }, { habits.add(it) })
+        val s = GlideSession(rig.c, { engine }, { clock }, { habits.add(it) }, hold = 0)          // (R65-2: these tests ask WHAT a glide teaches; that the keyboard waits a few words first is R65HonestLearningTest's)
         init { engine.prepare(keys, null, null); assertTrue(engine.ready); s.ui = ui }
 
         /** The finger draws [word] and lifts: decode, commit (what the view and the service do together). */

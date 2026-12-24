@@ -102,6 +102,10 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
      * learned from tapping ([typedWord]).
      */
     private var typedTail = ""
+    /** R65-3: what Backspace took away here, for the strip box that puts an erased word back ([erasedOffer], [putBackErased]). Never fed in a password box. */
+    private val erased = ErasedText()
+    /** R65-3: the glide that went whole with one Backspace: put back, it is the last glide again (one Backspace deletes it whole, its other guesses can replace it). */
+    private var erasedGlide: GlideTail? = null
     /** The ends of the last pastes (the keyboard's own paste: the copied-text box, the clipboard panel): words before them are not the language the person is writing, so they are no context for what comes after ([afterPaste]). */
     private val pastedTails = ArrayList<String>(3)
 
@@ -132,7 +136,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     /** A new field got the focus (onStartInput / onStartInputView). Forgets everything about the previous one. */
     fun startInput(info: FieldInfo) {
         field = info
-        composing = null; lastGlide = null; shift = ShiftState.OFF; composingUnknown = true; adopt = 0; keepTight = -1; autoTrailAt = -1; swapAt = -1; typedTail = ""; pastedTails.clear()
+        composing = null; lastGlide = null; shift = ShiftState.OFF; composingUnknown = true; adopt = 0; keepTight = -1; autoTrailAt = -1; swapAt = -1; typedTail = ""; pastedTails.clear(); erased.clear(); erasedGlide = null
         autoShift = false; autoCapAt = -1; keepAsTyped = null; lastGlideAutoCapital = false
         clearPending("c1"); early.clear(); inlineEditor = false
         selStart = info.initialSelStart; selEnd = info.initialSelEnd
@@ -196,7 +200,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     }
 
     /** The field loses the focus (onFinishInput): the word being tapped stays in the text as typed. */
-    fun finishInput() { endComposing(); lastGlide = null; strayOver = null; clearPending("c2") }
+    fun finishInput() { endComposing(); lastGlide = null; strayOver = null; erased.clear(); erasedGlide = null; clearPending("c2") }
 
     /**
      * onUpdateSelection. [candStart]/[candEnd] are the editor's composing region (-1 when none). True when the change was caused by this keyboard's
@@ -381,10 +385,45 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     /** One press of Backspace. A tapped word loses its last letter; the word a glide just added goes whole; otherwise the editor deletes (selection or one character). */
     fun backspace() {
         val had = typedTail; val s0 = selStart
-        backspaceInner()
+        erasing { backspaceInner() }
         // R23b: what Backspace takes off the end shortens the typed tail (a typo fixed on the way, or a space taken back into the word, is still typed text); a bigger change ends it
         typedTail = if (had.isEmpty() || s0 < 0 || selStart < 0) "" else { val d = s0 - selStart; if (d in 1..had.length) had.dropLast(d) else "" }
         autoCaps()
+    }
+
+    /** R65-3: runs one deletion and remembers what it took from in front of the cursor. */
+    private inline fun erasing(delete: () -> Unit) {
+        val b0 = before; val s0 = if (selStart == selEnd) selStart else -1; val tapping = composing != null; val g = lastGlide
+        delete()
+        if (field.kind == FieldKind.PASSWORD) { erased.clear(); erasedGlide = null; return }
+        erased.took(b0, s0, before, if (selStart == selEnd) selStart else -1, tapping)
+        if (g != null && lastGlide == null && erased.startsWith(g.text)) erasedGlide = g
+    }
+
+    /** R65-3: the word the last Backspaces took away right here, or null: nothing was erased, the text moved on since, something is selected, or it is a password box. */
+    fun erasedOffer(): ErasedText.Offer? = if (field.kind == FieldKind.PASSWORD || lastGlide != null || selStart < 0 || selStart != selEnd) null else erased.offer(before, selStart, after)
+
+    /**
+     * R65-3 (owner 2026-12-24: "If I erase a word, put that same word as a suggestion in case I deleted it on accident"): the erased word goes back exactly as it stood. Text is only ever inserted: what is left of a half
+     * erased word stays. The offer that was put back, or null (nothing changed) when there is none or the editor refused.
+     */
+    fun putBackErased(): ErasedText.Offer? {
+        settle()
+        val o = erasedOffer() ?: return null
+        val left = if (o.half) before.takeLast(16) else ""
+        if (left.isNotEmpty() && !verifyBefore(left)) return null
+        endComposing(); swapAt = -1; strayOver = null; typedTail = ""
+        if (!commit(o.text)) return null
+        if (shift == ShiftState.ONCE) shift = ShiftState.OFF
+        val g = erasedGlide
+        lastGlide = if (g != null && g.text == o.text) g else null
+        if (lastGlide != null) erasedGlide = null
+        autoTrailAt = if (selStart >= 0 && o.text.endsWith(" ")) selStart else -1
+        stats.putBacks++
+        ensureWindow()
+        erased.putBack(o, before, selStart)
+        autoCaps()
+        return o
     }
 
     private fun backspaceInner() {
@@ -466,7 +505,9 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
      * Owner R23a: Backspace held long enough deletes a WHOLE WORD per repeat ([app.kestrel.core.input.BackspaceRepeat]): the spaces before the cursor and the word (letters, digits, apostrophes) in front of them, or one mark and
      * the spaces before it. A word still being tapped goes whole; a glide just made goes whole (as one Backspace does); a selection is deleted. Nothing before the cursor in the window: one plain Backspace.
      */
-    fun deleteWord() {
+    fun deleteWord() = erasing { deleteWordInner() }
+
+    private fun deleteWordInner() {
         settle(); typedTail = ""
         val c = composing
         if (c != null && lastGlide == null && selStart == selEnd) {                       // the word being tapped goes whole

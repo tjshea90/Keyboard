@@ -17,6 +17,8 @@ class InputStats {
     @JvmField var resyncs = 0
     /** R40-3: times the editor reported that the word being tapped was no longer composing (the app ended it on its own) and the keyboard stopped treating it as composing. Counter only. */
     @JvmField var composingLost = 0
+    /** R65-3: erased words put back from the strip. */
+    @JvmField var putBacks = 0
 
     /** R28b: the touch stream of the glides (numbers only): how many strokes, their touch points and duration, the time to the first move, second-thumb hand-overs. Read by Diagnostics, so a report from the tablet says how its screen delivers touches. */
     @JvmField var strokes = 0
@@ -59,5 +61,5 @@ class InputStats {
         return "$strokes glide strokes, avg $pts touch points in $ms ms (a point every ${"%.1f".format(every)} ms), first move after avg ${firstMoveMs / n} ms (worst $firstMoveMax ms); second thumb took over $takeovers times, a resting second finger was ignored $restingIgnored times; $paddingStarts strokes began on the padding above the top row; erase pressed during the other thumb's glide $sideErases times, a finger that landed during a glide and moved later was kept $adoptedFingers times, $marginTouches touches began in the margin beside a squeezed keyboard; $leadGlides strokes began on a digit, comma, full stop or the space bar and were turned into glides; $tapMoved letter presses moved a little but were typed as that one letter (moved under 3 dp: ${tapMovedBy[0]}, 3-5 dp: ${tapMovedBy[1]}, 5-8 dp: ${tapMovedBy[2]}, 8-12 dp: ${tapMovedBy[3]}, 12 dp or more: ${tapMovedBy[4]}); $retouches times the screen dropped a finger and found it again at once ($retouchesAfterGlide of them right after a glide); $cancels touches were cancelled by the system ($cancelsWhileGliding of them during a glide); $noWordGlides glides got no word at all; $eraseReaches taps low on L or K right after a glide were taken as erase"
     }
 
-    fun line(): String = "keys $keys, backspaces $backspaces, enters $enters, glides $glides, picks $swaps, cursor moves $cursorMoves, foreign changes $foreignReports, resyncs $resyncs" + (if (composingLost > 0) ", word ended by the app $composingLost" else "")
+    fun line(): String = "keys $keys, backspaces $backspaces, enters $enters, glides $glides, picks $swaps, cursor moves $cursorMoves, foreign changes $foreignReports, resyncs $resyncs" + (if (composingLost > 0) ", word ended by the app $composingLost" else "") + (if (putBacks > 0) ", erased words put back $putBacks" else "")
 }

@@ -382,6 +382,44 @@ class KeyboardPresenterTest {
         assertEquals("and the word is the person's own now: never fixed again", "teh teh ", r.text)
     }
 
+    @Test fun aGlidedWordErasedByAccidentComesBackWithOneTap() {        // owner 2026-12-24 (R65-3): "If I erase a word, put that same word as a suggestion in case I deleted it on accident"
+        val r = Rig(suggest = true)
+        r.glide("hello"); r.glide("world"); assertEquals("hello world ", r.text)
+        r.presenter.onKey(Key.Backspace); r.report(); assertEquals("hello ", r.text)
+        val box = r.view.candidatesForTest().first(); assertEquals("\u21A9\uFE0E world", box)
+        r.presenter.onCandidate(box); r.report()
+        assertEquals("hello world ", r.text)
+        assertTrue("its other guesses are back, no take-back box", r.view.candidatesForTest().none { it.startsWith("\u21A9") })
+        r.presenter.onKey(Key.Backspace); r.report(); assertEquals("and one Backspace still takes it whole", "hello ", r.text)
+        r.presenter.onCandidate(box); r.report(); r.glide("there")
+        val m = r.memory(); assertTrue(m, m.contains("world")); assertFalse("no word was 'meant instead': $m", Regex("(?m)^c .*world").containsMatchIn(m))
+    }
+
+    @Test fun wordsErasedLetterByLetterAndWithTheHeldKeyComeBackOneByOne() {
+        val r = Rig(suggest = true)
+        r.glide("hello"); r.glide("there"); r.glide("world")
+        r.presenter.onKey(Key.Backspace); r.report()
+        repeat(3) { r.presenter.onKey(Key.Backspace); r.report() }
+        assertEquals("hello the", r.text); assertEquals("\u21A9\uFE0E there", r.view.candidatesForTest().first())
+        repeat(2) { r.presenter.onDeleteWord(); r.report() }
+        assertEquals("", r.text); assertEquals("\u21A9\uFE0E hello", r.view.candidatesForTest().first())
+        for (w in listOf("hello", "there", "world")) { val b = r.view.candidatesForTest().first(); assertEquals("\u21A9\uFE0E $w", b); r.presenter.onCandidate(b); r.report() }
+        assertEquals("hello there world ", r.text)
+        assertTrue(r.view.candidatesForTest().none { it.startsWith("\u21A9") })
+    }
+
+    @Test fun theTakeBackBoxGoesWithTheNextLetterAndNeverOffersATypoBeingMended() {
+        val r = Rig(glidePref = false, suggest = true, words = tapList)
+        for (c in "the ") r.tap(if (c == ' ') "space" else c.toString())
+        repeat(4) { r.presenter.onKey(Key.Backspace); r.report() }
+        assertEquals("", r.text); assertEquals("\u21A9\uFE0E the", r.view.candidatesForTest().first())
+        r.tapLetter("w"); assertTrue(r.view.candidatesForTest().none { it.startsWith("\u21A9") })
+        r.presenter.onKey(Key.Backspace); r.report()
+        for (c in "wqx") r.tapLetter(c.toString())
+        repeat(3) { r.presenter.onKey(Key.Backspace); r.report() }
+        assertEquals("a string that is no word is not offered", "", r.text); assertTrue("${r.view.candidatesForTest()}", r.view.candidatesForTest().none { it.contains("wqx") })
+    }
+
     @Test fun theUndoBoxGoesOnceTheNextWordStarts() {
         val r = Rig(glidePref = false, suggest = true, autoFix = true, words = tapList)
         for (c in "teh") r.tap(c.toString()); r.tap("space")

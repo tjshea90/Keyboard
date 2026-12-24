@@ -29,8 +29,14 @@ class TypingLearner(
 
     private class Done(val word: String, val prev: String?, val prev2: String?, val weight: Float)
 
-    private var last: Done? = null          // the word finished most recently (already learned)
-    private var erased: Done? = null        // a finished word the person is taking back right now (already unlearned)
+    private val done = ArrayList<Done>(KEPT)          // the words finished most recently (already learned), the newest last (R65-2: a few, so erasing back over several takes each of them back)
+    private var last: Done?
+        get() = done.lastOrNull()
+        set(v) { if (v == null) done.clear() else { done.add(v); while (done.size > KEPT) done.removeAt(0) } }
+    private val gone = ArrayList<Done>(KEPT)          // the finished words the person is taking back right now (already unlearned), the one nearest to the cursor last
+    private var erased: Done?
+        get() = gone.lastOrNull()
+        set(v) { if (v == null) gone.clear() else gone.add(v) }
     private var erasedAt = 0L
     private var retypeLetters = 0
 
@@ -226,12 +232,24 @@ class TypingLearner(
         val start = core.length - l.word.length
         if (start > 0 && (core[start - 1].isLetter() || core[start - 1] == '\'')) return
         g.unlearnWord(l.prev, l.word, l.weight, l.prev2)
-        erased = l; erasedAt = now(); retypeLetters = 0; last = null
+        erased = l; erasedAt = now(); retypeLetters = 0; done.removeAt(done.size - 1)
+    }
+
+    /** R65-3: the erased word [word] was put back from the strip (the controller has done it): when it was one of the words just taken back, it is learned again as it was, and nothing waits for a word in its place. */
+    fun putBack(word: String) {
+        val e = erased ?: return
+        if (!e.word.equals(word, ignoreCase = true)) return
+        gone.removeAt(gone.size - 1); retypeLetters = 0
+        val g = engine() ?: return
+        if (!active()) return
+        g.learnWord(e.prev, e.word, e.weight, e.prev2)
+        last = e
     }
 
     companion object {
         /** A word typed this soon after another was erased is taken as what the erased one was meant to be. */
         const val RETYPE_MS = 30_000L
+        private const val KEPT = 6
         private const val NUMBER_JOINERS = ".,:/"
 
         /** Two words are "the same word slipped" when a few letters differ: within a third of the longer word (at least two). */
