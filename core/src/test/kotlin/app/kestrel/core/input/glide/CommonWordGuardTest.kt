@@ -31,7 +31,7 @@ class CommonWordGuardTest {
     private inner class Env(words: ByteArray = bytes) {
         val rig = Rig("")
         val engine = GlideTyping({ words }, Executor { it.run() }, savePersonal = { })
-        val s = GlideSession(rig.c, { engine }, { 1_000L }, { })
+        val s = GlideSession(rig.c, { engine }, { 1_000L }, hold = 0)
         init { engine.prepare(keys, null, null); assertTrue(engine.ready); s.ui = object : GlideSession.Ui { override fun showCandidates(words: List<String>) {}; override fun clearCandidates() {}; override fun showNoWord() {} } }
         fun glide(vararg c: GlideCandidate, lm: Float = 1.0f, more: List<GlideCandidate> = emptyList()) {
             val (p2, p) = s.context()

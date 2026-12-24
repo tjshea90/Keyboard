@@ -15,9 +15,9 @@ class GlideSession(
     private val controller: InputController,
     private val engine: () -> GlideTyping?,
     private val now: () -> Long,
-    private val habitChanged: (FloatArray) -> Unit = {},
     /** R65-2: how many later glided words a word that stayed waits for before the keyboard learns from it ([HOLD]); 0 = at once, as before R65 (the older tests, which ask WHAT is learned and not when). */
     private val hold: Int = HOLD,
+    private val habitChanged: (FloatArray) -> Unit = {},
 ) {
     interface Ui {
         fun showCandidates(words: List<String>)

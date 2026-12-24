@@ -23,7 +23,7 @@ class LookAlikeFixTest {
     private inner class Env {
         val rig = Rig("")
         val engine = GlideTyping({ bytes }, Executor { it.run() }, savePersonal = { })
-        val s = GlideSession(rig.c, { engine }, { 1_000L }, { })
+        val s = GlideSession(rig.c, { engine }, { 1_000L }, hold = 0)
         init { engine.prepare(keys, null, null); assertTrue(engine.ready); s.ui = object : GlideSession.Ui { override fun showCandidates(words: List<String>) {}; override fun clearCandidates() {}; override fun showNoWord() {} } }
         fun glide(vararg c: GlideCandidate) { val (p2, p) = s.context(); s.onDecoded(GlideResult(c.toList(), 1, true, 1.0f, emptyList()), p, p2); rig.sync(); rig.check() }
     }

@@ -39,7 +39,7 @@ class R65PersonLab {
         val rig = Rig("", noLearn = !arm.learn)
         val engine = GlideTyping({ lexBytes }, Executor { it.run() }, loadShape = { enc }, loadShapeDecoder = { decW }, loadContext = { File("../ime/src/main/assets/glide/en.klm").inputStream().buffered(1 shl 16) }, contextMinFree = 0L, gangOf = { null })
         var clock = 1_000_000L; var strip: List<String> = emptyList()
-        val s = GlideSession(rig.c, { engine }, { clock }, {}, arm.hold)
+        val s = GlideSession(rig.c, { engine }, { clock }, arm.hold)
         val learner = TypingLearner(rig.c, { engine }, { clock })
         init {
             engine.shapeModel = true

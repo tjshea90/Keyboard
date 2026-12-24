@@ -34,7 +34,7 @@ class ReviseAuditLabTest {
                     for (sentence in EvalCorpus.sentences) {
                         val rig = Rig("")
                         var clock = 1_000L
-                        val s = GlideSession(rig.c, { engine }, { clock }, { })
+                        val s = GlideSession(rig.c, { engine }, { clock }, hold = 0)
                         s.reviseBefore = variant != "off"; s.guardRevisions = variant == "guarded"
                         s.ui = object : GlideSession.Ui { override fun showCandidates(words: List<String>) {}; override fun clearCandidates() {}; override fun showNoWord() {} }
                         val tokensBefore = ArrayList<String>()

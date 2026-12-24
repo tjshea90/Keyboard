@@ -35,7 +35,7 @@ class KeptRareWordTest {
     private inner class Env {
         val rig = Rig("")
         val engine = GlideTyping({ GlideEval.findAsset().readBytes() }, Executor { it.run() })
-        val s = GlideSession(rig.c, { engine }, { clock })
+        val s = GlideSession(rig.c, { engine }, { clock }, hold = 0)
         val sim = GestureSim(keys, Random(5))
         init { engine.prepare(keys, null, null); assertTrue(engine.ready); s.ui = object : GlideSession.Ui { override fun showCandidates(words: List<String>) {}; override fun clearCandidates() {}; override fun showNoWord() {} } }
         fun glide(word: String) {

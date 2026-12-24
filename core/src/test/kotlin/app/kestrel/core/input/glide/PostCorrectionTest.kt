@@ -23,7 +23,7 @@ class PostCorrectionTest {
         val rig = Rig("")
         val saved = ArrayList<String>()
         val engine = GlideTyping({ bytes }, Executor { it.run() }, savePersonal = { saved.add(it) })
-        val s = GlideSession(rig.c, { engine }, { 1_000L }, { })
+        val s = GlideSession(rig.c, { engine }, { 1_000L }, hold = 0)
         init { engine.prepare(keys, null, null); assertTrue(engine.ready); s.ui = object : GlideSession.Ui { override fun showCandidates(words: List<String>) {}; override fun clearCandidates() {}; override fun showNoWord() {} } }
         fun glide(vararg c: GlideCandidate, lm: Float = 1.0f, more: List<GlideCandidate> = emptyList()) {
             val (p2, p) = s.context()      // (like the presenter: a glide sends no key to the session, only its decoded answer)
@@ -105,7 +105,7 @@ class PostCorrectionTest {
             listOf(LexiconFile.Pair("from", "the", 3000L), LexiconFile.Pair("from", "world", 300L), LexiconFile.Pair("hello", "world", 400L)))
         val rig = Rig("")
         val engine = GlideTyping({ weak }, Executor { it.run() }, savePersonal = { })
-        val s = GlideSession(rig.c, { engine }, { 1_000L }, { })
+        val s = GlideSession(rig.c, { engine }, { 1_000L }, hold = 0)
         engine.prepare(keys, null, null); assertTrue(engine.ready)
         s.ui = object : GlideSession.Ui { override fun showCandidates(words: List<String>) {}; override fun clearCandidates() {}; override fun showNoWord() {} }
         fun glide(vararg c: GlideCandidate) { val (p2, p) = s.context(); s.onDecoded(GlideResult(c.toList(), 1, true, 1.0f, emptyList()), p, p2); rig.sync(); rig.check() }

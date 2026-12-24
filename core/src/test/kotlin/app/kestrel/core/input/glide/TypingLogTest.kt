@@ -158,7 +158,7 @@ class TypingLogTest {
         val engine = GlideTyping({ LexiconFile.build(listOf("for" to 900L, "fir" to 300L, "fur" to 100L, "hello" to 500L, "world" to 800L, "there" to 700L).map { LexiconFile.Entry(it.first, it.second) }, emptyList()) }, Executor { it.run() }, savePersonal = {})
         val ui = Strip()
         val tl = log()
-        val s = GlideSession(rig.c, { engine }, { clock }, {})
+        val s = GlideSession(rig.c, { engine }, { clock }, hold = 0)
         init { engine.prepare(keys, null, null); s.ui = ui; if (on) s.log = tl }
         fun glide(word: String) {
             val p = sim.path(word, SimNoise.CALM)!!
