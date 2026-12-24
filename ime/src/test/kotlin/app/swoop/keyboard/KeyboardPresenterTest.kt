@@ -289,8 +289,9 @@ class KeyboardPresenterTest {
     }
 
     @Test fun theHabitFileIsWrittenWhenAGlideIsKept() {
-        val r = Rig(); r.glide("hello"); r.tap("space")
-        assertTrue(File(app.filesDir, "glide_habit.txt").isFile)
+        val r = Rig(); r.glide("hello"); r.tap("space"); val f = File(app.filesDir, "glide_habit.txt"); f.delete()
+        assertFalse("R65: a word that was only just typed may still be erased: nothing is learned from it yet", f.isFile)
+        r.presenter.finishInput(); assertTrue("the keyboard goes away: what stayed is learned", f.isFile)
     }
 
     @Test fun aGlideAfterTextAddsTheSpaceAndTheContextWordIsUsed() {

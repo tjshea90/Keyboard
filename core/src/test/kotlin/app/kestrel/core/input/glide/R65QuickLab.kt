@@ -90,5 +90,18 @@ class R65QuickLab {
         pool.shutdown()
     }
 
+    /** R65_TIME=1: what the size of the short list costs (JVM, one thread, best of 8 rounds over 300 made-up glides); only the direction counts, the tablet's own numbers are in Diagnostics. */
+    @Test fun time() {
+        assumeTrue("set R65_TIME=1", System.getenv("R65_TIME") == "1")
+        val h = R65HandLab.HANDS[2]; val keys = R65HandLab.keysOf(base, h); val sim = GestureSim(keys, Random(78L)); val picks = GlideEval.contextPick(lex, 300, Random(4242L))
+        val paths = picks.mapNotNull { pk -> sim.path(lex.text(pk.id), SimNoise.NORMAL)?.let { q -> q to (if (pk.prev >= 0) lex.text(pk.prev) else null) } }
+        for (keep in listOf(1, 100, 200, 400, 800, 1600)) {
+            val prm = GlideParams.forPitchDp(keys.pitchDp); val f = GlideParams::class.java.getDeclaredField("keep"); f.isAccessible = true; f.setInt(prm, keep)
+            val dec = GlideDecoder(keys, prm); var best = Long.MAX_VALUE
+            repeat(8) { val t0 = System.nanoTime(); for ((path, prev) in paths) dec.decode(path.xs, path.ys, path.xs.size, listOf<GlideLexicon>(lex), prev, 40); best = Math.min(best, System.nanoTime() - t0) }
+            println("R65_TIME keep $keep: ${"%.3f".format(best / 1e6 / paths.size)} ms a glide")
+        }
+    }
+
     private companion object { const val SEG = 12; const val REACH = 5f; const val MISS = 9f }
 }
