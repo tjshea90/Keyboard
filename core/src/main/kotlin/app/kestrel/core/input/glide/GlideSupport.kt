@@ -269,6 +269,8 @@ class GlideTyping(
     private val gang: Gang? by lazy(gangOf)
     /** R30: ask the trained shape network about glides (Settings > Typing). Read on the executor's thread; the network loads the first time it is needed, never on the UI thread. */
     @Volatile var shapeModel = false
+    /** R65 lab: how far ahead the first word must be for the network not to be asked. */
+    internal var labGate = ShapeRescorer.DEFAULT_GATE
     private var shapeRescorer: ShapeRescorer? = null
     private var shapeKeys: GlideKeys? = null
     private var shapeLoadFailed = false
@@ -629,7 +631,7 @@ class GlideTyping(
                 net = FutoStack(enc, d).also { it.gang = gang }; shapeNet = net
                 stats.onShapeLoaded((System.nanoTime() - t0) / 1_000_000, net.refines)
             }
-            ShapeRescorer(net, k).also { shapeRescorer = it; shapeKeys = k }
+            ShapeRescorer(net, k, gate = labGate).also { shapeRescorer = it; shapeKeys = k }
         } catch (e: Exception) { shapeLoadFailed = true; null } catch (e: OutOfMemoryError) { shapeLoadFailed = true; null }   // (R53: a network too big for what is left of the heap is no network, not a crash)
     }
 

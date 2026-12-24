@@ -45,9 +45,8 @@ class R65PersonLab {
         val s = GlideSession(rig.c, { engine }, { clock }, arm.hold)
         val learner = TypingLearner(rig.c, { engine }, { clock })
         init {
-            engine.shapeModel = true
+            engine.shapeModel = true; arm.set(engine)
             engine.prepare(keys, null, null); check(engine.ready)
-            arm.set(engine)
             arm.params?.let { p -> val d = GlideDecoder(keys, p(keys)); d.personal = engine.personalForTest(); val f = GlideTyping::class.java.getDeclaredField("decoder"); f.isAccessible = true; f.set(engine, d) }
             s.reviseBefore = false                                                       // (the owner has this switch off)
             s.ui = object : GlideSession.Ui { override fun showCandidates(words: List<String>) { strip = words }; override fun clearCandidates() { strip = emptyList() }; override fun showNoWord() {} }

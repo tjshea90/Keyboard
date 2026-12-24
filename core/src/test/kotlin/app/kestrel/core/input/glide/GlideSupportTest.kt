@@ -63,7 +63,7 @@ class GlideSupportTest {
         s.onDecoded(12, true); s.onPicked()
         s.onDecoded(30, true); s.onUndone()
         s.onDecoded(5, false)
-        s.onKept() // nothing is pending after a miss: not counted
+        // R65: each glide is told once, when what became of it is known (GlideSession): the counters add up by themselves, there is no "last glide" they could mix up
         s.onHabit(2.1f, -1.4f); s.onOwnWords(12)
         val l = s.line()
         assertTrue(l, l.contains("4 glides") && l.contains("best word kept 1 (33 %)") && l.contains("another candidate picked 1") && l.contains("deleted right away 1") && l.contains("no word fitted 1"))

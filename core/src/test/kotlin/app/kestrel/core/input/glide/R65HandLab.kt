@@ -58,7 +58,7 @@ class R65HandLab {
 
     private fun tweak(p: GlideParams, vararg set: Pair<String, Float>): GlideParams { for ((n, v) in set) { val f = GlideParams::class.java.getDeclaredField(n); f.isAccessible = true; f.setFloat(p, v) }; return p }
 
-    private fun items(): List<RealSwipeEval.Item> {
+    internal fun items(): List<RealSwipeEval.Item> {
         val ev = RealSwipeEval(); val out = ArrayList<RealSwipeEval.Item>()
         val want = (System.getenv("R65_SLICES") ?: "dev,dev2,test,dev3").split(',')
         for ((slice, url, off) in listOf(Triple("dev", RealSwipe.DEV_URL, 0L), Triple("dev2", RealSwipe.DEV_URL, 100L), Triple("test", RealSwipe.DEV_URL.replace("dev.jsonl", "test.jsonl"), 0L), Triple("dev3", RealSwipe.DEV_URL, 200L), Triple("dev4", RealSwipe.DEV_URL, 300L))) {
