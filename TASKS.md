@@ -449,9 +449,9 @@ Owner (via Claude Duet), his words: "Make the best profile possible for all of m
 
 ## Owner request R65 (2026-12-24): glide typing still well behind Gboard; learning; the erased word back on the strip
 Owner (via Claude Duet), his words: "The keyboard app swoop is significantly less accurate at predicting glide typed words than Gboard. It also doesn't seem to learn very well from my daily typing. Also sometimes I type a word correctly then accidentally delete it and it doesn't show up as a suggestion like Gboard Does. If I erase a word, put that same word as a suggestion in case I deleted it on accident. Find and implement ways to improve glide type predictions". And: "I don't use swoop on the phone" (so: the tablet is the only device that counts). Branch claude/swoop-glide-r65 (from claude/speed-profile = alpha40). Notes: research/R65-lab-versus-hands.md.
-  - [ ] R65-1 why real use is worse than the lab: the Diagnostics counters (97 % kept) checked against the code; accuracy on real swipes laid out like his tablet
-  - [ ] R65-2 learning end to end: words erased later, the learned weights of the judges (R60), private fields, saving
-  - [ ] R65-3 an erased word (glided or tapped, one press, letter by letter, held) comes back as a suggestion; putting it back also takes back the lesson of erasing it; nothing in password boxes
+  - [x] R65-1 why real use is worse than the lab: the Diagnostics counters (97 % kept) checked against the code; accuracy on real swipes laid out like his tablet
+  - [x] R65-2 learning end to end: words erased later, the learned weights of the judges (R60), private fields, saving
+  - [x] R65-3 an erased word (glided or tapped, one press, letter by letter, held) comes back as a suggestion; putting it back also takes back the lesson of erasing it; nothing in password boxes
   - [ ] R65-4 the accuracy and learning fixes the measurements support; what did not help is written down
   - [ ] R65-5 separate fresh review; every finding checked in the code before any fix
   - [ ] R65-6 bump, release, record, plain-words report with tablet checks
