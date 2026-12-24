@@ -148,6 +148,15 @@ class GlideParams(
      */
     val learnCapBase: Float = -1f,
     val learnCapPerLn: Float = 0f,
+    /**
+     * R65 (owner 2026-12-24: "significantly less accurate at predicting glide typed words than Gboard"). The first look used to ask only how near the path came to a word's keys, in any order, averaged over its letters; with a thumb as
+     * loose as the owner's the word meant was not among the [keep] best in 3 of 100 glides (research/R65-lab-versus-hands.md 4). With [quickLm] above 0 it asks what the careful look will ask, cheaply: how near the path came to every letter
+     * (summed, as the careful cost is), [quickEndW] times how far the two ends are, the same price for a gesture too short or too long for the word, and the word's share worth [quickLm] cost a nat. The best [quickPool] words by that are then
+     * asked whether the path met their letters IN ORDER ([ORDER_CUTS] pieces of the path), and the best [keep] go to the careful look. 0 = the earlier first look.
+     */
+    val quickLm: Float = 0f,
+    val quickEndW: Float = 1f,
+    val quickPool: Int = 0,
 ) {
     companion object {
         /** R29: the price per extra letter that [forPitchDp] gives the decoder (see [letterW]); measured in FocusWordsLabTest / GlideLengthEvalTest. */
@@ -237,8 +246,12 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     /** R55: changes whenever [qx]/[qy] do: every table a [Judge] worked out from the path before is stale. */
     private var pathVersion = 0
     private var gestureLen = 0f
-    // the survivors of the quick pass (a small max-heap by quick score, kept as parallel arrays)
-    private val heapScore = FloatArray(p.keep + MAX_INJECT); private val heapLex = IntArray(p.keep + MAX_INJECT); private val heapId = IntArray(p.keep + MAX_INJECT); private var heapN = 0
+    // the survivors of the quick pass (a small max-heap by quick score, kept as parallel arrays); R65: [heapCap] words at a time, first the pool the in-order look chooses from, then the [GlideParams.keep] it chose
+    private val heapRoom = Math.max(p.keep, if (p.quickLm > 0f) p.quickPool else 0) + MAX_INJECT
+    private val heapScore = FloatArray(heapRoom); private val heapLex = IntArray(heapRoom); private val heapId = IntArray(heapRoom); private var heapN = 0; private var heapCap = p.keep
+    /** R65: what a gesture of this length costs a word whose straight lines are i / [LEN_PER_PITCH] pitches long (the careful look's [Judge.lengthCost], worked out once per path), and how near each key comes to each piece of the path. */
+    private val lenPrice = FloatArray(if (p.quickLm > 0f) LEN_STEPS else 0)
+    private val cuts = FloatArray(if (p.quickLm > 0f) 26 * ORDER_CUTS else 0); private val orderRow = FloatArray(ORDER_CUTS)
 
     /** What the person's own words and pairs add to the language (AU2); null = nothing learned yet. Set by whoever owns the model; read on the decode thread. */
     @Volatile var personal: PersonalModel? = null
@@ -346,7 +359,8 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         for (k in 0 until 26) { startD[k] = d2(sx - kx[k], sy - ky[k]); endD[k] = d2(ex - kx[k], ey - ky[k]) }
 
         // ---- quick pass
-        heapN = 0
+        heapN = 0; heapCap = p.keep
+        if (p.quickLm > 0f) prepareQuick()
         val g = gang
         if (g != null && g.helpers > 0) { if (!quickShared(lexicons, reach2, g)) return emptyList() }
         else for ((li, lex) in lexicons.withIndex()) {
@@ -360,6 +374,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
                 }
             }
         }
+        if (p.quickLm > 0f) keepInOrder(lexicons)
         injectRemembered(lexicons, startD, endD)
         lastCandidates = heapN
         if (heapN == 0) return emptyList()
@@ -530,7 +545,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     private fun quick(lex: GlideLexicon, li: Int, id: Int, ends: Float) {
         val score = quickScore(lex, id, ends)
         if (score.isNaN()) return
-        if (heapN < p.keep) { heapPush(score, li, id) }
+        if (heapN < heapCap) { heapPush(score, li, id) }
         else if (score < heapScore[0]) { heapReplaceTop(score, li, id) }
     }
 
@@ -538,6 +553,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
     private fun quickScore(lex: GlideLexicon, id: Int, ends: Float): Float {
         val len = lex.length(id)
         if (len < 2 || len > MAX_LETTERS) return Float.NaN
+        if (p.quickLm > 0f) return quickSum(lex, id, len, ends)
         var cov = 0f; var m = 0; var prevL = -1
         for (i in 0 until len) {
             val l = lex.letter(id, i)
@@ -550,6 +566,68 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         }
         if (m < 2) return Float.NaN
         return cov / m + p.quickEnds * ends * 0.5f - p.quickPrior * lex.logProb(id) // lower is better
+    }
+
+    /** R65: what [quickSum] and [keepInOrder] need to know of the path, once per path. */
+    private fun prepareQuick() {
+        heapCap = Math.max(p.keep, p.quickPool)
+        for (i in 0 until LEN_STEPS) {
+            val ideal = (i + 0.5f) / LEN_PER_PITCH
+            lenPrice[i] = if (p.lengthW <= 0f || ideal < 0.5f) 0f else {
+                val d = Math.log((gestureLen / (ideal * p.lengthExpect)).toDouble()).toFloat()
+                val z = if (d < 0f) d / p.lengthSigmaLow else d / p.lengthSigmaHigh
+                Math.min(p.lengthCap, p.lengthW * 0.5f * z * z)
+            }
+        }
+        for (k in 0 until 26) for (c in 0 until ORDER_CUTS) {
+            var best = p.visitCap
+            for (i in c * n / ORDER_CUTS until (c + 1) * n / ORDER_CUTS) { val d = d2(qx[i] - kx[k], qy[i] - ky[k]); if (d < best) best = d }
+            cuts[k * ORDER_CUTS + c] = best
+        }
+    }
+
+    private fun lengthPriceOf(ideal: Float): Float { val i = (ideal * LEN_PER_PITCH).toInt(); return lenPrice[if (i < LEN_STEPS) i else LEN_STEPS - 1] }
+
+    /** R65: the first look's score (see [GlideParams.quickLm]): a cheap floor under what the careful look will say, in the careful look's own prices. */
+    private fun quickSum(lex: GlideLexicon, id: Int, len: Int, ends: Float): Float {
+        var cov = 0f; var m = 0; var prevL = -1; var ideal = 0f
+        for (i in 0 until len) {
+            val l = lex.letter(id, i)
+            if (l == prevL) continue
+            val d = dKey[l]
+            if (d > missLimit2) return Float.NaN
+            if (prevL >= 0) ideal += keyDist[prevL * 26 + l]
+            prevL = l
+            cov += if (d < p.visitCap) d else p.visitCap
+            m++
+        }
+        if (m < 2) return Float.NaN
+        return cov + p.quickEndW * ends + lengthPriceOf(ideal) - p.quickLm * lex.logProb(id)
+    }
+
+    /** R65: of the words in the heap, the [GlideParams.keep] whose letters the path met best IN ORDER (the rest of the score as in [quickSum]). */
+    private fun keepInOrder(lexicons: List<GlideLexicon>) {
+        val count = heapN; heapCap = p.keep
+        if (count <= p.keep) return
+        val lexOf = heapLex.copyOf(count); val idOf = heapId.copyOf(count)
+        heapN = 0
+        for (h in 0 until count) {
+            val lex = lexicons[lexOf[h]]; val id = idOf[h]; val len = lex.length(id)
+            java.util.Arrays.fill(orderRow, 0f)
+            var prevL = -1; var ideal = 0f; val first = lex.letter(id, 0); var last = first
+            for (i in 0 until len) {
+                val l = lex.letter(id, i)
+                if (l == prevL) continue
+                if (prevL >= 0) ideal += keyDist[prevL * 26 + l]
+                prevL = l; last = l
+                var best = Float.MAX_VALUE; val at = l * ORDER_CUTS
+                for (c in 0 until ORDER_CUTS) { if (orderRow[c] < best) best = orderRow[c]; orderRow[c] = best + cuts[at + c] }
+            }
+            var cov = Float.MAX_VALUE
+            for (c in 0 until ORDER_CUTS) if (orderRow[c] < cov) cov = orderRow[c]
+            val score = cov + p.quickEndW * (startD[first] + endD[last]) + lengthPriceOf(ideal) - p.quickLm * lex.logProb(id)
+            if (heapN < heapCap) heapPush(score, lexOf[h], id) else if (score < heapScore[0]) heapReplaceTop(score, lexOf[h], id)
+        }
     }
 
     /**
@@ -630,7 +708,7 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
             for (id in ids) {
                 val score = qScores[pos++]
                 if (score.isNaN()) continue
-                if (heapN < p.keep) { heapPush(score, li, id) }
+                if (heapN < heapCap) { heapPush(score, li, id) }
                 else if (score < heapScore[0]) { heapReplaceTop(score, li, id) }
             }
         }
@@ -1084,6 +1162,10 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         const val MAX_LETTERS = 24
         /** At most this many remembered words are added to the careful pass on top of the survivors of the quick pass. */
         const val MAX_INJECT = 48
+        /** R65: the pieces the path is cut into for the in-order look, and the steps of the first look's length price (eighths of a key width, up to 48 key widths of straight line). */
+        const val ORDER_CUTS = 12
+        private const val LEN_PER_PITCH = 8f
+        private const val LEN_STEPS = 384
         /** R56: survivors judged per part of the shared careful pass (about 50 parts for the 400 kept: small enough that four threads finish together). */
         private const val WORDS_PER_PART = 8
         /** R56: words per part of the shared second look (40 words: 10 parts). */

@@ -152,7 +152,12 @@ class R65HandLab {
     }
 
     /** Where do the words go that are never offered, and what does it cost to offer them? (R65: with his scatter 6.5 % of the words meant are not among the 40 the network is asked about; on the corpus as it is only 2 %.) */
-    @Test fun recall() {
+    @Test fun recall() = recall(1)
+
+    /** Round 2: the better first look ([GlideParams.quickLm]) in the whole decoder, with the softer ends and limits of round 1 ("base"). */
+    @Test fun recall2() = recall(2)
+
+    private fun recall(round: Int) {
         assumeTrue("set REAL_SWIPES=1 R60=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R60") == "1")
         val its = items(); val top = (0 until lex.size).sortedByDescending { lex.logProb(it) }.take(3000).toHashSet()
         println("R60 R65 recall: ${its.size} real swipes")
@@ -175,7 +180,13 @@ class R65HandLab {
                 "no limits, soft, keep 800" to { ints(prm(*open, *soft), "keep" to 800) }, "no limits, soft, biasKeep 100" to { ints(prm(*open, *soft), "biasKeep" to 100) },
                 "no limits, soft, visitCap 8" to { prm(*open, *soft, "visitCap" to 8f) }, "no limits, soft, quickEnds .35" to { prm(*open, *soft, "quickEnds" to 0.35f) }, "no limits, soft, reach 5, miss 9" to { prm(*open, *soft, "endReach2" to 5f, "missLimit2" to 9f) },
                 "limit 5, rare 2.2, soft" to { prm("maxPerLetter" to 5f, "rareMaxPerLetter" to 2.2f, *soft) })
-            for ((name, p) in cfg) {
+            fun q(keep: Int, pool: Int, lm: Float, ends: Float, vararg t: Pair<String, Float>): () -> GlideParams = { ints(prm("maxPerLetter" to 5f, "rareMaxPerLetter" to 2.2f, *soft, "quickLm" to lm, "quickEndW" to ends, *t), "keep" to keep, "quickPool" to pool) }
+            val cfg2 = listOf<Pair<String, () -> GlideParams>>("shipped" to { prm() }, "base" to { prm("maxPerLetter" to 5f, "rareMaxPerLetter" to 2.2f, *soft) }, "base, old look, keep 800" to { ints(prm("maxPerLetter" to 5f, "rareMaxPerLetter" to 2.2f, *soft), "keep" to 800) },
+                "new look 400" to q(400, 0, .5f, 1f), "new look 1200 > 400" to q(400, 1200, .5f, 1f), "new look 1200 > 250" to q(250, 1200, .5f, 1f), "new look 1200 > 150" to q(150, 1200, .5f, 1f), "new look 2400 > 400" to q(400, 2400, .5f, 1f), "new look 2400 > 1200" to q(1200, 2400, .5f, 1f),
+                "new look 1200 > 400, reach 5, miss 9" to q(400, 1200, .5f, 1f, "endReach2" to 5f, "missLimit2" to 9f), "new look 1200 > 400, reach 8, miss 12" to q(400, 1200, .5f, 1f, "endReach2" to 8f, "missLimit2" to 12f),
+                "new look 1200 > 400, shape x.7" to { val g = q(400, 1200, .5f, 1f)(); tweak(g, "shapeW" to g.shapeW * .7f) }, "new look 1200 > 400, shape x1.4" to { val g = q(400, 1200, .5f, 1f)(); tweak(g, "shapeW" to g.shapeW * 1.4f) },
+                "new look 1200 > 400, length x.6" to q(400, 1200, .5f, 1f, "lengthW" to .6f), "new look 1200 > 400, visitCap 8" to q(400, 1200, .5f, 1f, "visitCap" to 8f))
+            for ((name, p) in if (round == 2) cfg2 else cfg) {
                 val decs = ThreadLocal.withInitial { GlideDecoder(keys, p()) }; val t0 = System.nanoTime()
                 val rs = its.indices.map { i -> pool.submit(Callable {
                     val it = its[i]; val (xs, ys) = paths[i]; val d = decs.get()
