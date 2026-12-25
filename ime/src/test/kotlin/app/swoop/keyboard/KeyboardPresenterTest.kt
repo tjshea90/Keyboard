@@ -420,6 +420,11 @@ class KeyboardPresenterTest {
         assertEquals("hello world ", r.text); assertTrue("${r.view.candidatesForTest()}", r.view.candidatesForTest().none { it.startsWith("\u21A9") })
     }
 
+    @Test fun theOtherGuessesComeBackAfterEveryStrayLetter() {          // (review of R65: only the first Backspace brought them back, after a second stray letter its own boxes stayed on the strip)
+        val r = Rig(suggest = true); r.glide("hello"); val was = r.view.candidatesForTest()
+        repeat(3) { r.tapLetter("l"); r.presenter.onKey(Key.Backspace); r.report(); assertEquals("hello ", r.text); assertEquals("after stray letter ${it + 1}", was, r.view.candidatesForTest()) }
+    }
+
     @Test fun theTakeBackBoxGoesWithTheNextLetterAndNeverOffersATypoBeingMended() {
         val r = Rig(glidePref = false, suggest = true, words = tapList)
         for (c in "the ") r.tap(if (c == ' ') "space" else c.toString())

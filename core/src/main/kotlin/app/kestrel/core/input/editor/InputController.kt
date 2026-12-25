@@ -276,7 +276,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         if (key.isEmpty()) return
         stats.keys++
         revertedCorrection = null                                           // (read once, after the key that took the fix back)
-        settle(); erased.wrote()
+        settle(); if (erased.wrote()) erasedGlide = null
         swapAt = -1
         if (autoSpace && composing == null && isLetter(key) && needsAutoSpace() && commit(" ")) { lastGlide = null; autoCaps() }   // "hello." "w" -> "hello. w", and the new sentence starts with a capital
         if (composing == null && key.length == 1 && (key[0] == ' ' || key[0] in PRONOUN_BOUNDARY)) fixLoneI()
@@ -427,7 +427,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         ensureWindow()
         erased.putBack(o, before, selStart)
         val g = erasedGlide
-        lastGlide = if (g != null && o.text.endsWith(g.text) && erased.offer(before, selStart, after) == null) g else null       // (only when nothing more is waiting behind it: the last glide hides the offers)
+        lastGlide = if (g != null && o.word == g.word && o.text.endsWith(g.text) && erased.offer(before, selStart, after) == null) g else null       // (only when nothing more is waiting behind it: the last glide hides the offers)
         if (lastGlide != null) erasedGlide = null
         autoCaps()
         return o
@@ -797,12 +797,17 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     /** (the second last word, the last word, the next word) around [span], lowercase: the language's context for the word. A neighbour is null when it is not a plain word or the window cuts it. */
     fun contextAround(span: WordSpan): Triple<String?, String?, String?> {
         val (p2, p1) = twoBefore(before.dropLast(span.left))
-        val tail = after.drop(span.right)
+        return Triple(p2, p1, nextIn(after.drop(span.right)))
+    }
+
+    /** The plain word behind the cursor, lowercase (R65: a word further back is told apart from the same word elsewhere by its neighbours). */
+    fun nextWord(): String? = nextIn(after)
+
+    private fun nextIn(tail: String): String? {
         val t2 = tail.trimStart(' ')
         val gap = tail.length - t2.length
         val tok = t2.takeWhile { isWordChar(it) }
-        val next = if (gap in 1..3 && tok.length in 1..24 && !(tok.length == t2.length && after.length >= WINDOW_AFTER)) tok.lowercase() else null      // (not a word the window may have cut)
-        return Triple(p2, p1, next)
+        return if (gap in 1..3 && tok.length in 1..24 && !(tok.length == t2.length && after.length >= WINDOW_AFTER)) tok.lowercase() else null      // (not a word the window may have cut)
     }
 
     /**

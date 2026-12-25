@@ -245,6 +245,42 @@ class R65HonestLearningTest {
         assertEquals("for hello there", e.rig.text.trim()); assertEquals(1f, e.pm.weightOf("hello"), 0.01f); assertTrue(e.numbers(), e.numbers().contains("best word kept 3"))
     }
 
+    /** The person taps the word [old] in the text and takes [new] from the strip (what the keyboard does with it: KeyboardPresenter.replaceTappedWord). */
+    private fun Env.mend(old: String, new: String): Boolean {
+        clock += 900; rig.ed.userMove(rig.text.indexOf(old) + 1); rig.sync(); s.settle(); learner.settle()
+        val span = rig.c.wordAround()!!; val (_, p1, next) = rig.c.contextAround(span); assertTrue(rig.c.replaceWordAround(new)); rig.sync(); return s.replacedInText(span.text, new, p1, next)
+    }
+
+    @Test fun twoNeighboursMendedInTheTextLeaveNoWrongWordBehind() {
+        for (order in listOf(listOf("hum" to "him", "fir" to "for"), listOf("fir" to "for", "hum" to "him"))) {
+            val e = Env(); for (w in listOf("we", "hum", "fir", "today")) e.glide(w)
+            for ((old, new) in order) assertTrue("$old is one of the words that still wait", e.mend(old, new))
+            e.done(); assertEquals("we him for today", e.rig.text.trim())
+            for (w in listOf("hum", "fir")) assertEquals("$order: '$w' was wrong", 0f, e.pm.weightOf(w)); for (w in listOf("him", "for")) assertEquals("$order: '$w' was chosen", 3f, e.pm.weightOf(w), 0.01f)
+            assertTrue("the pair is the one that stands there", e.pm.pairProb("him", "for") > 0.5f); assertEquals(0f, e.pm.pairProb("hum", "for"), 0f)
+        }
+        // the first one erased and glided again, the second one tapped; and the second one erased letter by letter
+        for (tap in listOf(true, false)) {
+            val e = Env(); for (w in listOf("we", "hum", "fir", "today")) e.glide(w)
+            e.rig.ed.userMove(6); e.rig.sync(); e.s.settle(); e.learner.settle(); e.erase(3); e.glide("him", null)
+            if (tap) assertTrue(e.mend("fir", "for")) else { e.rig.ed.userMove(e.rig.text.indexOf("fir") + 3); e.rig.sync(); e.s.settle(); e.learner.settle(); e.erase(3); e.glide("for", null) }
+            e.done(); assertEquals("we him for today", e.rig.text.trim().replace(Regex(" +"), " "))
+            for (w in listOf("hum", "fir")) assertEquals("tap $tap: '$w' was wrong", 0f, e.pm.weightOf(w)); assertTrue(e.pm.weightOf("him") > 0f && e.pm.weightOf("for") > 0f)
+        }
+    }
+
+    @Test fun aReplacementErasedByAccidentAndPutBackTeachesAsIfNothingHadHappened() {
+        fun lessons(accident: Boolean): String {
+            val e = Env(); e.glide("for"); e.glide("meet"); e.key(Key.Backspace); e.glide("world"); if (accident) { e.key(Key.Backspace); assertEquals("world", e.back()) }; e.glide("there"); e.glide("here"); e.done()
+            assertEquals("for world there here", e.rig.text.trim()); assertEquals("'meet' was no misread 'world'", 0f, e.pm.confusionWeight("meet", "world"), 0f); return e.pm.serialize()
+        }
+        assertEquals(lessons(false), lessons(true))
+    }
+
+    @Test fun aWordDeletedToPutAForgottenOneInFrontOfItIsNotARetry() {
+        val e = Env(); e.glide("hello"); e.glide("for"); e.key(Key.Backspace); e.glide("we"); e.glide("for"); assertEquals("hello we for ", e.rig.text)
+    }
+
     /** Random stories (glides, picks, tapped words, erasing of every kind, putting back): a glide teaches at most once, never another word than the one that stands for it, and what stands is learned. */
     @Test fun everyWordThatStandsIsLearnedOnceAndAsWhatItIs() {
         val ws = listOf("for", "hello", "world", "there", "meet", "him", "today", "here", "school", "we"); var lessons = 0

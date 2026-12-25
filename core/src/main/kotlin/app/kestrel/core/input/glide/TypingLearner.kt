@@ -69,6 +69,9 @@ class TypingLearner(
     }
 
     private var handledFix: Correction? = null
+    /** R65-3: the automatic fix a Backspace has just taken back, and what it had earned: when the fixed word is put back from the strip, taking it back was no wish of the person's. */
+    private var fixGone: Correction? = null
+    private var fixDone: Done? = null
 
     /** Call AFTER the controller handled the key: a Backspace may just have taken an automatic fix back. */
     fun afterKey() {
@@ -79,14 +82,14 @@ class TypingLearner(
         val g = engine() ?: return
         if (!active()) return
         if (fix.typed.equals(fix.word, ignoreCase = true)) {                                                    // only a capital was put in (a name, a day): the person writes it small
-            g.learnCase(fix.typed.lowercase(), 2f); g.stats.onAutoCorrectUndone(); last = null; erased = null; return
+            g.learnCase(fix.typed.lowercase(), 2f); g.stats.onAutoCorrectUndone(); fixGone = fix; fixDone = last; last = null; erased = null; return
         }
         g.learnFix(true)                                                                                        // (R18d: this person takes fixes back: the keyboard gets stricter)
         val l = last
         if (l != null && l.word == fix.word.lowercase()) g.unlearnWord(l.prev, l.word, l.weight + 1f, l.prev2)   // the fix and what it earned go
         g.learnWord(l?.prev, fix.typed, 2f, l?.prev2)                                                           // what was typed is the person's word: twice, so it is never "fixed" again
         g.stats.onAutoCorrectUndone()
-        last = null; erased = null
+        fixGone = fix; fixDone = l; last = null; erased = null
     }
 
     /** R59-5: the strip's "put back what I typed" was tapped: the automatic fix is undone and learned exactly like a Backspace that takes it back. False when the text moved on. */
@@ -104,6 +107,7 @@ class TypingLearner(
         val atStart = typed == null && InputController.startsSentence(controller.before, controller.selStart)
         val mine = typed != null && controller.typedWord() == typed                                                // (R23b: asked before the pick, which ends the typed text)
         if (!controller.pickWord(word)) return false
+        fixGone = null; fixDone = null
         if (diary()) log()?.let { l ->                                                                              // R50: a word of the strip was used: right, unless it is the typed word itself kept (a word the keyboard did not know)
             val lw = word.lowercase()
             if (typed != null && mine && lw == typed.lowercase()) l.record(lw, TypingLog.How.TAP, TypingLog.Kind.TAP_UNKNOWN)
@@ -138,9 +142,10 @@ class TypingLearner(
     }
 
     /** The cursor moved, the field changed or the keyboard closed: nothing here may still refer to the old text. */
-    fun settle() { last = null; erased = null; numberRun.setLength(0); numberSkip = false }
+    fun settle() { fixGone = null; fixDone = null; last = null; erased = null; numberRun.setLength(0); numberSkip = false }
 
     private fun finishWord(g: GlideTyping, fix: String?) {
+        fixGone = null; fixDone = null
         val typed = controller.wordBeforeCursor() ?: run { return }
         // R23b (owner: "never at any time allow the keyboard to learn and save anything from the clipboard"): only a word typed here, key by key, is ever learned - not one that was pasted, put in by an app, or only stands before the cursor
         if (controller.typedWord() != typed) return
@@ -238,6 +243,18 @@ class TypingLearner(
 
     /** R65-3: the erased word [word] was put back from the strip (the controller has done it): when it was one of the words just taken back, it is learned again as it was, and nothing waits for a word in its place. */
     fun putBack(word: String) {
+        val f = fixGone
+        if (f != null) {
+            val l = fixDone; fixGone = null; fixDone = null
+            if (f.word.equals(word, ignoreCase = true)) {          // the word as the keyboard had fixed it: what [afterKey] taught (what was typed is right) goes again
+                val g = engine() ?: return
+                if (!active()) return
+                if (f.typed.equals(f.word, ignoreCase = true)) { g.learnCase(f.word, 2f); return }
+                g.unlearnWord(l?.prev, f.typed, 2f, l?.prev2); g.learnFix(false)
+                if (l != null) { g.learnWord(l.prev, l.word, l.weight, l.prev2); last = l }
+                return
+            }
+        }
         val e = erased ?: return
         if (!e.word.equals(word, ignoreCase = true)) return
         gone.removeAt(gone.size - 1); retypeLetters = 0

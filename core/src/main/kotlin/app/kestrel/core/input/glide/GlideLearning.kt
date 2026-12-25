@@ -21,7 +21,10 @@ class KeptGlide(
     val habitDone: Boolean = false,
     /** R65-2: which decode the deleted glide was ([afterUndo]): the lesson is given a few words later, when another glide may have been deleted since. 0 = unknown. */
     val deletedSerial: Int = 0,
-)
+) {
+    /** The same word behind another one: the word before it was put right in the text (R65). */
+    fun behind(newPrev: String) = KeptGlide(word, newPrev, prev2, weight, pickedOver, afterUndo, deleted, revised, serial, shown, startsSentence, habitDone, deletedSerial)
+}
 
 /**
  * R40-6 (owner 2026-11-28: "make the browser app always use the latest version of swoop with everything it learned so that the built in keyboard in the browser is identical at all times to swoop and everything it learned").

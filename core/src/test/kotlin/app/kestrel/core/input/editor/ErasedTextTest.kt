@@ -142,4 +142,23 @@ class ErasedTextTest {
         val r = Rig("see you tomorrow "); r.erase(5); r.ed.appSetTextUnseen("something else")
         assertNull(r.c.putBackErased()); assertEquals("something else", r.text)
     }
+
+    @Test fun theEndOfATypedWordIsNotTheGlideThatWasDeletedBefore() {
+        for (held in listOf(true, false)) {          // "day" glided and deleted, "today" typed instead, erased by accident and put back: one Backspace takes one character
+            val r = Rig("see you "); r.act { commitGlide("day") }.erase(1); for (c in "today ") r.act { type(c.toString()) }
+            if (held) r.act { deleteWord() } else r.erase(4)
+            assertEquals("today", r.back()); assertEquals("see you today ", r.text); assertNull(r.c.lastGlide); r.erase(1); assertEquals("see you today", r.text)
+        }
+    }
+
+    @Test fun anAutomaticallyFixedWordIsOfferedAsItStood() {
+        val r = Rig("we saw "); for (c in "wrold") r.act { type(c.toString()) }; r.act { typeCorrected("world", " ") }; assertEquals("we saw world ", r.text)
+        r.erase(1); assertEquals("the fix is taken back first", "we saw wrold", r.text)
+        r.erase(5); assertEquals("we saw ", r.text); assertEquals("world", r.c.erasedOffer()!!.label); assertEquals("world", r.back()); assertEquals("we saw world ", r.text)
+    }
+
+    @Test fun theWordsOfAnOffer() {
+        fun words(l: String) = ErasedText.Offer(l, l, l, false, false, 0, 0).words
+        assertEquals(listOf("I", "think"), words("I think")); assertEquals(listOf("t", "shirt"), words("t-shirt")); assertEquals(listOf("don't"), words("don't"))
+    }
 }

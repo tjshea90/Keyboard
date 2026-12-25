@@ -150,4 +150,29 @@ class TypingLearnerTest {
         repeat(600) { when (rnd.nextInt(10)) { 0, 1 -> e.key(Key.Backspace); 2 -> e.key(Key.Go); else -> e.key(Key.Ch(pool[rnd.nextInt(pool.size)])) } }
         assertNotNull(e.model())
     }
+
+    /** R65-3: the fixed word was erased by accident (the first Backspace takes the fix back, the next ones the typed letters) and put back from the strip: nothing of the take-back stays learned. */
+    @Test fun aFixedWordErasedByAccidentAndPutBackLeavesNoLesson() {
+        val e = Env(text = "see "); e.type("teh"); e.key(Key.Ch(" "), fix = "the"); assertEquals("see the ", e.rig.text); val was = e.model()
+        repeat(4) { e.key(Key.Backspace) }; assertEquals("see ", e.rig.text); assertEquals("the word as it stood, not the typo", "the", e.rig.c.erasedOffer()!!.label)
+        assertTrue("the premise: the take-back had made the typo a word", e.model().weightOf("teh") >= 2f)
+        val o = e.rig.c.putBackErased()!!; e.rig.sync(); for (w in o.words) e.learner.putBack(w); assertEquals("see the ", e.rig.text)
+        val m = e.model(); assertEquals(0f, m.weightOf("teh"), 0f); assertEquals(was.weightOf("the"), m.weightOf("the"), 0.01f); assertEquals(was.pairProb("see", "the"), m.pairProb("see", "the"), 0.01f)
+        e.type("hello "); assertEquals("and the sentence goes on from it", 1f, e.model().pairProb("the", "hello"), 0.5f)
+        // meant: taken back and kept as typed
+        val k = Env(text = "see "); k.type("teh"); k.key(Key.Ch(" "), fix = "the"); k.key(Key.Backspace); k.type(" hello "); assertTrue(k.model().weightOf("teh") >= 2f)
+    }
+
+    @Test fun aNameWithItsAutomaticCapitalPutBackKeepsIt() {
+        val e = Env(text = "met on "); e.type("world"); e.key(Key.Ch(" "), fix = "World"); repeat(6) { e.key(Key.Backspace) }; assertEquals("met on ", e.rig.text)
+        val o = e.rig.c.putBackErased()!!; assertEquals("World", o.label); e.rig.sync(); e.learner.putBack("World"); assertEquals("met on World ", e.rig.text)
+        assertTrue("not a word this person writes small: ${e.model().caseForm("world")}", e.model().caseForm("world") != "")
+    }
+
+    /** R65-2: the same word typed twice: erasing the first of them (further back) does not unlearn the second, and the other way round. */
+    @Test fun theSameWordSomewhereElseIsNotTheOneTakenBack() {
+        val e = Env(); e.type("world hello "); e.rig.ed.userMove(0); e.rig.sync(); e.type("hello "); e.rig.ed.userMove(18); e.rig.sync(); repeat(2) { e.key(Key.Backspace) }
+        assertEquals("both were typed and only the erased one could go: ${e.model().weightOf("hello")}", 2f, e.model().weightOf("hello"), 1.01f)
+        assertTrue(e.model().weightOf("hello") >= 1f)
+    }
 }

@@ -81,7 +81,7 @@ class GlideSession(
     /** What is erased now is one of [waiting] and some of its letters still stand: the next word replaces it only when it is gone altogether. */
     private var erasingHalf: Stayed? = null
     /** The glide that Backspace took back whole, for when it is put back. */
-    private class Undone(val word: String, val guessed: String?, val weight: Float, val shown: List<String>, val afterUndo: Boolean, val lastDeleted: String?, val deletedAt: Long, /** Where the cursor stood once it was gone (-1: not known yet). */ var at: Int = -1)
+    private class Undone(val word: String, val guessed: String?, val weight: Float, val shown: List<String>, val afterUndo: Boolean, val lastDeleted: String?, val lastDeletedSerial: Int, val deletedAt: Long, /** Where the cursor stood once it was gone (-1: not known yet). */ var at: Int = -1)
     private var undone: Undone? = null
 
     private var shown: List<String> = emptyList()
@@ -120,6 +120,7 @@ class GlideSession(
             cands = listOf(cands[1], cands[0]) + cands.drop(2)
             g?.stats?.onRetryDemoted()
         }
+        retryAt = NEVER                           // (only the very next glide is a retry: a word deleted to put a forgotten one in front of it is glided again after that one)
         val best = cands[0]
         if (erasingHalf != null) endErasing()     // R65-2: some of the erased word's letters still stand: this glide is a word of its own, not what that one was meant to be
         erasingAt = -1; taken.clear(); undone = null
@@ -255,9 +256,9 @@ class GlideSession(
         when (key) {
             Key.Backspace -> if (controller.lastGlide != null) {        // right after a glide: the word was wrong
                 strayHeld = false                                         // (R58: the glide a stray letter covered, given back by the Backspace before this one)
-                (pendingWord ?: topGuess)?.let { undone = Undone(it, pendingGuessed, pendingWeight, shown, afterUndo, lastDeleted, deletedAt) }          // R65-3: for when it is put back
+                (pendingWord ?: topGuess)?.let { undone = Undone(it, pendingGuessed, pendingWeight, shown, afterUndo, lastDeleted, lastDeletedSerial, deletedAt) }          // R65-3: for when it is put back
                 erasingHalf = null; erasingAt = -1; taken.clear()
-                if (pendingWord == null) unwait()?.let { w -> undone = Undone(w.k.word, w.k.pickedOver, w.k.weight, shown, afterUndo, lastDeleted, deletedAt); topGuess = w.k.word }          // (it had been counted as staying already)
+                if (pendingWord == null) unwait()?.let { w -> undone = Undone(w.k.word, w.k.pickedOver, w.k.weight, shown, afterUndo, lastDeleted, lastDeletedSerial, deletedAt); topGuess = w.k.word }          // (it had been counted as staying already)
                 lastDeleted = pendingWord ?: topGuess; lastDeletedSerial = pendingSerial; deletedAt = now(); retryAt = deletedAt; pendingWord = null; pendingGuessed = null; afterUndo = true
                 engine()?.stats?.onUndone()
                 if (learnAllowed()) engine()?.glideDeleted(lastDeleted)
@@ -269,7 +270,8 @@ class GlideSession(
             else -> {
                 if (key is Key.Ch && key.text.length == 1 && key.text[0].isLetter() && controller.lastGlide != null && controller.composing == null && pendingWord != null) {
                     // R58: one letter right after a glide may be a thumb that reached for erase and landed on L or K: the glide is counted as kept only at the NEXT key, unless that key is the Backspace that takes the letter away
-                    if (!strayHeld) { strayUndo = afterUndo; strayShown = shown }
+                    if (!strayHeld) strayUndo = afterUndo
+                    if (shown.isNotEmpty()) strayShown = shown          // (also for a second stray letter: its Backspace brings them back too)
                     strayHeld = true; afterUndo = false
                 } else { confirmPrevious(); if (key is Key.Ch) afterUndo = false }   // typing on, the symbols page or Go: the glided word stays
             }
@@ -309,7 +311,7 @@ class GlideSession(
             afterUndo = false; retypeWatch = false                                          // the next word goes in THIS word's place now, not in that of the one that stood behind it
             // the word that stood THERE: the same letters behind the same word (the cursor may stand further back in the text, or the same word may have been tapped since)
             val behind = controller.wordEndingAt(controller.before.dropLast(if (o.offset < 0) -o.offset else 0) + controller.erasedLead(o))
-            val i = waiting.indexOfLast { it.k.word.equals(o.word, ignoreCase = true) && it.k.prev == behind }
+            val i = standing(o.word, behind, controller.nextWord())
             if (i < 0) return                                                               // a tapped word (the typing learner's), or one learned long ago
             taken.add(0, waiting.removeAt(i)); engine()?.stats?.onErasedLater()
             erasingHalf = taken[0]
@@ -321,6 +323,12 @@ class GlideSession(
         lastDeleted = s.k.word; lastDeletedSerial = s.k.serial; deletedAt = now(); retryAt = NEVER; afterUndo = true
         if (learnAllowed()) engine()?.glideDeleted(s.k.word, s.k.serial)
         if (learnAllowed() || diaryOn()) { retypeWatch = true; retypeLetters = 0; retypeAt = deletedAt }
+    }
+
+    /** Which of [waiting] is the [word] that stands behind [prev] and in front of [next]; -1 = none. One right neighbour is enough: the other may have been put right since (we hum fir: "hum" first, then "fir"). */
+    private fun standing(word: String, prev: String?, next: String?): Int {
+        val i = waiting.indexOfLast { it.k.word.equals(word, ignoreCase = true) && it.k.prev == prev }
+        return if (i >= 0 || next == null) i else waiting.indices.lastOrNull { waiting[it].k.word.equals(word, ignoreCase = true) && waiting.getOrNull(it + 1)?.k?.word.equals(next, ignoreCase = true) } ?: -1
     }
 
     /** Takes the glide on screen out of [waiting] when it was counted as staying already (the symbols page was opened behind it, say) and is picked over or erased after all. */
@@ -338,7 +346,7 @@ class GlideSession(
         val whole = u != null && u.word.equals(word, ignoreCase = true) && (u.at < 0 || Math.abs(controller.selStart - word.length - 1 - u.at) <= 1)          // (the same word put back somewhere else is not that glide)
         if (diaryOn()) log?.putBack(word, again = whole)
         if (whole && u != null) {
-            pendingWord = u.word; pendingGuessed = u.guessed; pendingWeight = u.weight; afterUndo = u.afterUndo; lastDeleted = u.lastDeleted; deletedAt = u.deletedAt; undone = null
+            pendingWord = u.word; pendingGuessed = u.guessed; pendingWeight = u.weight; afterUndo = u.afterUndo; lastDeleted = u.lastDeleted; lastDeletedSerial = u.lastDeletedSerial; deletedAt = u.deletedAt; undone = null
             glidedNow = u.word; glidedAt = now()
             engine()?.stats?.onUndoneBack()
             if (!last) confirmPrevious() else show(u.shown.ifEmpty { listOf(u.word) })          // (the text moved on between: it stays, like any word further back)
@@ -355,10 +363,11 @@ class GlideSession(
      * R65-2: the person tapped a word in the text and took [new] from the strip instead of [old]. When [old] is a glided word that still waited to be learned this is a pick like any other, only later: true, and the caller
      * teaches nothing more about it.
      */
-    fun replacedInText(old: String, new: String, prev: String?): Boolean {
-        val i = waiting.indexOfLast { it.k.word.equals(old, ignoreCase = true) && it.k.prev == prev }; if (i < 0) return false          // ([prev]: the word before it, so another "him" further on is left alone)
+    fun replacedInText(old: String, new: String, prev: String?, next: String? = null): Boolean {
+        val i = standing(old, prev, next); if (i < 0) return false          // ([prev], [next]: the words around it, so another "him" further on is left alone)
         val k = waiting[i].k
-        waiting[i] = Stayed(KeptGlide(new.lowercase(), k.prev, k.prev2, 3f, k.word, false, null, false, k.serial, null, k.startsSentence, false), waiting[i].learn)
+        waiting.getOrNull(i + 1)?.let { n -> if (n.k.prev == k.word.lowercase()) waiting[i + 1] = Stayed(n.k.behind(new.lowercase()), n.learn) }          // (the next one stands behind the right word now)
+        waiting[i] = Stayed(KeptGlide(new.lowercase(), prev, if (k.prev == prev) k.prev2 else null, 3f, k.word, false, null, false, k.serial, null, k.startsSentence, false), waiting[i].learn)
         if (diaryOn()) { log?.erasedLater(k.word); log?.resolveDeleted(new) }
         return true
     }

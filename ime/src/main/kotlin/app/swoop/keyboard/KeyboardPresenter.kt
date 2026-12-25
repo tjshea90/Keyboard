@@ -547,10 +547,10 @@ class KeyboardPresenter(
     private fun replaceTappedWord(shown: String) {
         val span = controller.wordAround()
         if (span == null || span.text != editWord) { editWord = null; refreshSuggestions(); return }
-        val (p2, p1, _) = controller.contextAround(span)
+        val (p2, p1, next) = controller.contextAround(span)
         session.settle(); learner.settle()
         if (!controller.replaceWordAround(shown)) { refreshSuggestions(); return }
-        if (!controller.wasPasted(span.text) && !session.replacedInText(span.text, shown, p1)) learner.replaced(span.text, shown, p2, p1)          // (R65-2: a glided word not learned yet is a pick, only later; R23b: a correction of text that came from the clipboard teaches nothing)
+        if (!controller.wasPasted(span.text) && !session.replacedInText(span.text, shown, p1, next)) learner.replaced(span.text, shown, p2, p1)          // (R65-2: a glided word not learned yet is a pick, only later; R23b: a correction of text that came from the clipboard teaches nothing)
         editWord = null; userMoved = true; suggestSeq++
         view?.setShift(controller.shift)
         refreshSuggestions()
@@ -605,7 +605,7 @@ class KeyboardPresenter(
         userMoved = false
         latest = null; literalShown = null; noFixFor = null; suggestSeq++
         val o = controller.putBackErased()
-        if (o != null) { for (w in o.label.split(' ')) learner.putBack(w); session.putBack(o.word, controller.lastGlide != null) }          // (the session last: a glide that is on screen again fills the strip with its other guesses)
+        if (o != null) { for (w in o.words) learner.putBack(w); session.putBack(o.word, controller.lastGlide != null) }          // (the session last: a glide that is on screen again fills the strip with its other guesses)
         view?.setShift(controller.shift)
         refreshSuggestions()
     }

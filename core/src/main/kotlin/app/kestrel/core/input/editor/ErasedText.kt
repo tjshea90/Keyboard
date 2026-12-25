@@ -14,7 +14,10 @@ class ErasedText {
     /**
      * [label]: the word as it stood (with a one-letter word before it: "I think"); [text]: what has to go in at the cursor to have it back, its space or mark included; [unfinished]: it was still being tapped when it went (no space had followed it); [half]: some of its letters still stand;
      * [offset]: where [word] begins, counted from the cursor (below 0 for a half erased word). */
-    class Offer(val label: String, val word: String, val text: String, val unfinished: Boolean, val half: Boolean, val offset: Int, internal val used: Int)
+    class Offer(val label: String, val word: String, val text: String, val unfinished: Boolean, val half: Boolean, val offset: Int, internal val used: Int) {
+        /** The words of [label] one by one: "I" and "think", "t" and "shirt". */
+        val words: List<String> get() { val out = ArrayList<String>(2); var i = 0; while (i < label.length) { val a = i; while (i < label.length && isWordChar(label[i])) i++; if (i > a) out.add(label.substring(a, i)); i++ }; return out }
+    }
 
     private var run = ""
     private var at = -1
@@ -26,8 +29,8 @@ class ErasedText {
 
     fun clear() { run = ""; at = -1; tail = ""; openEnd = false; typed = 0; stood = ""; stoodAt = -1; stoodTail = "" }
 
-    /** A key wrote something: one stray key may still be taken back, after a second one what was erased is history (the text may be sent and the same place come up again in the next message). */
-    fun wrote() { if ((run.isNotEmpty() || stood.isNotEmpty()) && ++typed > 1) clear() }
+    /** A key wrote something: one stray key may still be taken back, after a second one what was erased is history (the text may be sent and the same place come up again in the next message): true then. */
+    fun wrote(): Boolean { if (run.isEmpty() && stood.isEmpty()) return true; if (++typed > 1) { clear(); return true }; return false }
 
     /** The Backspace that began this erasing took an automatic fix back: [word] (with its space or mark) had stood behind [beforeWord] at [start]. Once the typed letters are gone too, that is the word that was erased. */
     fun fixTakenBack(word: String, beforeWord: String, start: Int) { clear(); if (start >= 0) { stood = word; stoodAt = start; stoodTail = beforeWord.takeLast(TAIL) } }
