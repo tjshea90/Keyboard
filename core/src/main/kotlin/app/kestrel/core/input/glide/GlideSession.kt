@@ -311,7 +311,7 @@ class GlideSession(
             afterUndo = false; retypeWatch = false                                          // the next word goes in THIS word's place now, not in that of the one that stood behind it
             // the word that stood THERE: the same letters behind the same word (the cursor may stand further back in the text, or the same word may have been tapped since)
             val behind = controller.wordEndingAt(controller.before.dropLast(if (o.offset < 0) -o.offset else 0) + controller.erasedLead(o))
-            val i = standing(o.word, behind, controller.nextWord())
+            val i = standing(o.word, behind)
             if (i < 0) return                                                               // a tapped word (the typing learner's), or one learned long ago
             taken.add(0, waiting.removeAt(i)); engine()?.stats?.onErasedLater()
             erasingHalf = taken[0]
@@ -325,10 +325,13 @@ class GlideSession(
         if (learnAllowed() || diaryOn()) { retypeWatch = true; retypeLetters = 0; retypeAt = deletedAt }
     }
 
-    /** Which of [waiting] is the [word] that stands behind [prev] and in front of [next]; -1 = none. One right neighbour is enough: the other may have been put right since (we hum fir: "hum" first, then "fir"). */
-    private fun standing(word: String, prev: String?, next: String?): Int {
+    /**
+     * Which of [waiting] is the [word] that stood behind [prev] and is being erased or was just replaced; -1 = none. The word before it may have been put right since (we hum fir: "hum" first, then "fir"): then it is the
+     * one with these letters, when they stand nowhere else in the text (another "him" further on, or one that was tapped, is left alone).
+     */
+    private fun standing(word: String, prev: String?): Int {
         val i = waiting.indexOfLast { it.k.word.equals(word, ignoreCase = true) && it.k.prev == prev }
-        return if (i >= 0 || next == null) i else waiting.indices.lastOrNull { waiting[it].k.word.equals(word, ignoreCase = true) && waiting.getOrNull(it + 1)?.k?.word.equals(next, ignoreCase = true) } ?: -1
+        return if (i >= 0 || controller.hasWord(word)) i else waiting.indexOfLast { it.k.word.equals(word, ignoreCase = true) }
     }
 
     /** Takes the glide on screen out of [waiting] when it was counted as staying already (the symbols page was opened behind it, say) and is picked over or erased after all. */
@@ -364,9 +367,11 @@ class GlideSession(
      * teaches nothing more about it.
      */
     fun replacedInText(old: String, new: String, prev: String?, next: String? = null): Boolean {
-        val i = standing(old, prev, next); if (i < 0) return false          // ([prev], [next]: the words around it, so another "him" further on is left alone)
+        val i = standing(old, prev)
+        val n = if (next == null) -1 else waiting.indexOfLast { it.k.word.equals(next, ignoreCase = true) && it.k.prev == old.lowercase() }
+        if (n >= 0 && n != i) waiting[n] = Stayed(waiting[n].k.behind(new.lowercase()), waiting[n].learn)          // (the [next] one stands behind the right word now)
+        if (i < 0) return false
         val k = waiting[i].k
-        waiting.getOrNull(i + 1)?.let { n -> if (n.k.prev == k.word.lowercase()) waiting[i + 1] = Stayed(n.k.behind(new.lowercase()), n.learn) }          // (the next one stands behind the right word now)
         waiting[i] = Stayed(KeptGlide(new.lowercase(), prev, if (k.prev == prev) k.prev2 else null, 3f, k.word, false, null, false, k.serial, null, k.startsSentence, false), waiting[i].learn)
         if (diaryOn()) { log?.erasedLater(k.word); log?.resolveDeleted(new) }
         return true

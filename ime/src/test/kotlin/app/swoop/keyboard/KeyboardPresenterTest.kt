@@ -737,8 +737,8 @@ class KeyboardPresenterTest {
     // ------------------------------------------------------------------ R33 (owner 2026-11-24, after alpha11): "it is still typing ave instead of and ... when i press and in the suggestions to fix it, it just adds and after ave"
 
     /** "ave" is a rare word, "and" the commonest; seven other words share the a-?-e path so that "and" is NOT among the decoder's five readings of an "ave" glide. */
-    /** Counts in the proportions of the real list (its total is about 3e11, which is the scale the personal boost is calibrated to): "and" about 1 in 30 words, "ave" about 1 in 70 000. */
-    private val aveWords = listOf("the" to 240_000_000_000L, "and" to 10_000_000_000L, "ave" to 4_000_000L, "ace" to 1_500_000L, "age" to 1_500_000L, "axe" to 1_500_000L, "are" to 1_500_000L, "ape" to 1_500_000L, "ate" to 1_500_000L, "awe" to 1_500_000L, "avid" to 1_500_000L)
+    /** Counts on the scale of the real list (its total is about 3e11, which is what the personal boost is calibrated to): "ave" about 1 in 70 000 words. "and" is 1 in 300 here, not 1 in 30: with so few words in the list and no network asked, the wider search of R65 would put it first at once (with the real list and the network a clean "ave" stays "ave"). */
+    private val aveWords = listOf("the" to 240_000_000_000L, "and" to 1_000_000_000L, "ave" to 4_000_000L, "ace" to 1_500_000L, "age" to 1_500_000L, "axe" to 1_500_000L, "are" to 1_500_000L, "ape" to 1_500_000L, "ate" to 1_500_000L, "awe" to 1_500_000L, "avid" to 1_500_000L)
     private fun aveLex(next: Boolean = true) = LexiconFile.build(aveWords.map { LexiconFile.Entry(it.first, it.second) }, if (next) listOf(LexiconFile.Pair("ave", "and", 900_000L), LexiconFile.Pair("ave", "are", 300_000L)) else emptyList())
 
     private fun aveGlide(): Rig {

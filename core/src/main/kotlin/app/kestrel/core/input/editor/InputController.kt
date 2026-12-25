@@ -797,17 +797,12 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     /** (the second last word, the last word, the next word) around [span], lowercase: the language's context for the word. A neighbour is null when it is not a plain word or the window cuts it. */
     fun contextAround(span: WordSpan): Triple<String?, String?, String?> {
         val (p2, p1) = twoBefore(before.dropLast(span.left))
-        return Triple(p2, p1, nextIn(after.drop(span.right)))
-    }
-
-    /** The plain word behind the cursor, lowercase (R65: a word further back is told apart from the same word elsewhere by its neighbours). */
-    fun nextWord(): String? = nextIn(after)
-
-    private fun nextIn(tail: String): String? {
+        val tail = after.drop(span.right)
         val t2 = tail.trimStart(' ')
         val gap = tail.length - t2.length
         val tok = t2.takeWhile { isWordChar(it) }
-        return if (gap in 1..3 && tok.length in 1..24 && !(tok.length == t2.length && after.length >= WINDOW_AFTER)) tok.lowercase() else null      // (not a word the window may have cut)
+        val next = if (gap in 1..3 && tok.length in 1..24 && !(tok.length == t2.length && after.length >= WINDOW_AFTER)) tok.lowercase() else null      // (not a word the window may have cut)
+        return Triple(p2, p1, next)
     }
 
     /**
@@ -842,6 +837,12 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
 
     /** The word before the cursor in the window, lowercase, for the language (null when there is none or it is not a plain word). */
     fun previousWord(): String? = wordEndingAt(before)
+
+    /** Whether [word] stands somewhere in the text around the cursor, as a whole word (R65). */
+    fun hasWord(word: String): Boolean {
+        for (t in arrayOf(before, after)) { var i = t.indexOf(word, ignoreCase = true); while (i >= 0) { if ((i == 0 || !isWordChar(t[i - 1])) && (i + word.length >= t.length || !isWordChar(t[i + word.length]))) return true; i = t.indexOf(word, i + 1, ignoreCase = true) } }
+        return false
+    }
 
     /** The plain word that [text] ends with (a trailing space is skipped), lowercase; null when it ends in something else. */
     fun wordEndingAt(text: String): String? {

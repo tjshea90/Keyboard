@@ -269,6 +269,13 @@ class R65HonestLearningTest {
         }
     }
 
+    @Test fun theLastWordMendedAfterATappedOneBeforeItLeavesNoWrongWordBehind() {
+        val e = Env(); for (c in "meet ") e.key(Key.Ch(c.toString())); e.glide("fir")
+        assertFalse("a tapped word is the typing learner's", e.mend("meet", "met")); assertTrue(e.mend("fir", "for")); e.done()
+        assertEquals("met for", e.rig.text.trim()); assertEquals(0f, e.pm.weightOf("fir")); assertEquals(3f, e.pm.weightOf("for"), 0.01f); assertTrue(e.pm.pairProb("met", "for") > 0f)
+        val o = Env(); for (c in "meet ") o.key(Key.Ch(c.toString())); o.glide("fir"); o.mend("meet", "met"); o.done(); assertEquals("'fir' stays and stands behind 'met' now", 0f, o.pm.pairProb("meet", "fir"), 0f); assertTrue(o.pm.pairProb("met", "fir") > 0f)
+    }
+
     @Test fun aReplacementErasedByAccidentAndPutBackTeachesAsIfNothingHadHappened() {
         fun lessons(accident: Boolean): String {
             val e = Env(); e.glide("for"); e.glide("meet"); e.key(Key.Backspace); e.glide("world"); if (accident) { e.key(Key.Backspace); assertEquals("world", e.back()) }; e.glide("there"); e.glide("here"); e.done()
