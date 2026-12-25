@@ -68,3 +68,38 @@ Same sentences for every arm, the same luck for the same word (`R65PersonLab`): 
 
 Every part of the learning earns its place or costs nothing measurable, so none is removed. The sentences come round again, so these numbers flatter learning. The other extreme, 8 394 swipes of other people's sentences that never come round
 (run 51663271335, `real`): nothing learned 86.73, learns at once 85.47, learns late 86.26. So waiting takes back most of what learning at once cost there; what is left (0.5) is looked at next.
+
+## 6. The new search as shipped, and what the reviews changed
+
+First look: nearness of the path to each key of the word, 0.3 x the length of the gesture against the word's own, ends at 0.4; the best 1 200 of those are asked for their letters IN ORDER (12 pieces of the path) and 200 go on to the careful look.
+Careful look: letters may be a little further away (fit limits 5 / 2.2), ends and a shift of the whole path cost half on squeezed keys and the full price from 70 dp a key on; the second look at rare answers (R42) is off, the wider first look does its work.
+
+**Nothing learned, 8 394 real swipes** (`R65HandLab.round4`): first guess right / in three / everyday words
+
+| | alpha40 | R65 |
+|---|---|---|
+| his scatter on his squeezed keys | 86.16 / 91.48 / 89.89 | **89.96 / 95.79 / 92.09** |
+| corpus as recorded | 94.82 / 97.36 / 96.84 | **95.83 / 98.53 / 97.33** |
+| his scatter on the full-width keys | 90.27 / 94.22 / 93.86 | **93.01 / 97.13 / 95.27** |
+
+A rare word typed for a common one: 91 -> 41, 22 -> 9, 42 -> 14 times. The network is asked for 65 % of his glides instead of 59 %. Decode time on a GitHub runner, one thread: mean 3.7 -> 2.5 ms, slowest hundredth 12.4 -> 5.1, worst about 15.7 -> 6-7 ms.
+
+**With learning** (`R65PersonLab.round3`, run 51714062253, the search's final numbers), second half of each person's words, first right / in three:
+
+| | alpha40 (learns at once, old search) | R65 | nothing learned, old -> new search |
+|---|---|---|---|
+| everyday sentences, real strokes, his scatter | 92.41 / 95.36 | **94.49 / 97.80** | 86.34 -> 87.94 |
+| other people's sentences, his scatter | 87.85 / 92.85 | **90.30 / 96.31** | 86.11 -> 89.40 |
+| other people's sentences, corpus as recorded | 94.59 / 97.62 | **95.40 / 98.67** | 94.59 -> 95.62 |
+
+So in his hand about 27 of 100 wrong first guesses are gone. What is left of the gap: his scatter on squeezed keys. The full-width keyboard gives back about 3 of the points a squeezed one costs.
+
+**Tried and dropped:** the network's weight 1.4 instead of 2 (+0.3 on everyday words, but his learned weights already do that), the network asked always (+0.15 for 15-30 % more of its time), 300 or 400 words for the careful look, a short list of
+100 (+0.1), softer ends on big keys (costs neat hands 0.1-0.9), a second look at rare answers on top of the new search (no gain, the slowest glides). Neat, exactly drawn swipes lose about 1 in 100 with the new search, loose ones win 2 to 16 depending on
+how common the word is. FUTO's two context models were not evaluated: their weights are not reachable from the session or the runner, and a second network would cost time on this tablet.
+
+**Four fresh reviews** (learning; search; erased word; then the fixes themselves) found about 22 real mistakes, all replayed before they were fixed and each now held by a test (`R65HonestLearningTest`, `ErasedTextTest`, `TypingLearnerTest`,
+`KeyboardPresenterTest`). The ones a person would have noticed: a right word erased along with a wrong one was swapped for another word when it was glided again (91 % of the time, now 0); an erased word was offered in the next message; the end of a typed
+word could be taken for a glide deleted before it, so one Backspace took four letters; a fixed typo erased and put back made the typo a word of his own.
+
+**Not run on a real device:** all of it. Numbers above are strangers' real swipes loosened to his scatter, plus simulated ones.

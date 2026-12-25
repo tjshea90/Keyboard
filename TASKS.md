@@ -452,6 +452,6 @@ Owner (via Claude Duet), his words: "The keyboard app swoop is significantly les
   - [x] R65-1 why real use is worse than the lab: the Diagnostics counters (97 % kept) checked against the code; accuracy on real swipes laid out like his tablet
   - [x] R65-2 learning end to end: words erased later, the learned weights of the judges (R60), private fields, saving
   - [x] R65-3 an erased word (glided or tapped, one press, letter by letter, held) comes back as a suggestion; putting it back also takes back the lesson of erasing it; nothing in password boxes
-  - [ ] R65-4 the accuracy and learning fixes the measurements support; what did not help is written down
-  - [ ] R65-5 separate fresh review; every finding checked in the code before any fix
+  - [x] R65-4 the accuracy and learning fixes the measurements support; what did not help is written down
+  - [x] R65-5 separate fresh review; every finding checked in the code before any fix
   - [ ] R65-6 bump, release, record, plain-words report with tablet checks

@@ -1,12 +1,12 @@
-# CHECKPOINT 1966 — read me first, then TASKS.md
+# CHECKPOINT 1967 — read me first, then TASKS.md
 
-**Written:** 2026-12-24T21:34:01Z · **tests:** see "Just done" (this session has no Android SDK: the engine's tests run in a scratch build, the app's on GitHub)
-**Branch:** `claude/swoop-glide-r65` (from `claude/speed-profile`) · **builds on:** `a5295b9a` (this checkpoint is the commit after it)
+**Written:** 2026-12-25T03:45:15Z · **tests:** see "Just done" (this session has no Android SDK: the engine's tests run in a scratch build, the app's on GitHub)
+**Branch:** `claude/swoop-glide-r65` (from `claude/speed-profile`) · **builds on:** `d7bc8bd1` (this checkpoint is the commit after it)
 
 ## Just done
-R65-1..3 done: the loss sits in the decoder's FIRST look (research/R65-lab-versus-hands.md 4); a new first look is in GlideDecoder behind GlideParams.quickPool (0 = off). Erased-word offer and honest learning built; the app's tests passed on GitHub except two expectations, both brought in line since (GlideSupportTest, KeyboardPresenterTest.theHabitFileIsWrittenWhenAGlideIsKept).
+R65: all code and tests done, four reviews fixed; engine suite and GitHub run 51719180259 (all app tests, lint, final accuracy lab) running on d7bc8bd1.
 
 ## Do this next
-Read lab run 51670342056 (*R65*Lab.round2), choose keep/pool/limits/endW/biasW, switch them on in GlideParams.forPitchDp, run the whole engine suite, remove the lab switches (JudgeTrust.lab, GlideSupport.labGate, thumbRate), then a fresh reviewer (R65-5), then release (R65-6).
+1. Check run 51719180259 is green (gh api repos/tjshea90/keyboard/actions/runs/51719180259/jobs). 2. ime/build.gradle.kts: versionCode 52, versionName 0.7.0-alpha41; commit, push. 3. Dispatch android.yml with inputs[full_build]=true and inputs[note]=... on this branch; wait for the Release. 4. bash tools/record-release.sh swoop-v0.7.0-alpha41 "note". 5. Tick R65-6, report to the owner.
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
