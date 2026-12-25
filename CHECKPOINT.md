@@ -1,12 +1,12 @@
-# CHECKPOINT 1967 — read me first, then TASKS.md
+# CHECKPOINT 1968 — read me first, then TASKS.md
 
-**Written:** 2026-12-25T03:45:15Z · **tests:** see "Just done" (this session has no Android SDK: the engine's tests run in a scratch build, the app's on GitHub)
-**Branch:** `claude/swoop-glide-r65` (from `claude/speed-profile`) · **builds on:** `d7bc8bd1` (this checkpoint is the commit after it)
+**Written:** 2026-12-25T04:10:08Z · **tests:** see "Just done" (this session has no Android SDK: the engine's tests run in a scratch build, the app's on GitHub)
+**Branch:** `claude/swoop-glide-r65` (from `claude/speed-profile`) · **builds on:** `81a7808c` (this checkpoint is the commit after it)
 
 ## Just done
-R65: all code and tests done, four reviews fixed; engine suite and GitHub run 51719180259 (all app tests, lint, final accuracy lab) running on d7bc8bd1.
+R65 released: swoop-v0.7.0-alpha41 (code 52), run 51720484399, recorded in BUILDLOG.md. All boxes of R65 are ticked.
 
 ## Do this next
-1. Check run 51719180259 is green (gh api repos/tjshea90/keyboard/actions/runs/51719180259/jobs). 2. ime/build.gradle.kts: versionCode 52, versionName 0.7.0-alpha41; commit, push. 3. Dispatch android.yml with inputs[full_build]=true and inputs[note]=... on this branch; wait for the Release. 4. bash tools/record-release.sh swoop-v0.7.0-alpha41 "note". 5. Tick R65-6, report to the owner.
+Nothing is open for R65 but the owner's own tablet checks. New work: branch from claude/swoop-glide-r65 (the newest line).
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
