@@ -27,7 +27,7 @@ class TypingLearner(
     /** R50: whether the keyboard knows the word that was just typed (the answer of the suggestion the strip last asked for); null when that answer is not there (suggestions off, or the engine still busy). */
     var wordKnown: (String) -> Boolean? = { null }
 
-    private class Done(val word: String, val prev: String?, val prev2: String?, val weight: Float)
+    private class Done(val word: String, val prev: String?, val prev2: String?, val weight: Float, /** Where it begins in the text (-1: unknown). */ val at: Int = -1)
 
     private val done = ArrayList<Done>(KEPT)          // the words finished most recently (already learned), the newest last (R65-2: a few, so erasing back over several takes each of them back)
     private var last: Done?
@@ -115,7 +115,7 @@ class TypingLearner(
         val w = word.lowercase()
         val fixed = typed != null && mine && !w.startsWith(typed.lowercase())          // it replaced a typo the person typed (R23b: not letters that were pasted), it did not finish the word
         g.learnWord(p1, w, 2f, p2, if (fixed) typed!!.lowercase() else null, 2f)
-        last = Done(w, p1, p2, 2f); erased = null
+        last = Done(w, p1, p2, 2f, controller.selStart - w.length - 1); erased = null
         return true
     }
 
@@ -157,7 +157,7 @@ class TypingLearner(
         if (realFix != null) { guessed = typed.lowercase(); g.stats.onAutoCorrected(); g.learnFix(false) }   // the keyboard fixed a typo and it was not taken back (yet)
         erased = null
         g.learnWord(p1, word, weight, p2, guessed, if (weight > 1f) 2f else 1f)
-        last = Done(word, p1, p2, weight)
+        last = Done(word, p1, p2, weight, controller.selStart - typed.length)
         val head = controller.before.takeIf { it.endsWith(typed) }?.dropLast(typed.length)
         if (head != null && InputController.startsSentence(head, controller.selStart - typed.length)) g.learnStart(word)      // (R18d: what this person begins sentences with)
         learnCaseOf(g, typed, fix)
@@ -231,6 +231,7 @@ class TypingLearner(
         if (b.length - core.length > 2 || !core.lowercase().endsWith(l.word)) return
         val start = core.length - l.word.length
         if (start > 0 && (core[start - 1].isLetter() || core[start - 1] == '\'')) return
+        if (l.at >= 0 && controller.selStart >= 0 && controller.selStart - (b.length - start) != l.at) return           // the same letters, but not that word (it stands further back)
         g.unlearnWord(l.prev, l.word, l.weight, l.prev2)
         erased = l; erasedAt = now(); retypeLetters = 0; done.removeAt(done.size - 1)
     }

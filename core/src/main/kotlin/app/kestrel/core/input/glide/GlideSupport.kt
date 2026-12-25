@@ -269,8 +269,6 @@ class GlideTyping(
     private val gang: Gang? by lazy(gangOf)
     /** R30: ask the trained shape network about glides (Settings > Typing). Read on the executor's thread; the network loads the first time it is needed, never on the UI thread. */
     @Volatile var shapeModel = false
-    /** R65 lab: how far ahead the first word must be for the network not to be asked. */
-    internal var labGate = ShapeRescorer.DEFAULT_GATE
     private var shapeRescorer: ShapeRescorer? = null
     private var shapeKeys: GlideKeys? = null
     private var shapeLoadFailed = false
@@ -419,6 +417,8 @@ class GlideTyping(
                     loading = false
                 } else attachContext()                                                  // (R53: a model skipped for want of memory is tried again when the keyboard is set up again, a few times)
                 ensurePersonal()
+                // R65-2: the keyboard changed its size while words still wait to be learned: a path drawn on the old keys says nothing about where the thumb lands on the new ones (the word, its pair and its shape are learned all the same)
+                keys?.let { o -> if (!(o.cx.contentEquals(k.cx) && o.cy.contentEquals(k.cy))) for (i in past.indices) past[i] = Past(past[i].serial, FloatArray(0), FloatArray(0), 0, past[i].print, past[i].judged) }
                 keys = k
                 decoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp)).also { it.biasX = bx; it.biasY = by; it.personal = personal; touchSaved?.let { a -> it.field.fromArray(a) }; it.gang = gang }
                 plainDecoder = GlideDecoder(k, GlideParams.forPitchDp(k.pitchDp, touchField = false)).also { it.gang = gang }
@@ -631,7 +631,7 @@ class GlideTyping(
                 net = FutoStack(enc, d).also { it.gang = gang }; shapeNet = net
                 stats.onShapeLoaded((System.nanoTime() - t0) / 1_000_000, net.refines)
             }
-            ShapeRescorer(net, k, gate = labGate).also { shapeRescorer = it; shapeKeys = k }
+            ShapeRescorer(net, k).also { shapeRescorer = it; shapeKeys = k }
         } catch (e: Exception) { shapeLoadFailed = true; null } catch (e: OutOfMemoryError) { shapeLoadFailed = true; null }   // (R53: a network too big for what is left of the heap is no network, not a crash)
     }
 
@@ -804,17 +804,23 @@ class GlideTyping(
      * The person's own choice: [word] was meant (after [prev] when known). [weight] 1 = it was kept or typed, 3 = the person CHOSE it over the keyboard's first guess (or replaced a deleted word by it). The next
      * glides lean towards it; the table is saved now and then, and at [saveLearned].
      */
-    fun learn(prev: String?, word: String, weight: Float, prev2: String? = null, guessed: String? = null, guessedWeight: Float = 1f, fromGlide: Boolean = false, afterUndo: Boolean = false, serial: Int = 0) {
+    /** Tests: every lesson of a glide as it is given (its serial, the word, the word before it), on the executor's thread. */
+    internal var onLesson: ((Int, String, String?) -> Unit)? = null
+    fun learn(prev: String?, word: String, weight: Float, prev2: String? = null, guessed: String? = null, guessedWeight: Float = 1f, fromGlide: Boolean = false, afterUndo: Boolean = false, serial: Int = 0, deletedSerial: Int = 0) {
         executor.execute {
+            onLesson?.invoke(serial, word, prev)
             ensurePersonal(); ensureDictionary()
             if (dictionary.isBlocked(word)) return@execute
             personal.add(prev, word, weight, prev2)
+            // R65-2: the lesson comes a few words late: it asks the glide that was deleted for THIS word ([deletedSerial]), not the one deleted last (which may still wait for the word that goes in ITS place)
+            val late = deletedSerial > 0; val d = if (afterUndo && late) pastOf(deletedSerial) else null
+            val dPrint = if (late) d?.print else deletedPrint; val dJudged = if (late) d?.judged else deletedJudged
             // the keyboard guessed [guessed] and the person meant [word]: a correction. R65-2: a word written in the place of an ERASED one is only taken for what that glide meant when the glide could have been it
             // (people also erase a right word to say something else); [retyped] always asked this
-            if (guessed != null && (!afterUndo || deletedFits(word))) personal.addConfusion(guessed, word, guessedWeight)
-            if (fromGlide) learnShape(word, weight, guessed != null, afterUndo, if (serial > 0) pastOf(serial)?.print else lastPrint)   // (a glide of its own with no shape, or one already dropped from [past], teaches none: [lastPrint] is a LATER glide's)
+            if (guessed != null && (!afterUndo || deletedFits(word, dPrint))) personal.addConfusion(guessed, word, guessedWeight)
+            if (fromGlide) learnShape(word, weight, guessed != null, if (serial > 0) pastOf(serial)?.print else lastPrint)   // (a glide of its own with no shape, or one already dropped from [past], teaches none: [lastPrint] is a LATER glide's)
             // R60: which judge would have put [word] first: the deleted glide's words (it was written again), this glide's (a pick from the strip: a full lesson; only kept: a fifth)
-            if (afterUndo) { teachTrust(deletedJudged, word, 1f); deletedJudged = null }
+            if (afterUndo) { if (fromGlide) shapeOfDeleted(word, dPrint); teachTrust(dJudged, word, 1f); if (!late) { deletedJudged = null; if (fromGlide) { deletedPrint = null; deletedGuess = null } } }
             pastOf(serial)?.judged?.let { j -> if (guessed != null && !afterUndo) teachTrust(j, word, 1f) else if (fromGlide) teachTrust(j, word, JudgeTrust.KEEP * Math.min(1f, weight)) }
             personalDirty = true
             stats.onLearned(personal.wordCount, personal.pairCount, personal.confusionCount, personal.tripleCount, personal.patterns.patternCount, personal.patterns.wordCount)
@@ -828,20 +834,16 @@ class GlideTyping(
      * drawn like this before less sure; after a deletion the shape of the DELETED glide is remembered for [word] too when it could have been meant for it (the first try was just sloppier).
      * Runs on the executor's thread.
      */
-    private fun learnShape(word: String, weight: Float, corrected: Boolean, afterUndo: Boolean, pr: FloatArray?) {
+    private fun learnShape(word: String, weight: Float, corrected: Boolean, pr: FloatArray?) {
         if (pr != null) { personal.patterns.add(word, pr, weight); personal.patterns.contradict(word, pr, if (corrected) 2f else 0.7f) }
-        if (afterUndo) shapeOfDeleted(word)
     }
 
-    /** True when the deleted glide could have been drawn for [word], or when its shape is not known. */
-    private fun deletedFits(word: String): Boolean { val dp = deletedPrint ?: return true; val ideal = Fingerprint.ofWord(word, keys ?: return true) ?: return true; return Fingerprint.distance(ideal, dp) <= FIT_D }
+    /** True when the deleted glide (its shape: [dp]) could have been drawn for [word], or when its shape is not known. */
+    private fun deletedFits(word: String, dp: FloatArray?): Boolean { if (dp == null) return true; val ideal = Fingerprint.ofWord(word, keys ?: return true) ?: return true; return Fingerprint.distance(ideal, dp) <= FIT_D }
 
     /** The deleted glide's shape is [word]'s too when the word could have been drawn like that (the straight line through its letters is not far from it). */
-    private fun shapeOfDeleted(word: String): Boolean {
-        val dp = deletedPrint ?: return false
-        val fits = keys?.let { Fingerprint.ofWord(word, it) } != null && deletedFits(word)
-        deletedPrint = null; deletedGuess = null
-        if (!fits) return false
+    private fun shapeOfDeleted(word: String, dp: FloatArray?): Boolean {
+        if (dp == null || keys?.let { Fingerprint.ofWord(word, it) } == null || !deletedFits(word, dp)) return false
         personal.patterns.add(word, dp, 3f); personal.patterns.contradict(word, dp, 2f)
         return true
     }
@@ -871,7 +873,7 @@ class GlideTyping(
         executor.execute {
             val taught = teachTrust(deletedJudged, word, 1f); deletedJudged = null
             val guess = deletedGuess
-            val fits = shapeOfDeleted(word)
+            val fits = shapeOfDeleted(word, deletedPrint); deletedPrint = null; deletedGuess = null
             if (fits && guess != null && !guess.equals(word, ignoreCase = true)) {
                 // the keyboard guessed [guess], the glide fits [word] and the person typed it instead: the same correction a new glide after a deletion records (GlideLearning), at the same weight
                 ensureDictionary()
@@ -961,9 +963,6 @@ class GlideTyping(
         }
     }
 
-    /** How far one kept glide moves the single shift of the thumb habit towards where it landed (R65 lab: internal). */
-    internal var thumbRate = 0.12f
-
     /** The person kept [word] (the best candidate: the decoder learns where their finger lands. [habit] gets the new habit in pitches. */
     fun accepted(word: String, serial: Int = 0, habit: (FloatArray) -> Unit) {
         executor.execute {
@@ -977,7 +976,7 @@ class GlideTyping(
             val own = pastOf(serial)
             if (serial > 0 && own == null) return@execute      // that glide is no longer remembered: the decoder's path is a later glide's, the thumb must not learn from it
             if (own != null && !d.restorePath(own.xs, own.ys, own.count)) return@execute
-            d.learnFrom(lex, id, thumbRate)
+            d.learnFrom(lex, id)
             if (own != null) past.lastOrNull()?.let { d.restorePath(it.xs, it.ys, it.count) }          // the working state is the newest glide's again (the glide training's teach() relies on that)
             thumbMoved(d, habit)
         }

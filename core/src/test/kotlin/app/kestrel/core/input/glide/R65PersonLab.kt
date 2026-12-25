@@ -115,9 +115,7 @@ class R65PersonLab {
             Arm("learns nothing", learn = false),
             Arm("learns late (R65), else as alpha40"),
             Arm("learns at once (alpha40)", hold = 0),
-            Arm("late, judge weights never used") { it.personalForTest().trust.lab = 1 },
-            Arm("late, judge weights, fair tally") { it.personalForTest().trust.lab = 2 },
-            Arm("late, thumb learned a third as fast") { it.thumbRate = 0.04f },
+            // (three more arms ran while the switches were in the engine: the judges' learned weights never used, tallied otherwise, the thumb habit learned a third as fast; research/R65-lab-versus-hands.md 5)
             Arm("late, no corrections in the search", params = { tweak(GlideParams.forPitchDp(it.pitchDp), "confGain" to 0f) }),
             Arm("late, no shapes", params = { tweak(GlideParams.forPitchDp(it.pitchDp), "patGain" to 0f) }),
             Arm("late, no touch plane", params = { GlideParams.forPitchDp(it.pitchDp, touchField = false) }),
@@ -171,7 +169,7 @@ class R65PersonLab {
     }
 
     /** Round 3: the new search with learning on, against the one of alpha40, and which part of the learning costs anything on other people's sentences. */
-    @Test fun round3() { everydayReal(listOf(0, 1, 9, 10, 11, 3)); real(listOf(0, 1, 9, 10, 11, 6, 7, 8)) }
+    @Test fun round3() { everydayReal(listOf(0, 1, 6, 7, 8)); real(listOf(0, 1, 6, 7, 8)) }
 
     @Test fun real() = real(null)
 

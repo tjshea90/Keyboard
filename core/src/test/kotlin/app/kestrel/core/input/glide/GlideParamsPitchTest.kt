@@ -27,7 +27,7 @@ class GlideParamsPitchTest {
 
     @Test fun nothingElseChanges() {
         val a = GlideParams.forPitchDp(33f); val d = GlideParams()
-        assertEquals(d.lmA, a.lmA, 0f); assertEquals("R65: the ends at half price", GlideParams.END_W, a.endW, 0f); assertEquals(d.endW, GlideParams.forPitchDp(33f, r65 = false).endW, 0f); assertEquals("R27a: a higher floor for the language weight", 0.45f, a.lmMin, 0f); assertEquals(0.45f, GlideParams.forPitchDp(96f).lmMin, 0f); assertEquals(d.lengthExpect, a.lengthExpect, 0f); assertEquals(d.samples, a.samples)
+        assertEquals(d.lmA, a.lmA, 0f); assertEquals("R65: the ends at half price", GlideParams.END_W, a.endW, 0f); assertEquals(d.endW, GlideParams.forPitchDp(33f, r65 = false).endW, 0f); assertEquals("R27a, R65: a higher floor for the language weight", 0.6f, a.lmMin, 0f); assertEquals(0.6f, GlideParams.forPitchDp(96f).lmMin, 0f); assertEquals("... and the full price again where a key is much wider than the thumb is off", d.endW, GlideParams.forPitchDp(96f).endW, 0f); assertEquals(d.biasW, GlideParams.forPitchDp(96f).biasW, 0f); assertEquals(d.lengthExpect, a.lengthExpect, 0f); assertEquals(d.samples, a.samples)
     }
 
     @Test fun whatWasLearnedReachesLessOnBigKeys() {

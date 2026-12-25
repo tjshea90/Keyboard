@@ -60,10 +60,12 @@ class KeptRareWordTest {
         val (xs, ys) = halfway()
         val lex = GlideEval.loadLexicon()
         val old = PersonalModel(); old.add(null, "ave", 1f)                       // the old teaching, exactly: a kept "ave" was one full use
-        val dec = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitch)); dec.personal = null
+        val dec = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitch, r65 = false)); dec.personal = null          // (the search as it was: with the numbers of R65 the language has more say and one lesson no longer flips it)
         assertEquals("nothing learned: the language decides", "and", dec.decode(xs, ys, xs.size, listOf<GlideLexicon>(lex), null, 3)[0].text)
         dec.personal = old
         assertEquals("one full use of ave (the old lesson) flips it: this is the loop", "ave", dec.decode(xs, ys, xs.size, listOf<GlideLexicon>(lex), null, 3)[0].text)
+        val now = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitch)); now.personal = old
+        assertEquals("R65: not even that flips it now", "and", now.decode(xs, ys, xs.size, listOf<GlideLexicon>(lex), null, 3)[0].text)
         val e = Env()
         assertEquals("and", e.firstFor(xs, ys))
         e.glide("ave"); e.space()                                                  // one ave glide that is only kept

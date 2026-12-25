@@ -19,6 +19,8 @@ class KeptGlide(
     val startsSentence: Boolean = false,
     /** R48: the thumb habit was already moved by this word when it was picked from the strip: staying in the text does not move it a second time. */
     val habitDone: Boolean = false,
+    /** R65-2: which decode the deleted glide was ([afterUndo]): the lesson is given a few words later, when another glide may have been deleted since. 0 = unknown. */
+    val deletedSerial: Int = 0,
 )
 
 /**
@@ -62,7 +64,7 @@ object GlideLearning {
             // kept: the keyboard hears it (a word the person chose, or one that replaced a deleted one, counts more); a correction remembers what it was picked over (a pick) or put in the place of (a deletion)
             val guessed = k.pickedOver ?: if (k.afterUndo) k.deleted else null
             k.pickedOver?.let { wrong -> if (!wrong.equals(w, ignoreCase = true)) g.unlearnWord(k.prev, wrong, UNLEARN_WRONG, k.prev2) }
-            g.learn(k.prev, w, verdict.weight * trust, k.prev2, guessed?.takeIf { it != w }, if (k.pickedOver != null) 1f else 0.5f, fromGlide = verdict.shape && !gentle, afterUndo = k.afterUndo, serial = k.serial)
+            g.learn(k.prev, w, verdict.weight * trust, k.prev2, guessed?.takeIf { it != w }, if (k.pickedOver != null) 1f else 0.5f, fromGlide = verdict.shape && !gentle, afterUndo = k.afterUndo, serial = k.serial, deletedSerial = k.deletedSerial)
         }
     }
 }

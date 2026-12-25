@@ -23,10 +23,8 @@ class JudgeTrust {
     /** The learned weights are in use (they have been winning: [edge] reached [EDGE_ON] and has not fallen to [EDGE_OFF]). */
     @Volatile var inUse = false; private set
     /** The weights the keyboard glides with now: the learned ones while [inUse], else the shipped 1 and 1. */
-    val usePrior: Float get() = if (inUse && lab != 1) prior else 1f
-    val useNet: Float get() = if (inUse && lab != 1) net else 1f
-    /** R65 lab switch: 0 as shipped, 1 never used, 2 the tally counts a kept word like a correction. */
-    internal var lab = 0
+    val usePrior: Float get() = if (inUse) prior else 1f
+    val useNet: Float get() = if (inUse) net else 1f
 
     /** One glide as it was judged: its first [texts] (best first), each word's prior, network term (0 when the network was not asked) and final score. */
     class Judged(val texts: Array<String>, val prior: FloatArray, val term: FloatArray, val score: FloatArray, val netRan: Boolean, val netWeight: Float, val priorUsed: Float = 1f, val netUsed: Float = 1f)
@@ -59,8 +57,7 @@ class JudgeTrust {
         // which weights, the learned or the shipped, would have put the meant word first (the in-use weights are taken out of each score first)
         val learned = firstUnder(j, ti, prior, net); val shipped = firstUnder(j, ti, 1f, 1f)
         if (learned != shipped) {
-            val wt = if (lab == 2) 1f else weight
-            edge = (edge * DECAY + (if (learned) wt else -wt)).coerceIn(-EDGE_CAP, EDGE_CAP)
+            edge = (edge * DECAY + (if (learned) weight else -weight)).coerceIn(-EDGE_CAP, EDGE_CAP)
             if (!inUse && edge >= EDGE_ON) inUse = true else if (inUse && edge <= EDGE_OFF) inUse = false
         }
         val d = j.score[ti] - j.score[ci]; if (d > CONFIDENT) return

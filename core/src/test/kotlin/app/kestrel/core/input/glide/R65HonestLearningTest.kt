@@ -167,7 +167,7 @@ class R65HonestLearningTest {
 
     @Test fun aWordTappedInTheTextAndReplacedIsALatePick() {
         val e = Env(); e.glide("for"); e.glide("meet"); e.glide("him"); e.s.settle()
-        assertTrue(e.s.replacedInText("Meet", "world")); assertFalse(e.s.replacedInText("nowhere", "world")); e.done()
+        assertFalse("the same word behind another one is another word", e.s.replacedInText("meet", "world", "him")); assertTrue(e.s.replacedInText("Meet", "world", "for")); assertFalse(e.s.replacedInText("nowhere", "world", "for")); e.done()
         assertEquals(0f, e.pm.weightOf("meet")); assertTrue(e.pm.weightOf("world") >= 3f); assertTrue(e.pm.confusionWeight("meet", "world") >= 1f)
         assertTrue(e.numbers(), e.numbers().contains("picked 1"))
     }

@@ -239,7 +239,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         if (composing != null) ed.finishComposing()
         stats.foreignReports++
         val glide = lastGlide; val wasAt = selStart
-        composing = null; lastGlide = null; keepTight = -1; autoTrailAt = -1; swapAt = -1; typedTail = ""; autoCapAt = -1; keepAsTyped = null
+        composing = null; lastGlide = null; keepTight = -1; autoTrailAt = -1; swapAt = -1; typedTail = ""; autoCapAt = -1; keepAsTyped = null; forgetErased()
         clearPending("c3")
         selStart = newSelStart; selEnd = newSelEnd
         refresh()
@@ -276,7 +276,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         if (key.isEmpty()) return
         stats.keys++
         revertedCorrection = null                                           // (read once, after the key that took the fix back)
-        settle()
+        settle(); erased.wrote()
         swapAt = -1
         if (autoSpace && composing == null && isLetter(key) && needsAutoSpace() && commit(" ")) { lastGlide = null; autoCaps() }   // "hello." "w" -> "hello. w", and the new sentence starts with a capital
         if (composing == null && key.length == 1 && (key[0] == ' ' || key[0] in PRONOUN_BOUNDARY)) fixLoneI()
@@ -330,6 +330,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         settle()
         endComposing()
         lastGlide = null; keepTight = -1; autoTrailAt = -1; swapAt = -1; typedTail = ""
+        forgetErased()
         text.takeLast(PASTE_TAIL).takeIf { it.isNotBlank() }?.let { pastedTails.add(it); while (pastedTails.size > 3) pastedTails.removeAt(0) }       // (R23b: nothing before this counts as context)
         val ok = commit(text)
         ensureWindow()
@@ -391,6 +392,8 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         autoCaps()
     }
 
+    private fun forgetErased() { erased.clear(); erasedGlide = null }
+
     /** R65-3: runs one deletion and remembers what it took from in front of the cursor. */
     private inline fun erasing(delete: () -> Unit) {
         val b0 = before; val s0 = if (selStart == selEnd) selStart else -1; val tapping = composing != null; val g = lastGlide
@@ -398,7 +401,11 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         if (field.kind == FieldKind.PASSWORD) { erased.clear(); erasedGlide = null; return }
         erased.took(b0, s0, before, if (selStart == selEnd) selStart else -1, tapping)
         if (g != null && lastGlide == null && erased.startsWith(g.text)) erasedGlide = g
+        revertedCorrection?.let { f -> if (composing == f.typed && selStart == selEnd) erased.fixTakenBack(f.tail, before.dropLast(f.typed.length), selStart - f.typed.length) }
     }
+
+    /** What stood between the text that is left and the word [o] offers (erased too: "I " of "I think"). */
+    fun erasedLead(o: ErasedText.Offer): String = if (o.offset <= 0) "" else o.text.take(o.offset)
 
     /** R65-3: the word the last Backspaces took away right here, or null: nothing was erased, the text moved on since, something is selected, or it is a password box. */
     fun erasedOffer(): ErasedText.Offer? = if (field.kind == FieldKind.PASSWORD || lastGlide != null || selStart < 0 || selStart != selEnd) null else erased.offer(before, selStart, after)
@@ -410,18 +417,18 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     fun putBackErased(): ErasedText.Offer? {
         settle()
         val o = erasedOffer() ?: return null
-        val left = if (o.half) before.takeLast(16) else ""
-        if (left.isNotEmpty() && !verifyBefore(left)) return null
+        val left = before.takeLast(16)
+        if (left.isNotEmpty() && !verifyBefore(left)) { refresh(); forgetErased(); return null }          // (one look per tap: an editor that answered late has another text than the keyboard believed)
         endComposing(); swapAt = -1; strayOver = null; typedTail = ""
         if (!commit(o.text)) return null
         if (shift == ShiftState.ONCE) shift = ShiftState.OFF
-        val g = erasedGlide
-        lastGlide = if (g != null && g.text == o.text) g else null
-        if (lastGlide != null) erasedGlide = null
         autoTrailAt = if (selStart >= 0 && o.text.endsWith(" ")) selStart else -1
         stats.putBacks++
         ensureWindow()
         erased.putBack(o, before, selStart)
+        val g = erasedGlide
+        lastGlide = if (g != null && o.text.endsWith(g.text) && erased.offer(before, selStart, after) == null) g else null       // (only when nothing more is waiting behind it: the last glide hides the offers)
+        if (lastGlide != null) erasedGlide = null
         autoCaps()
         return o
     }
@@ -543,7 +550,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     fun enter() {
         settle()
         stats.enters++
-        endComposing(); lastGlide = null; keepTight = -1; autoTrailAt = -1; swapAt = -1; typedTail = ""
+        endComposing(); lastGlide = null; keepTight = -1; autoTrailAt = -1; swapAt = -1; typedTail = ""; forgetErased()
         fixLoneI()
         val a = field.imeAction
         val useAction = !field.noEnterAction && a != ImeActions.UNSPECIFIED && a != ImeActions.NONE
@@ -573,6 +580,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         val tail = lead + w + " "
         typedTail = ""
         if (!commit(tail)) return false
+        forgetErased()
         stats.glides++
         lastGlide = GlideTail(tail, w); autoTrailAt = if (selStart >= 0) selStart else -1
         if (shift == ShiftState.ONCE) shift = ShiftState.OFF
@@ -636,7 +644,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         }
         if (ok) ok = commit(" ")
         endBatch(s0, e0)
-        lastGlide = null; autoTrailAt = if (ok && selStart >= 0) selStart else -1; typedTail = ""
+        lastGlide = null; autoTrailAt = if (ok && selStart >= 0) selStart else -1; typedTail = ""; forgetErased()
         if (!ok) { resync(); return false }
         stats.swaps++
         if (shift == ShiftState.ONCE) shift = ShiftState.OFF
@@ -724,7 +732,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         if (delta == 0) return
         settle()
         stats.cursorMoves++
-        endComposing(); lastGlide = null; keepTight = -1; autoTrailAt = -1; swapAt = -1; typedTail = ""
+        endComposing(); lastGlide = null; keepTight = -1; autoTrailAt = -1; swapAt = -1; typedTail = ""; forgetErased()
         val left = delta < 0
         val steps = minOf(Math.abs(delta), 64)
         var predicted = selStart >= 0 && selStart == selEnd   // a selection collapses to one end and the selected text joins the window: re-read instead of predicting

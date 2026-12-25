@@ -21,7 +21,16 @@ class ErasedText {
     private var tail = ""
     private var openEnd = false          // the last word of [run] was still being tapped when the erasing began
 
-    fun clear() { run = ""; at = -1; tail = ""; openEnd = false }
+    private var typed = 0                // keys that wrote something since the last Backspace here
+    private var stood = ""; private var stoodAt = -1; private var stoodTail = ""     // a Backspace took an automatic fix back: the word that stood until then and where it began
+
+    fun clear() { run = ""; at = -1; tail = ""; openEnd = false; typed = 0; stood = ""; stoodAt = -1; stoodTail = "" }
+
+    /** A key wrote something: one stray key may still be taken back, after a second one what was erased is history (the text may be sent and the same place come up again in the next message). */
+    fun wrote() { if ((run.isNotEmpty() || stood.isNotEmpty()) && ++typed > 1) clear() }
+
+    /** The Backspace that began this erasing took an automatic fix back: [word] (with its space or mark) had stood behind [beforeWord] at [start]. Once the typed letters are gone too, that is the word that was erased. */
+    fun fixTakenBack(word: String, beforeWord: String, start: Int) { clear(); if (start >= 0) { stood = word; stoodAt = start; stoodTail = beforeWord.takeLast(TAIL) } }
 
     private fun here(before: String, sel: Int) = at >= 0 && sel == at && before.takeLast(TAIL) == tail
     private fun anchor(before: String, sel: Int) { at = sel; tail = before.takeLast(TAIL) }
@@ -34,10 +43,11 @@ class ErasedText {
         if (n < 0 || n > before0.length || !before1.endsWith(before0.dropLast(n))) { clear(); return }
         val gone = before0.takeLast(n)
         if (here(before0, sel0)) { val fresh = run.isEmpty(); run = gone + run; if (fresh) openEnd = tapping }
-        else if (here(before1, sel1) && run.count { isWordChar(it) } >= MIN_LETTERS && gone.count { isWordChar(it) } < MIN_LETTERS) return      // a stray letter (or a space) typed since is gone again: the place is as it was
+        else if (here(before1, sel1) && run.count { isWordChar(it) } >= MIN_LETTERS && gone.count { isWordChar(it) } < MIN_LETTERS) { typed = 0; return }      // a stray letter (or a space) typed since is gone again: the place is as it was
         else { run = gone; openEnd = tapping }
         if (run.length > MAX_RUN) { val cut = run.lastIndexOf(' ', MAX_RUN); run = if (cut > 0) run.substring(0, cut + 1) else ""; openEnd = false }
-        anchor(before1, sel1)
+        anchor(before1, sel1); typed = 0
+        if (stood.isNotEmpty() && sel1 == stoodAt && tail == stoodTail) { run = stood; openEnd = false; stood = "" }
     }
 
     /** The word to offer now, or null: nothing was erased here, the text moved on, or what went is no word. [after] is the text behind the cursor (a word cut in its middle is not offered). */
@@ -64,8 +74,9 @@ class ErasedText {
         if (end == run.length && after.isNotEmpty() && isWordChar(after[0])) return null       // the rest of this word still stands behind the cursor
         var stop = end; while (stop < run.length && !isWordChar(run[stop]) && run[stop] != '\n') stop++
         if (stop < run.length && stop > end) { var s = stop; while (s > end && !run[s - 1].isWhitespace()) s--; if (s > end) stop = s }        // "hello (world": the bracket belongs to the next word
+        if (stop < run.length && run.substring(stop).none { isWordChar(it) }) stop = run.length             // only line breaks are left: they come along
         val bare = stop == end && stop == run.length
-        return Offer(label, word, run.substring(0, stop) + (if (bare) " " else ""), bare && openEnd, first && left.isNotEmpty(), if (first) -left.length + start else wordFrom, stop)
+        return Offer(label, word, run.substring(0, stop) + (if (bare && after.isEmpty()) " " else ""), bare && openEnd, first && left.isNotEmpty(), if (first) -left.length + start else wordFrom, stop)
     }
 
     /** [o] was put back: the text before the cursor is [before] now, the rest of what was erased can be offered next. */
