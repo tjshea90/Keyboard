@@ -193,4 +193,77 @@ class R65HonestLearningTest {
             assertEquals("round $round: ${e.numbers().take(160)} STORY $story", n, m.groupValues.drop(1).sumOf { it.toInt() })
         }
     }
+
+    // ---------------------------------------------------------------- what the reviews of 2026-12-24 found
+
+    @Test fun twoCorrectionsAFewWordsApartAreBothLearned() {
+        val e = Env(); e.glide("we"); e.glide("hum"); e.key(Key.Backspace); e.glide("him"); e.glide("today"); e.glide("fir"); e.key(Key.Backspace); e.glide("for"); e.glide("here"); e.done()
+        assertEquals("we him today for here", e.rig.text.trim())
+        assertTrue("the first correction asks ITS deleted glide, not the one deleted since", e.pm.confusionWeight("hum", "him") > 0f); assertTrue(e.pm.confusionWeight("fir", "for") > 0f)
+        assertTrue(e.numbers(), e.numbers().contains("best word kept 5") && e.numbers().contains("deleted right away 2"))
+    }
+
+    @Test fun aWordErasedInTheMiddleOfTheTextTakesNoOtherLessonWithIt() {
+        val e = Env(); for (w in listOf("we", "hum", "today", "here", "world")) e.glide(w)
+        e.rig.ed.userMove(6); e.rig.sync(); e.s.settle(); e.learner.settle(); e.erase(3); e.glide("him", null); e.done()
+        assertEquals(0f, e.pm.weightOf("hum")); for (w in listOf("we", "today", "here", "world")) assertTrue("$w still stands", e.pm.weightOf(w) > 0f); assertTrue(e.pm.weightOf("him") > 0f)
+        assertTrue(e.numbers(), e.numbers().contains("erased later 1"))
+    }
+
+    @Test fun theSameWordSomewhereElseIsAnotherWord() {
+        val e = Env(); for (c in "him ") e.key(Key.Ch(c.toString())); e.glide("school"); e.glide("him"); e.glide("today"); e.glide("here")
+        e.rig.ed.userMove(3); e.rig.sync(); e.s.settle(); e.learner.settle(); e.erase(3); for (c in "her") e.key(Key.Ch(c.toString())); e.done()
+        assertTrue("the glided him further on was not touched", e.pm.weightOf("him") > 0f); assertTrue(e.pm.weightOf("today") > 0f)
+        assertTrue(e.numbers(), e.numbers().contains("best word kept 4") && e.numbers().contains("erased later 0"))
+    }
+
+    @Test fun aPickAfterALookAtTheSymbolsPageCountsOnce() {
+        val e = Env(); e.glide("for"); e.key(Key.ToSymbols); assertTrue(e.s.pick("fur")); e.glide("hello"); e.done()
+        assertEquals(0f, e.pm.weightOf("for")); assertEquals(3f, e.pm.weightOf("fur"), 0.01f)
+        assertTrue(e.numbers(), e.numbers().contains("2 glides: best word kept 1") && e.numbers().contains("picked 1"))
+    }
+
+    @Test fun aKeyboardThatChangesItsSizeDoesNotLearnTheOldKeysForTheNewOnes() {
+        fun habitAfter(change: Boolean): Float {
+            val e = Env(); for (w in listOf("we", "him", "today", "here", "world")) e.glide(w)
+            if (change) e.engine.prepare(GlideEval.keysFor(846f, 160f), null, null)          // (the tablet was turned while they still waited)
+            e.done(); return Math.abs(e.engine.habitX)
+        }
+        val still = habitAfter(false); assertTrue("the premise: calm glides move the habit next to nothing ($still)", still < 0.08f)
+        assertTrue("nothing comes of the size: ${habitAfter(true)}", habitAfter(true) < 0.08f)
+    }
+
+    /** A wrong word is seen late, the held key takes the word before it along, and that one is glided again: it was right and must come back. Only the glide just made and taken back at once is a word they did not want. */
+    @Test fun aRightWordErasedAlongWithAWrongOneComesBackWhenItIsGlidedAgain() {
+        val e = Env(); e.glide("we"); e.glide("for"); e.glide("hum"); e.key(Key.Backspace); e.key(Key.Backspace, word = true); assertEquals("we ", e.rig.text)
+        e.glide("for"); assertEquals("we for ", e.rig.text); assertTrue(e.numbers(), !e.numbers().contains("went to second place"))
+        e.key(Key.Backspace); e.glide("for", null); assertEquals("taken back at once and glided again: now it is not what they want", "we fir", e.rig.text.trim().replace("fur", "fir"))
+    }
+
+    @Test fun aWordPutBackAfterALookAtTheSymbolsPageIsTheGlideItWas() {
+        val e = Env(); e.glide("for"); e.glide("hello"); e.key(Key.Backspace); assertEquals("hello", e.back()); e.key(Key.ToSymbols); e.key(Key.Backspace); assertEquals("hello", e.back()); e.glide("there"); e.done()
+        assertEquals("for hello there", e.rig.text.trim()); assertEquals(1f, e.pm.weightOf("hello"), 0.01f); assertTrue(e.numbers(), e.numbers().contains("best word kept 3"))
+    }
+
+    /** Random stories (glides, picks, tapped words, erasing of every kind, putting back): a glide teaches at most once, never another word than the one that stands for it, and what stands is learned. */
+    @Test fun everyWordThatStandsIsLearnedOnceAndAsWhatItIs() {
+        val ws = listOf("for", "hello", "world", "there", "meet", "him", "today", "here", "school", "we"); var lessons = 0
+        for (round in 0 until 250) { val rnd = Random(round.toLong()); val e = Env(); val got = ArrayList<Triple<Int, String, String?>>(); e.engine.onLesson = { s, w, p -> if (s > 0) got.add(Triple(s, w, p)) }
+            val left = ws.shuffled(rnd).toMutableList(); val story = StringBuilder()
+            repeat(4 + rnd.nextInt(10)) {
+                when (rnd.nextInt(8)) {
+                    in 0..3 -> if (left.isNotEmpty()) { val w = left.removeAt(0); e.glide(w, null); story.append("glide $w, ") }
+                    4 -> { val o = e.words.filter { it.lowercase() in left }; if (e.rig.c.lastGlide != null && o.isNotEmpty()) { left.remove(o[0]); e.s.pick(o[0]); story.append("pick ${o[0]}, ") } }
+                    5 -> { val n = 1 + rnd.nextInt(8); e.erase(n); story.append("erase $n, ") }
+                    6 -> { e.key(Key.Backspace, word = true); story.append("erase a word, ") }
+                    7 -> { e.back(); story.append("put back, ") }
+                }
+            }
+            e.done(); val text = " " + e.rig.text.lowercase() + " "
+            assertTrue("$story -> '$text': one glide taught twice: $got", got.map { it.first }.let { it.size == it.toSet().size })
+            for (w in Regex("[a-z]{2,}").findAll(text).map { it.value }.toList()) if (w in ws) assertTrue("$story -> '$text': '$w' stands and was not learned: $got", got.any { it.second == w })
+            lessons += got.size
+        }
+        assertTrue("the stories teach something ($lessons)", lessons > 500)
+    }
 }

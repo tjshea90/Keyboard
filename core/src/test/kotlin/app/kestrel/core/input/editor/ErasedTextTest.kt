@@ -112,4 +112,34 @@ class ErasedTextTest {
             assertTrue(steps < 40)
         }
     }
+
+    // ---------------------------------------------------------------- what the reviews of 2026-12-24 found
+
+    @Test fun whatWasErasedIsHistoryOnceSomethingElseWasWritten() {
+        val r = Rig(); r.act { commitGlide("hello") }.erase(1); assertEquals("hello", r.c.erasedOffer()!!.label)
+        r.act { commitGlide("we") }.act { commitGlide("today") }; r.ed.appSetText(""); r.sync()          // the message was sent: the same empty box again
+        assertNull("the next message is not offered a word of the last one", r.c.erasedOffer())
+        val e = Rig("we saw "); e.act { commitGlide("world") }.erase(1).act { type("w") }.erase(1); assertEquals("one stray letter loses nothing", "world", e.c.erasedOffer()!!.label)
+        e.act { type("w") }.act { type("o") }.erase(2); assertNull("two letters are a new word", e.c.erasedOffer()?.takeIf { it.label == "world" })
+        val m = Rig("we saw "); m.act { commitGlide("world") }.erase(1).act { moveCursor(-2) }.act { moveCursor(2) }; assertNull("the cursor went elsewhere", m.c.erasedOffer())
+    }
+
+    @Test fun inFrontOfTextTheWordComesBackWithoutASpaceOfItsOwn() {
+        for (t in listOf("we met him, today", "we met him today", "is it him?")) { val at = t.indexOf("him") + 3; val r = Rig(t); r.ed.userMove(at); r.sync(); r.erase(3); assertEquals("him", r.back()); assertEquals(t, r.text) }
+    }
+
+    @Test fun theSameWordErasedTwiceComesBackTwice() {
+        val r = Rig("say "); r.act { commitGlide("very") }.act { commitGlide("very") }.erase(1); r.act { deleteWord() }; assertEquals("say ", r.text)
+        assertEquals("very", r.back()); assertEquals("say very ", r.text); assertEquals("very", r.back()); assertEquals("say very very ", r.text); assertNull(r.c.erasedOffer())
+    }
+
+    @Test fun aLineBreakThatWentWithTheWordsComesBackWithThem() {
+        val r = Rig("first line\nnext line"); r.ed.userMove(11); r.sync(); r.erase(5); assertEquals("first next line", r.text)
+        assertEquals("line", r.back()); assertEquals("first line\nnext line", r.text)
+    }
+
+    @Test fun anEditorWhoseTextChangedUnseenGetsNothingPutIn() {
+        val r = Rig("see you tomorrow "); r.erase(5); r.ed.appSetTextUnseen("something else")
+        assertNull(r.c.putBackErased()); assertEquals("something else", r.text)
+    }
 }

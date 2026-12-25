@@ -52,15 +52,16 @@ class RescueRareTest {
         }
     }
 
-    @Test fun aShortEverydayWordHardlyEverComesOutRareWhereverTheFingerLifts() {
-        for ((label, keys) in hands) { val d = shipped(keys); val o = old(keys); var n = 0; var rareBefore = 0; val rareNow = ArrayList<String>()
+    @Test fun aShortEverydayWordComesOutRareLessOftenThanWithTheSecondLook() {
+        for ((label, keys) in hands) { val d = shipped(keys); val o = rescued(keys); var n = 0; var rareBefore = 0; var rareNow = 0; var rightBefore = 0; var rightNow = 0
             for (w in short) for (dxi in -7..7 step 2) for (dyi in -4..4 step 2) {
-                val p = glide(keys, w, dxi * 0.25f, dyi * 0.25f); val c = d.decode(p.xs, p.ys, 24, listOf(lex), null, 5); if (c.isEmpty()) continue
-                n++; if ((o.decode(p.xs, p.ys, 24, listOf(lex), null, 5).firstOrNull()?.prior ?: 0f) < GlideParams.DEFAULT_RESCUE_BELOW) rareBefore++
-                if (c[0].prior < GlideParams.DEFAULT_RESCUE_BELOW) rareNow.add("$w lifted ${dxi * 0.25f} ${dyi * 0.25f} off: ${c[0].text}")
+                val p = glide(keys, w, dxi * 0.25f, dyi * 0.25f); val c = d.decode(p.xs, p.ys, 24, listOf(lex), null, 5).firstOrNull() ?: continue; val b = o.decode(p.xs, p.ys, 24, listOf(lex), null, 5).firstOrNull()
+                n++; if (c.prior < GlideParams.DEFAULT_RESCUE_BELOW) rareNow++; if (c.text == w) rightNow++
+                if ((b?.prior ?: 0f) < GlideParams.DEFAULT_RESCUE_BELOW) rareBefore++; if (b?.text == w) rightBefore++
             }
-            println("$label: of $n lifts up to 1.75 keys off, a rare word $rareBefore times before and ${rareNow.size} times now $rareNow")
-            assertTrue("$label: the grid has cases ($n), the old strict pass typed rare words there ($rareBefore), today's hardly ever does ($rareNow)", n > 500 && rareBefore >= 10 && rareNow.size * 5 <= rareBefore)
+            println("$label: of $n lifts up to 1.75 keys off, a rare word $rareBefore times before and $rareNow now; the right word $rightBefore times before and $rightNow now")
+            assertTrue("$label: the grid has cases ($n), rare words $rareBefore times with R42's second look and $rareNow with today's search", n > 500 && rareNow < rareBefore)
+            assertTrue("$label: and the right word more often ($rightBefore, $rightNow)", rightNow > rightBefore)
         }
     }
 

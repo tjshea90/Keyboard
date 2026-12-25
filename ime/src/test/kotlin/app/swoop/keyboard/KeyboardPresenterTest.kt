@@ -409,6 +409,17 @@ class KeyboardPresenterTest {
         assertTrue(r.view.candidatesForTest().none { it.startsWith("\u21A9") })
     }
 
+    @Test fun afterAMessageWasSentTheNextOneOffersNothingOldOnTheStrip() {        // (review of R65-3)
+        val r = Rig(suggest = true); r.glide("hello"); r.presenter.onKey(Key.Backspace); r.report(); r.glide("world"); r.glide("there")
+        r.et.setText(""); r.report(); assertTrue("${r.view.candidatesForTest()}", r.view.candidatesForTest().none { it.startsWith("\u21A9") })
+    }
+
+    @Test fun aPutBackAfterAStrayLetterLeavesNoOldBoxOnTheStrip() {
+        val r = Rig(suggest = true); r.glide("hello"); r.glide("world"); r.tapLetter("l"); repeat(2) { r.presenter.onKey(Key.Backspace); r.report() }
+        assertEquals("hello ", r.text); r.presenter.onCandidate(r.view.candidatesForTest().first()); r.report()
+        assertEquals("hello world ", r.text); assertTrue("${r.view.candidatesForTest()}", r.view.candidatesForTest().none { it.startsWith("\u21A9") })
+    }
+
     @Test fun theTakeBackBoxGoesWithTheNextLetterAndNeverOffersATypoBeingMended() {
         val r = Rig(glidePref = false, suggest = true, words = tapList)
         for (c in "the ") r.tap(if (c == ' ') "space" else c.toString())

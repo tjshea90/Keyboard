@@ -47,6 +47,7 @@ class GlideSession(
     private var lastDeleted: String? = null
     private var lastDeletedSerial = 0                       // ... and which decode gave it (R65-2)
     private var deletedAt = 0L
+    private var retryAt = NEVER                             // ... when it was the glide just made, taken back whole (R65: a word further back often goes along with a wrong one behind it, and is glided again as it was)
     private var topGuess: String? = null
     private var retypeWatch = false
     private var retypeLetters = 0
@@ -115,7 +116,7 @@ class GlideSession(
         }
         // a retry: the word they just deleted comes up first again, so it is wrong again for them: the next one goes first and the deleted one stays in the strip, second
         val rejected = lastDeleted
-        if (afterUndo && rejected != null && cands.size >= 2 && cands[0].text == rejected && now() - deletedAt <= RETRY_MS && cands[1].perLetter - cands[0].perLetter <= RETRY_GAP) {
+        if (afterUndo && rejected != null && cands.size >= 2 && cands[0].text == rejected && now() - retryAt <= RETRY_MS && cands[1].perLetter - cands[0].perLetter <= RETRY_GAP) {
             cands = listOf(cands[1], cands[0]) + cands.drop(2)
             g?.stats?.onRetryDemoted()
         }
@@ -257,7 +258,7 @@ class GlideSession(
                 (pendingWord ?: topGuess)?.let { undone = Undone(it, pendingGuessed, pendingWeight, shown, afterUndo, lastDeleted, deletedAt) }          // R65-3: for when it is put back
                 erasingHalf = null; erasingAt = -1; taken.clear()
                 if (pendingWord == null) unwait()?.let { w -> undone = Undone(w.k.word, w.k.pickedOver, w.k.weight, shown, afterUndo, lastDeleted, deletedAt); topGuess = w.k.word }          // (it had been counted as staying already)
-                lastDeleted = pendingWord ?: topGuess; lastDeletedSerial = pendingSerial; deletedAt = now(); pendingWord = null; pendingGuessed = null; afterUndo = true
+                lastDeleted = pendingWord ?: topGuess; lastDeletedSerial = pendingSerial; deletedAt = now(); retryAt = deletedAt; pendingWord = null; pendingGuessed = null; afterUndo = true
                 engine()?.stats?.onUndone()
                 if (learnAllowed()) engine()?.glideDeleted(lastDeleted)
                 if (learnAllowed() || diaryOn()) { retypeWatch = true; retypeLetters = 0; retypeAt = deletedAt }
@@ -317,7 +318,7 @@ class GlideSession(
         val s = erasingHalf ?: return
         if (o.half) return
         erasingHalf = null                                                                 // gone altogether
-        lastDeleted = s.k.word; lastDeletedSerial = s.k.serial; deletedAt = now(); afterUndo = true
+        lastDeleted = s.k.word; lastDeletedSerial = s.k.serial; deletedAt = now(); retryAt = NEVER; afterUndo = true
         if (learnAllowed()) engine()?.glideDeleted(s.k.word, s.k.serial)
         if (learnAllowed() || diaryOn()) { retypeWatch = true; retypeLetters = 0; retypeAt = deletedAt }
     }
@@ -411,6 +412,7 @@ class GlideSession(
         const val HOLD = 4
         /** A glide within this long after a deleted glide that gives the deleted word first again is a retry (the deleted word moves to second place), when the next candidate fits the path about as well. */
         const val RETRY_MS = 6000L
+        private const val NEVER = -1_000_000L
         /** A word typed letter by letter this soon after a glided word was deleted is taken as what the deleted glide meant. */
         const val RETYPE_MS = 30_000L
         const val RETRY_GAP = 1.5f

@@ -113,6 +113,8 @@ class FakeEditor(text: String = "", sel: Int = text.length, val multiline: Boole
      * editor sends the report Android sends for that (same selection, composing region -1..-1). R40-3.
      */
     fun appEndsComposing() { compS = -1; compE = -1; emit() }
+    /** A web page that rewrites its own box and says nothing about it (R65-3: the keyboard finds out only by reading the text). */
+    fun appSetTextUnseen(t: String) { sb.setLength(0); sb.append(t); selS = sb.length; selE = selS; compS = -1; compE = -1 }
     /** The app replaces everything with [t] and puts the cursor at the end. */
     fun appSetText(t: String) {
         // An app that replaces the text and leaves the cursor at the same offset sends NO report at all (real Android only reports changes of the
