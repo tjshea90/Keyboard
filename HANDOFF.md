@@ -28,6 +28,7 @@ docs/ research/ TASKS.md CHECKPOINT.md BUILDLOG.md INBOX.md OUTBOX.md .checkpoin
 
 ## 4. Build, test, ship
 - `./gradlew --offline :core:test` (JVM tests: the main safety net) | `./gradlew :ime:testDebugUnitTest` | `./gradlew :ime:lintDebug` | `bash tools/test_handoff.sh` (self-test of the save/release tooling, also run by every `ckpt`).
+- **Release check first, every time (the owner, 2026-12-26; rule 3 of "Standing rules for all work" in `CLAUDE.md`):** before a release, compare with the last released version. Nothing that worked may be broken, slower or gone, and no more battery, CPU or RAM than needed (look for battery leaks and races). Write what was tested, and what was not, into the handoff.
 - Release (GitHub builds and signs; local builds are tests only): bump `versionCode`/`versionName` in `ime/build.gradle.kts` -> `bash ship.sh "note"` -> dispatch `.github/workflows/android.yml` via `mcp__github__actions_run_trigger` (`run_workflow`, `ref` = the session branch, inputs `full_build=true`, `note`) -> wait in a background loop -> the Release shows the APK -> `bash tools/record-release.sh swoop-v<version> "same note"` -> give the owner the Release link as plain tappable text on its own line. Never ship a tag twice. A tag PUSH from the sandbox is refused (the workflow creates it).
 - Signing: the PUBLIC dev key in `signing/dev/` (owner decision 2026-11-17), pinned in `signing/CERT_SHA256`; never regenerate it.
 
