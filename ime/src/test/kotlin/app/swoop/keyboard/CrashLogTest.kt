@@ -93,8 +93,8 @@ class CrashLogTest {
         for (c in "ab") p.onKey(app.kestrel.core.input.Key.Ch(c.toString()))
         p.onKey(app.kestrel.core.input.Key.Ch(" "))
         assertEquals("ab ", et.text.toString().lowercase())
-        val done = CountDownLatch(1); Engine.host(app).engine.onEngine { done.countDown() }; done.await(10, TimeUnit.SECONDS)
-        assertEquals(0, Engine.host(app).engine.personalForTest().wordCount)
+        val done = CountDownLatch(1); var saved = "?"; Engine.host(app).engine.exportText(null, null) { saved = it; done.countDown() }; assertTrue(done.await(10, TimeUnit.SECONDS))
+        assertFalse(saved, Regex("\\bab\\b").containsMatchIn(saved))
         Engine.resetForTest()
     }
 }
