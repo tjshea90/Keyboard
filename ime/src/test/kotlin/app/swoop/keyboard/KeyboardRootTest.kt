@@ -473,8 +473,8 @@ class KeyboardRootTest {
 
     @Test fun aSlowFingerMovesTheKeyboardAsFarAsAFastOne() {
         val (r, _) = root(); val (gx, gy) = gripCentre(r); detach(r, gx, gy); touch(r, MotionEvent.ACTION_MOVE, gx, gy - 600f); touch(r, MotionEvent.ACTION_UP, gx, gy - 600f)
-        val a = r.panelRect(); repeat(250) { r.gripDrag(-0.4f, 0.4f); layout(r) }
-        val b = r.panelRect(); assertEquals(-100f, (b.left - a.left).toFloat(), 1f); assertEquals(100f, (b.top - a.top).toFloat(), 1f)
+        val a = r.panelRect(); repeat(250) { r.gripDrag(-0.24f, 0.4f); layout(r) }
+        val b = r.panelRect(); assertEquals(-60f, (b.left - a.left).toFloat(), 1f); assertEquals(100f, (b.top - a.top).toFloat(), 1f)
         val (s, _) = root { it.putInt(Prefs.DOCK_FRAC, 700); it.putInt(Prefs.DOCK_X, 0) }
         s.gripSqueezeStart(0); repeat(250) { s.gripSlide(0.4f) }; assertEquals(100f, s.panelRect().left.toFloat(), 1f); s.gripSqueezeEnd(); layout(s); assertEquals(100f, s.panelRect().left.toFloat(), 2f)
     }

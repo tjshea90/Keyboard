@@ -1,21 +1,22 @@
-# CHECKPOINT 1969 — read me first, then TASKS.md
+# CHECKPOINT 1970 — read me first, then TASKS.md
 
-**Written:** 2026-12-29T18:27:36Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/aihub-keyboard-review-05gnur` · **builds on:** `8285cdd0` (this checkpoint is the commit after it)
+**Written:** 2026-12-29T18:36:17Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/aihub-keyboard-review-05gnur` · **builds on:** `78abd980` (this checkpoint is the commit after it)
 
 ## Just done
-R66: F1,F2,F3,F5,F6,F7,F8,F9,F10,F14,F15,F16,F22,F24 written, not compiled
+R66: F1-F24 written with tests, F26 dead code removed; ime suite 484 tests green but one (fixed); core suite running
 
 ## Do this next
-compile + test with scratch copies, then F4, F11-F13, F23, F17-F21, F25, F26, release alpha42 from claude/speed-profile
+F25 lab gate, compare glide accuracy old/new height, full test+lint, bump to 53/0.7.0-alpha42, merge into claude/speed-profile, release
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
 ## Uncommitted right now
-    (nothing — the tree is clean as of this checkpoint)
+     M ime/src/test/kotlin/app/swoop/keyboard/KeyboardRootTest.kt
 
 ## Last ten checkpoints
 ```
+  c38cf14f ckpt 1969: R66: F1,F2,F3,F5,F6,F7,F8,F9,F10,F14,F15,F16,F22,F24 written, not compiled
   c347e76c ckpt 1964: R63 released: swoop-v0.7.0-alpha39 (code 50), run 50368642782 green (unit te
   9c24b48e ckpt 1963: R63: Clear all in the clipboard panel also empties Android's clipboard (clea
   4e64f3c0 ckpt 1962: gated swoop-v0.7.0-alpha38 (ime code 49) and pushed it: handoff self-test, u
@@ -25,8 +26,7 @@ compile + test with scratch copies, then F4, F11-F13, F23, F17-F21, F25, F26, re
   56c0800e ckpt 275: suggester restores apostrophes (dont -> don't, im -> I'm, ill -> I'll only wh
   4eecb24f ckpt 272: N10-N14 done in code and tests: glide survives an address bar's inline comple
   7fd66288 ckpt 253: owner's new requests (Brave strip tap does nothing, remove 123 and globe keys
-  8ea60883 ckpt 249: RELEASE swoop-v0.2.1-alpha1 (code 3) published (run 44009075923 green, pinned
 ```
 
-(43 automatic checkpoint(s) since the last deliberate one — the
+(11 automatic checkpoint(s) since the last deliberate one — the
 session was still mid-step. `git diff` against it shows what changed.)
