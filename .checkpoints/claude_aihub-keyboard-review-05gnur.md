@@ -1,21 +1,22 @@
-# CHECKPOINT 1970 — read me first, then TASKS.md
+# CHECKPOINT 1971 — read me first, then TASKS.md
 
-**Written:** 2026-12-29T18:36:17Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/aihub-keyboard-review-05gnur` · **builds on:** `78abd980` (this checkpoint is the commit after it)
+**Written:** 2026-12-29T19:00:08Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/aihub-keyboard-review-05gnur` · **builds on:** `e51eef78` (this checkpoint is the commit after it)
 
 ## Just done
-R66: F1-F24 written with tests, F26 dead code removed; ime suite 484 tests green but one (fixed); core suite running
+R66: F25 decided (sentence start at a quarter ships, judge change dropped), docs, version 0.7.0-alpha42 code 53; ime 484 tests + lint + build green, emulator Android 10 green; files: GlideDecoder, GlideSession, GlideSupport, KeyboardPresenter, HANDOFF.md, research/R66-*.md
 
 ## Do this next
-F25 lab gate, compare glide accuracy old/new height, full test+lint, bump to 53/0.7.0-alpha42, merge into claude/speed-profile, release
+when the core suite is green: git checkout claude/speed-profile, git merge --ff-only claude/aihub-keyboard-review-05gnur, bash ship.sh, dispatch android.yml on claude/speed-profile, tools/record-release.sh swoop-v0.7.0-alpha42
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
 ## Uncommitted right now
-     M ime/src/test/kotlin/app/swoop/keyboard/KeyboardRootTest.kt
+    (nothing — the tree is clean as of this checkpoint)
 
 ## Last ten checkpoints
 ```
+  db057f90 ckpt 1970: R66: F1-F24 written with tests, F26 dead code removed; ime suite 484 tests g
   c38cf14f ckpt 1969: R66: F1,F2,F3,F5,F6,F7,F8,F9,F10,F14,F15,F16,F22,F24 written, not compiled
   c347e76c ckpt 1964: R63 released: swoop-v0.7.0-alpha39 (code 50), run 50368642782 green (unit te
   9c24b48e ckpt 1963: R63: Clear all in the clipboard panel also empties Android's clipboard (clea
@@ -25,8 +26,7 @@ F25 lab gate, compare glide accuracy old/new height, full test+lint, bump to 53/
   4a31f702 ckpt 279: owner reversed N11 (wants the 123 key back: he needs the special symbols). Co
   56c0800e ckpt 275: suggester restores apostrophes (dont -> don't, im -> I'm, ill -> I'll only wh
   4eecb24f ckpt 272: N10-N14 done in code and tests: glide survives an address bar's inline comple
-  7fd66288 ckpt 253: owner's new requests (Brave strip tap does nothing, remove 123 and globe keys
 ```
 
-(11 automatic checkpoint(s) since the last deliberate one — the
+(8 automatic checkpoint(s) since the last deliberate one — the
 session was still mid-step. `git diff` against it shows what changed.)
