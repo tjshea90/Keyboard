@@ -263,6 +263,8 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
 
     companion object {
         const val MAX_LINES = 4
+        /** A card shows four lines: laying out a copied book for them only costs time. Pasting always uses the whole text. */
+        const val SHOWN_CHARS = 600
         const val LONG_MS = 450L
     }
 }
