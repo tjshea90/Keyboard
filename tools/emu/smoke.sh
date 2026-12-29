@@ -89,8 +89,8 @@ W = r - l
 # KeysView geometry of the photo layout (owner M1; the numbers are KeysView.GAP_FRAC, GAP_Y_MUL, ROW_H_*; the IME window ALSO covers the navigation bar below the keyboard, so the rows come from the formula, not from the frame):
 # ten key pitches across, a key is a slot minus a gap (MiniKeyboardGeometry.slots), four rows (no number row by default), rows one gap further apart than the keys are across.
 pitch = (W - 2 * pad) / 10.0
-gapx = min(max(pitch * 0.14, 3 * dp), 8 * dp); gapy = gapx * 1.5
-rowh = min(max(pitch * 1.35, 44 * dp), 56 * dp)
+gapx = min(max(pitch * 0.14, 3 * dp), 8 * dp); gapy = gapx * 1.2
+rowh = min(max(pitch * 1.35, 44 * dp), 45.5 * dp)
 unit = (W - 2 * pad + gapx) / 10.0
 def row_y(i): return t_ + grip + pad + strip + i * (rowh + gapy) + rowh / 2.0
 def cx(cum, w=1.0): return l + pad + (cum + w / 2.0) * unit - gapx / 2.0
