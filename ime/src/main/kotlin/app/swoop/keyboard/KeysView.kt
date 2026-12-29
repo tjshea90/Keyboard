@@ -238,6 +238,8 @@ class KeysView(context: Context) : View(context) {
         }
     }
     private val hold = Runnable { holdFired() }
+    /** R66 (owner 2026-12-29: "long press the uppercase button to uppercase all letters until it is toggled off"): this press of Shift was a long one and has done its work: its lift is no tap. */
+    private var shiftHeld = false
     /** The space bar was held (and not slid): the keyboard picker opens (the globe key is gone by default). */
     private val spaceHold = Runnable { if (spaceIsDown && !sliding) { if (lead) { lead = false; gn = 0 }; spaceHeld = true; haptic(); dyn(); listener?.onKey(Key.NextKeyboard) } }
 
@@ -293,7 +295,7 @@ class KeysView(context: Context) : View(context) {
     fun reset() {
         handler.removeCallbacks(repeat); handler.removeCallbacks(unlight); handler.removeCallbacks(hold); handler.removeCallbacks(spaceHold); handler.removeCallbacks(stripHold); toolDown = -1; stripLong = false; confirmWord = null; popup = null; spaceIsDown = false; spaceHeld = false; handler.removeCallbacks(noWordOff); removeCallbacks(fadeStep)
         armed = false; gliding = false; gn = 0; fadeStart = 0L; cands = emptyList(); clipChip = false; noWordUntil = 0L; stripDown = -1
-        activeId = -1; waitId = -1; wtn = 0; down = null; pressedLetter = null; litKey = null; holdAlt = null; bubbleKey = null; spaceDown = false; sliding = false; lead = false
+        activeId = -1; waitId = -1; wtn = 0; down = null; pressedLetter = null; litKey = null; holdAlt = null; bubbleKey = null; spaceDown = false; sliding = false; lead = false; shiftHeld = false
         stopSideErase(); noTap = false; pendingTap = null; eraseReachUntil = 0L; reachTap = false                    // (R53: the other thumb's erase key kept repeating into the next field, and a resting-finger flag outlived the field)
         invalidate()
     }
@@ -864,6 +866,7 @@ class KeysView(context: Context) : View(context) {
     private fun holdFired() {
         if (lead) { lead = false; gn = 0 }                                                    // R45-3: a key held on purpose (its popup opens) is no glide
         val k0 = pressedLetter ?: down ?: return
+        if (k0.key === Key.Shift) { shiftHeld = true; haptic(); litKey = null; dyn(); listener?.onShiftLock(); return }
         if (isSymbolKey(k0)) { openPopup(k0); return }
         if (isDigitKey(k0)) { openDigitPopup(k0, (k0.key as Key.Ch).text); return }          // R32b
         val k = k0
@@ -896,8 +899,8 @@ class KeysView(context: Context) : View(context) {
                     }
                     return true
                 }
-                // the second thumb: the letter the first one holds is typed NOW (in the order they were pressed), then the new finger is the tracked one
-                finishHeldLetter()
+                // the second thumb: the key the first one holds is typed NOW (in the order they were pressed), then the new finger is the tracked one
+                finishHeldKey(e)
                 val i = e.actionIndex; activeId = e.getPointerId(i); pressDown(e.getX(i), e.getY(i), at = e.eventTime)
             }
             MotionEvent.ACTION_MOVE -> {
@@ -1034,7 +1037,7 @@ class KeysView(context: Context) : View(context) {
 
     private fun pressDown(x: Float, y: Float, quiet: Boolean = false, at: Long = SystemClock.uptimeMillis(), noTap: Boolean = false) {
         handler.removeCallbacks(repeat); clearHold()
-        armed = false; gliding = false; lead = false; stripDown = -1; pendingTap = null; this.noTap = noTap
+        armed = false; gliding = false; lead = false; stripDown = -1; toolDown = -1; shiftHeld = false; pendingTap = null; this.noTap = noTap          // (R66: toolDown: a finger resting on a toolbar icon swallowed the next letter)
         val reachLive = eraseReachUntil != 0L && SystemClock.uptimeMillis() < eraseReachUntil; eraseReachUntil = 0L; reachTap = false     // R58: only the first touch after a glide
         if (inStrip(y)) {                                             // the strip was touched: a toolbar icon or a guess
             toolDown = toolAt(x, y); stripDown = if (toolDown >= 0) -1 else chipAt(x, y); stripLong = false
@@ -1050,7 +1053,7 @@ class KeysView(context: Context) : View(context) {
         if (isBubbleKey(k)) { bubbleKey = k; bubbleText = k!!.label }
         spaceIsDown = (k?.key as? Key.Ch)?.text == " "; spaceHeld = false
         if (spaceIsDown) handler.postDelayed(spaceHold, SPACE_HOLD_MS)
-        if (k != null) { if (!quiet) { haptic(); click() }; if (!noTap && (altOf(k) != null || isSymbolKey(k) || isDigitKey(k))) handler.postDelayed(hold, HOLD_MS) }
+        if (k != null) { if (!quiet) { haptic(); click() }; if (!noTap && (altOf(k) != null || isSymbolKey(k) || isDigitKey(k) || k.key === Key.Shift)) handler.postDelayed(hold, HOLD_MS) }
         if (k?.key === Key.Backspace) { listener?.onKey(Key.Backspace); repeatStartAt = SystemClock.uptimeMillis(); handler.postDelayed(repeat, BackspaceRepeat.FIRST_MS) }
         downX = x; downY = y; downAt = SystemClock.uptimeMillis(); firstMoveAt = 0L
         if (glideEnabled && page == Page.LETTERS && pressedLetter != null) {
@@ -1086,7 +1089,7 @@ class KeysView(context: Context) : View(context) {
     private fun pressMove(e: MotionEvent, i: Int) {
         val x = e.getX(i); val y = e.getY(i)
         popup?.let { p -> val ns = popupSelect(p, x, y).let { if (it < 0 && p.forgiving) 0 else it }; if (ns != p.sel) { p.sel = ns; dyn() }; return }
-        if (stripDown >= 0 || toolDown >= 0) return
+        if (shiftHeld || stripDown >= 0 || toolDown >= 0) return
         if (armed) {                                     // a letter: nothing happens until the finger leaves its key (a glide) or lifts (a tap)
             for (h in 0 until e.historySize) addPoint(e.getHistoricalX(i, h), e.getHistoricalY(i, h), e.getHistoricalEventTime(h))
             addPoint(x, y, e.eventTime)
@@ -1119,6 +1122,7 @@ class KeysView(context: Context) : View(context) {
             return
         }
         if (spaceHeld) { spaceHeld = false; spaceIsDown = false; spaceDown = false; sliding = false; down = null; litKey = null; dyn(); return }    // the picker was opened: no space is typed
+        if (shiftHeld) { shiftHeld = false; down = null; litKey = null; dyn(); return }                                                               // the lock was switched by the hold: no tap on Shift
         spaceIsDown = false
         handler.removeCallbacks(stripHold)
         if (toolDown >= 0) { val t = toolAt(x, y); val was = toolDown; toolDown = -1; dyn(); if (t == was) listener?.onToolbar(toolId(was)); return }
@@ -1159,7 +1163,7 @@ class KeysView(context: Context) : View(context) {
     }
 
     private fun pressCancel() {
-        reachTap = false
+        reachTap = false; shiftHeld = false
         handler.removeCallbacks(stripHold); toolDown = -1; handler.removeCallbacks(repeat); handler.removeCallbacks(spaceHold); clearHold(); popup = null; spaceIsDown = false; spaceHeld = false; down = null; pressedLetter = null; armed = false; stripDown = -1; spaceDown = false; sliding = false; litKey = null; dyn()
         if (lead) { lead = false; gn = 0 }
         pendingTap = null
@@ -1174,6 +1178,23 @@ class KeysView(context: Context) : View(context) {
         pressedLetter = null; down = null; armed = false; gliding = false; gn = 0
         if (noTap) { noTap = false; return }                                                              // R38: not a key press (see [noTap])
         light(l); emit(if (alt != null) Key.Ch(alt) else l.key!!)
+    }
+
+    /**
+     * R66: a second finger arrived while the first one holds a key: what it holds is typed first, once, in the order the keys were pressed. Until R66 that was so for a letter only: a space, Shift, full stop, digit, ?123 or
+     * Enter still down when the other thumb landed was lost. Its own lift says nothing any more (it is neither [activeId] nor [waitId]). Not typed: a key that has already done its work (Backspace, a held Shift, an open
+     * grid, the keyboard picker, a cursor slide), a finger that slid off its key, and one that has rested there for [RESTING_MS] (a thumb that holds the tablet), except on Shift, which people do hold for the next letter.
+     */
+    private fun finishHeldKey(e: MotionEvent) {
+        if (pressedLetter != null) { finishHeldLetter(); return }
+        val d = down ?: return; val key = d.key ?: return
+        if (key === Key.Backspace || popup != null || sliding || spaceHeld || shiftHeld || noTap) return
+        val j = e.findPointerIndex(activeId)
+        if (j < 0 || keyAt(e.getX(j), e.getY(j)) !== d) return
+        if (key !== Key.Shift && SystemClock.uptimeMillis() - downAt >= RESTING_MS) return
+        handler.removeCallbacks(spaceHold); clearHold()
+        lead = false; gn = 0; spaceIsDown = false; spaceDown = false; down = null
+        light(d); emit(key)
     }
 
     // ---- glide

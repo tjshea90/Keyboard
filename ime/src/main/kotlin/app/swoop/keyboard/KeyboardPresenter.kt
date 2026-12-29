@@ -9,6 +9,7 @@ import app.kestrel.core.input.Key
 import app.kestrel.core.input.editor.FieldKind
 import app.kestrel.core.input.editor.InputController
 import app.kestrel.core.input.editor.Correction
+import app.kestrel.core.input.editor.ShiftState
 import app.kestrel.core.input.glide.EmojiMap
 import app.kestrel.core.input.glide.GlideResult
 import app.kestrel.core.input.glide.GlideSession
@@ -123,7 +124,7 @@ class KeyboardPresenter(
     /** The typed word whose automatic fix the person just took back: it is not fixed again, whatever the engine still thinks. */
     private var noFixSrc: Correction? = null
     private var noFixFor: String? = null
-    private var lastShiftTap = Long.MIN_VALUE / 2   // "never": a first tap shortly after boot must not count as a double tap
+    private var lastShiftTap = NEVER                // "never": a first tap shortly after boot must not count as a double tap
     private val clock = now
     private val glide: GlideHost get() = glideProvider()
     /** True while the crash-loop guard has put the keyboard in safe mode: plain keys only, nothing that loads or learns. */
@@ -294,7 +295,9 @@ class KeyboardPresenter(
         val st = Settings(context)
         typingLog = if (safeMode) null else glide.typingLog(st.typingCheck); session.log = typingLog
         controller.autoCapsOn = st.autoCaps; controller.sentenceCaps = st.autoCaps          // (before the field starts: its first Shift state already depends on them)
+        val keepLock = sameBox && controller.shift == ShiftState.LOCK && field.kind != FieldKind.PASSWORD          // R66: an app that only restarts the box (many do after every message or line) does not switch the capitals off
         controller.startInput(field)
+        if (keepLock) controller.lockShift()
         glideOn = !safeMode && st.glide && field.kind != FieldKind.PASSWORD
         learnOn = !safeMode && st.learn && field.learningAllowed; session.learnEnabled = !safeMode && st.learn       // R66: the switch covers glided words too (they were learned with it off)
         suggestOn = !safeMode && st.suggest && field.composingAllowed
@@ -371,6 +374,9 @@ class KeyboardPresenter(
 
     /** A held Backspace now deletes a word per repeat (owner R23a): the same handling as one Backspace, with the word-sized delete. */
     private var deleteWordPending = false
+    /** R66: Shift was held: capitals until it is switched off (a tap, or holding it again). In its place in the line and with everything a Shift tap does around it, like every key. */
+    private var shiftHold = false
+    override fun onShiftLock() = inOrder { shiftHold = true; try { handleKey(Key.Shift) } finally { shiftHold = false } }
     override fun onDeleteWord() { deleteWordPending = true; try { onKey(Key.Backspace) } finally { deleteWordPending = false } }
 
     override fun onKey(key: Key) {
@@ -380,6 +386,7 @@ class KeyboardPresenter(
 
     private fun handleKey(key: Key) {
         userMoved = false
+        if (key != Key.Shift) lastShiftTap = NEVER                          // R66: a double tap is two taps with nothing between them (Shift, a letter, Shift typed fast locked the capitals)
         if (key is Key.Ch || key == Key.Backspace) dismissClip()
         session.beforeKey(key)
         val fix = autoFixFor(key)
@@ -393,9 +400,10 @@ class KeyboardPresenter(
             Key.Go -> if (!translateEnter()) controller.enter()
             Key.NextKeyboard -> onNextKeyboard()
             Key.Shift -> {
-                val now = clock()
-                if (now - lastShiftTap < DOUBLE_TAP_MS) controller.lockShift() else controller.tapShift()
-                lastShiftTap = now
+                val now = clock(); val locked = controller.shift == ShiftState.LOCK
+                if (shiftHold) { if (locked) controller.tapShift() else controller.lockShift(); lastShiftTap = NEVER }
+                else if (!locked && now - lastShiftTap < DOUBLE_TAP_MS) { controller.lockShift(); lastShiftTap = NEVER }
+                else { controller.tapShift(); lastShiftTap = if (locked) NEVER else now }          // (R66: the tap that switches the lock off is no first half of a double tap)
             }
             else -> Unit
         }
@@ -689,7 +697,7 @@ class KeyboardPresenter(
     override fun onGlideEnd(xs: FloatArray, ys: FloatArray, count: Int) = onGlideEnd(xs, ys, FloatArray(0), count)
 
     override fun onGlideEnd(xs: FloatArray, ys: FloatArray, ts: FloatArray, count: Int) {
-        glidesEnded++
+        glidesEnded++; lastShiftTap = NEVER
         if (!glideOn) return
         session.glideLifted()
         val practice = practiceBox
@@ -825,6 +833,7 @@ class KeyboardPresenter(
 
     private companion object {
         const val DOUBLE_TAP_MS = 350L
+        const val NEVER = Long.MIN_VALUE / 2
         const val MAX_FIELD = 6000
         /** A second space this soon after the first makes a full stop. */
         const val DOUBLE_SPACE_MS = 600L
