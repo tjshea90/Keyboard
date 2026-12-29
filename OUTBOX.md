@@ -2052,3 +2052,68 @@
 >
 > **What I need from you:** whether you want me to run the lab runs on GitHub in a later round. Those runs decide the held accuracy changes.
 <!-- sha:bf1cfad661f2 -->
+
+## 2026-12-29T19:22:10Z
+> The new Swoop version, 0.7.0-alpha42, is released. Install it over the old one:
+>
+> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha42
+>
+> **What you will notice**
+> - **Capitals:** hold the uppercase button and everything is in capitals until you tap or hold it again.
+> - **Height:** the keyboard is about 15 % shorter. Settings > key height makes it taller again.
+> - **Resizing:** the keyboard no longer jumps when you let go, and it follows slow fingers.
+> - **Fast typing:** with two thumbs, a space, period or Shift is no longer lost.
+> - **Glide:** guesses for the first word of a sentence are slightly better, by about 1 word in 100 in simulation.
+>
+> **The rare crash:** I closed the likely causes, but I can't prove which one it was. Swoop now records what went wrong.
+>
+> **What I need from you**
+> 1. Do the Glide training again, because the keys have a new height.
+> 2. The next time the keyboard doesn't appear, open Settings > Help > Diagnostics, tap Copy and send me the text. Please also send it after a week of normal use.
+> 3. Tell me if resizing still stutters.
+>
+> **What it costs:** on the shorter keys, a steady hand glides as well as before. A sloppy hand gets about 1 word in 100 more wrong. In simulation, using the keyboard at full width gave about 3 more words in 100 right.
+>
+> **Tested:** all 982 engine tests and 484 app tests pass, and so does the check on Android 10 and Android 16 emulators. Nothing was tried on your tablet or phone. That leaves how holding Shift feels, fast two-thumb typing, how smooth resizing is, and the crash record after a real crash.
+>
+> | Item | Result |
+> |---|---|
+> | W1 speed, battery, memory | BUILT (F15, F16, F17, F26) |
+> | W2 hold for capitals | BUILT (F22) |
+> | W3 rare crash | FIRST SLICE (F5, F6, F7, F24): the cause is still unknown; needs your Diagnostics text after the next failure |
+> | W4 smoother resizing | FIRST SLICE (F11, F12, F13): needs your word on whether it still stutters |
+> | W5 15 % shorter | BUILT (F23) |
+> | W6 better glide | FIRST SLICE (F3, F25): needs a new Glide training and a week of Diagnostics |
+> | F1 lost keys with two thumbs | BUILT (c38cf14f) |
+> | F2 "Learn: off" also covers glides | BUILT (c38cf14f) |
+> | F3 export keeps everything learned | BUILT (c38cf14f) |
+> | F4 deleted clipboard card stays deleted | BUILT (db057f90) |
+> | F5 restart after an update never closes an open keyboard | BUILT (c38cf14f) |
+> | F6 running out of memory in the background no longer ends the keyboard | BUILT (c38cf14f) |
+> | F7 one failing part no longer stops the keyboard from showing | BUILT (c38cf14f) |
+> | F8 Shift double tap | BUILT (c38cf14f) |
+> | F9 capitals on picked words | BUILT (c38cf14f) |
+> | F10 boxes that ask for capitals | BUILT (c38cf14f) |
+> | F11 no size jump on release | BUILT (db057f90) |
+> | F12 correct limits for the floating keyboard | BUILT (db057f90) |
+> | F13 slow and interrupted drags | BUILT (db057f90) |
+> | F14 correct counter | BUILT (c38cf14f) |
+> | F15 less work per glide | BUILT (c38cf14f) |
+> | F16 lighter saving | BUIL
+> [... 106 characters omitted ...]
+> 057f90) |
+> | F19 asks before clearing the list | BUILT (db057f90) |
+> | F20 asks before restarting training | BUILT (db057f90) |
+> | F21 clipboard title overlap | BUILT (db057f90) |
+> | F22 hold Shift | BUILT (c38cf14f) |
+> | F23 shorter keyboard | BUILT (db057f90) |
+> | F24 crash record | BUILT (c38cf14f) |
+> | F25 two glide ideas | BUILT in part (0aa148d8): the first-word one is in; the learning one is SKIPPED because it showed no reliable gain |
+> | F26 unused code, tests, release | BUILT (db057f90, released from b4b569d4) |
+>
+> - **Started from:** `claude/speed-profile`, commit `880eb053`
+> - **Finished on:** `claude/speed-profile`, commit `56be7fd2`
+> - **Released:** `swoop-v0.7.0-alpha42`, built from commit `b4b569d4`; only notes were added after that.
+> - **Skipped:** only the learning half of F25.
+> - **Default branch:** `ccr-c57dc9d3-149psl` does not hold this release. I left it alone, as the order says.
+<!-- sha:ed39d81cdd6b -->
