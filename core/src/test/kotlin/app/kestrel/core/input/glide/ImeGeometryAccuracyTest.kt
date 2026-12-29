@@ -24,13 +24,15 @@ class ImeGeometryAccuracyTest {
         val lex = GlideEval.loadLexicon()
         val picks = GlideEval.frequencyPick(lex, 1200, Random(11))
         for (noise in listOf(SimNoise.NORMAL, SimNoise.SLOPPY)) for (w in listOf(564f, 360f)) {
-            val rowDp = (w / 10f * 1.35f).coerceIn(44f, 56f); val gx = (w / 10f * 0.14f).coerceIn(3f, 8f)
+            val rowDp = (w / 10f * 1.35f).coerceIn(44f, 45.5f);          // (R66: KeysView's numbers since the owner asked for a shorter keyboard; before: up to 56 dp and 1.5 times the gap)
+            val gx = (w / 10f * 0.14f).coerceIn(3f, 8f)
             val rows = MiniKeyboardLayout.rows(false)
             val reference = GlideKeys.from(rows, MiniKeyboardGeometry.boxes(rows, w, 4 * rowDp + 3 * gx, gx))
-            val photo = imeKeys(w, rowDp, gx, gx * 1.5f)
+            val photo = imeKeys(w, rowDp, gx, gx * 1.2f); val taller = imeKeys(w, (w / 10f * 1.35f).coerceIn(44f, 56f), gx, gx * 1.5f)
             val a = GlideEval.run(lex, reference, GlideParams(), noise, picks, 5)
             val b = GlideEval.run(lex, photo, GlideParams(), noise, picks, 5)
-            println("geometry ${noise.name} width $w dp: reference top1 %.1f%% top3 %.1f%%  photo layout top1 %.1f%% top3 %.1f%%".format(a.pct(a.top1), a.pct(a.top3), b.pct(b.top1), b.pct(b.top3)))
+            val c = GlideEval.run(lex, taller, GlideParams(), noise, picks, 5)
+            println("geometry ${noise.name} width $w dp: reference top1 %.1f%% top3 %.1f%%  photo layout top1 %.1f%% top3 %.1f%%  (the taller one of alpha41: top1 %.1f%% top3 %.1f%%)".format(a.pct(a.top1), a.pct(a.top3), b.pct(b.top1), b.pct(b.top3), c.pct(c.top1), c.pct(c.top3)))
             assertTrue("${noise.name} at $w dp: the photo layout's top-1 ${b.pct(b.top1)} fell more than 2 points below the reference's ${a.pct(a.top1)}", b.pct(b.top1) >= a.pct(a.top1) - 2.0)
             assertTrue("${noise.name} at $w dp: top-3 ${b.pct(b.top3)} vs ${a.pct(a.top3)}", b.pct(b.top3) >= a.pct(a.top3) - 2.0)
         }
