@@ -42,6 +42,15 @@ class LearnedExportTest {
         assertTrue(d, d.contains("words") && d.contains("glide shapes") && d.contains("2 own words") && d.contains("thumb habit") && !d.contains("cut off"))
     }
 
+    @Test fun howMuchTheListAndTheNetworkAreBelievedComesBackToo() {          // R66: the import dropped that line, so a new install started from the shipped weights again
+        val pm = learned()
+        val j = JudgeTrust.Judged(arrayOf("fir", "for"), floatArrayOf(-9f, -4f), floatArrayOf(1f, -1f), floatArrayOf(-5f, -5.5f), true, 1f)
+        repeat(10) { pm.trust.teach(j, "for", 1f) }
+        assertFalse(pm.trust.isDefault)
+        val back = LearnedExport.read(LearnedExport.write(pm, floatArrayOf(0f, 0f), own()))!!
+        assertEquals(pm.trust.prior, back.model.trust.prior, 0.001f); assertEquals(pm.trust.net, back.model.trust.net, 0.001f); assertEquals(pm.trust.lessons, back.model.trust.lessons, 0.01f)
+    }
+
     @Test fun theFileStartsWithItsNameAndVersionAndEndsWithTheNumberOfEntries() {
         val text = LearnedExport.write(learned(), floatArrayOf(0f, 0f), own())
         val lines = text.lines().filter { it.isNotEmpty() }

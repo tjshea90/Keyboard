@@ -11,7 +11,7 @@ import java.util.concurrent.Executor
 /** R27a: the shadow decode (what the plain decoder says, for Diagnostics) and "Forget where my thumb lands". */
 class ShadowAndThumbTest {
     private val keys = GlideEval.keysFor(564f, 160f)
-    private val bytes = LexiconFile.build(listOf("for" to 900L, "fir" to 300L, "fur" to 100L, "hello" to 500L, "world" to 800L, "there" to 700L).map { LexiconFile.Entry(it.first, it.second) }, emptyList())
+    private val bytes = LexiconFile.build(listOf("quiz" to 100_000L, "for" to 900L, "fir" to 300L, "fur" to 100L, "hello" to 500L, "world" to 800L, "there" to 700L).map { LexiconFile.Entry(it.first, it.second) }, emptyList())
     private fun engine() = GlideTyping({ bytes }, Executor { it.run() }, savePersonal = { }).also { it.prepare(keys, null, null) }
     private fun decode(e: GlideTyping, sim: GestureSim, noise: SimNoise, word: String): GlideResult { val p = sim.path(word, noise)!!; var r: GlideResult? = null; e.decode(p.xs, p.ys, p.xs.size, null) { r = it }; return r!! }
 
@@ -29,6 +29,15 @@ class ShadowAndThumbTest {
         val sh = e.shadowFor(r.serial)
         assertNotNull(sh); assertEquals(r.candidates[0].text, sh!!.learned); assertNotNull(sh.plain)
         assertTrue(e.stats.line(), e.stats.line().contains("touch plane up to"))
+    }
+
+    @Test fun aVeryCommonWordStartsNoComparisonBecauseItCouldChangeNothing() {
+        // R66: only a plain word 3 nats commoner than the one put in ever holds a lesson back: for the commonest words of the list there is none, so the second decode is saved
+        val e = engine(); val sim = GestureSim(keys, Random(5)); val noise = SimNoise.NORMAL.withUserBias(10f)
+        for (i in 0 until 12) { val r = decode(e, sim, noise, "hello"); e.accepted(r.candidates[0].text) { } }
+        val common = decode(e, sim, noise, "quiz"); assertEquals("quiz", common.candidates[0].text)
+        assertNull(e.shadowFor(common.serial)); assertTrue(e.stats.line(), e.stats.line().contains("saved for 1 very common words"))
+        assertNotNull("a rarer word is compared as before", e.shadowFor(decode(e, sim, noise, "world").serial))
     }
 
     @Test fun forgettingTheThumbClearsHabitAndPlaneButKeepsTheWords() {

@@ -54,6 +54,16 @@ class GlideSessionTest {
         fun learned(): String { engine.saveLearned(); return saved.lastOrNull() ?: "" }
     }
 
+    @Test fun withTheLearnSwitchOffAGlideTeachesNothing() {          // R66: the switch covered typed words only
+        val e = Env(); e.s.learnEnabled = false
+        for (w in listOf("for", "hello", "world", "there")) e.glide(w)
+        e.s.pick(e.ui.words.last()); e.type("for "); e.s.finish()
+        assertEquals("nothing was learned", "", e.learned()); assertTrue(e.habits.isEmpty())
+        e.s.learnEnabled = true
+        e.glide("hello"); e.glide("world"); e.s.finish()
+        assertTrue("on again it learns: ${e.learned()}", e.learned().contains("hello"))
+    }
+
     @Test fun aWordPickedFromTheStripMovesTheThumbHabitOnceNotAgainWhenItStays() {          // R48
         val e = Env(); e.glide("for")
         val other = e.ui.words.drop(1).firstOrNull(); assertNotNull("the strip offers a second word: ${e.ui.words}", other)
