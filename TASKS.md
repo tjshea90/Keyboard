@@ -456,7 +456,7 @@ Owner (via Claude Duet), his words: "The keyboard app swoop is significantly les
   - [x] R65-5 separate fresh review; every finding checked in the code before any fix
   - [x] R65-6 bump, release, record, plain-words report with tablet checks
 
-## R66 - work order from Tj's AI Hub 2026-12-29 (the whole text is in INBOX.md; base = claude/speed-profile 880eb05, release alpha41)
+## R66 - work order from Tj's AI Hub 2026-12-29 (the report is in research/R66-audit.md; base = claude/speed-profile 880eb05, release alpha41)
 > Wishes in his words: W1 "optimize the code for speed and efficiency and minimal battery cpu and ram use" | W2 "long press the uppercase button to uppercase all letters until it is toggled off" | W3 "sometimes, but rarely, the keyboard app crashes and does not appear when he presses in a text box to type" | W4 "improve the smoothness of the keyboard resizing feature without causing bugs or crashes" | W5 "default keyboard size on screen to be slightly shorter (maybe 15%)" | W6 "improve keyboard glide typing learning and prediction accuracy without causing any regression"
 - [ ] R66-F24 crash record + start times in Diagnostics (W3)
 - [ ] R66-F5 restart after an update must not kill a shown keyboard | [ ] R66-F6 OutOfMemory on background threads contained | [ ] R66-F7 show path stages guarded
