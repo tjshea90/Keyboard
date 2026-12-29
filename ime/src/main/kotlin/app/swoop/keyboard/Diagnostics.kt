@@ -6,7 +6,7 @@ import android.os.Debug
 import app.kestrel.core.input.editor.InputStats
 
 /**
- * The text of the Diagnostics screen (plan 8.5 layer 1): versions, memory, the glide engine's counters and timings and the keyboard's own counters. It holds NUMBERS ONLY:
+ * The text of the Diagnostics screen (plan 8.5 layer 1): versions, memory, the glide engine's counters and timings and the keyboard's own counters. It holds NUMBERS and places in the code ([CrashLog]) ONLY:
  * no typed text, no word, no field content ever reaches it, so the owner can paste it into a chat (plan 11.6).
  */
 object Diagnostics {
@@ -29,7 +29,8 @@ object Diagnostics {
             input.touchLine().let { if (it.isNotEmpty()) appendLine("touch: $it") }
             val net = app.swoop.keyboard.translate.ConnectionLog.text()
             if (net.isNotEmpty()) { appendLine("translate connections (service, time, result; never words):"); appendLine(net) }
-            append("(numbers only: this text never contains anything you typed)")
+            appendLine(CrashLog.text(context))
+            append("(numbers and code locations only: this text never contains anything you typed)")
         }
     }
 }

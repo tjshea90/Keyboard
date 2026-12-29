@@ -63,7 +63,8 @@ class DiagnosticsTest {
         val a = Robolectric.buildActivity(DiagnosticsActivity::class.java).setup().get()
         fun buttons(v: View, out: MutableList<Button>) { if (v is Button) out.add(v); if (v is ViewGroup) for (i in 0 until v.childCount) buttons(v.getChildAt(i), out) }
         val bs = ArrayList<Button>(); buttons(a.window.decorView, bs)
-        bs.first { it.text == a.getString(R.string.diag_copy) }.performClick()
+        bs.first { it.text == a.getString(R.string.diag_copy) }.performClick()          // (tapped while the text is still being read: copied when it is there)
+        val done = java.util.concurrent.CountDownLatch(1); Io.exec { done.countDown() }; assertTrue(done.await(10, java.util.concurrent.TimeUnit.SECONDS)); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         val clip = (app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip!!.getItemAt(0).text.toString()
         assertTrue(clip.startsWith("Swoop ")); assertTrue(clip.endsWith("never contains anything you typed)"))
     }

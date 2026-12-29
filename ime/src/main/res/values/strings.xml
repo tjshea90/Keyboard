@@ -188,7 +188,15 @@
     <string name="diag_app_settings">Swoop app settings (mobile data, battery)</string>
     <string name="diag_no_page">This device has no such settings page. Open Settings, Apps, Swoop.</string>
     <string name="diag_probe_failed">The connection test could not run.</string>
-    <string name="diag_copied">Copied. It holds numbers only, nothing you typed.</string>
+    <string name="diag_copied">Copied. Nothing you typed is in it.</string>
+    <string name="diag_not_copied">Could not copy. Try again.</string>
+    <string name="diag_reading">Reading\u2026</string>
+    <string name="diag_unreadable">Could not read the numbers. Tap Refresh to try again.</string>
+    <string name="diag_clear">Clear crash record</string>
+    <string name="diag_clear_title">Clear the crash record?</string>
+    <string name="diag_clear_message">The notes about crashes and keyboard starts are deleted. Copy them first if you still want to send them.</string>
+    <string name="diag_clear_yes">Clear</string>
+    <string name="diag_clear_no">Cancel</string>
     <string name="setup_diag_button">Diagnostics (numbers to paste into the chat)</string>
     <string name="setup_back_button">Go back to my previous keyboard</string>
 </resources>

@@ -1,0 +1,100 @@
+package app.swoop.keyboard
+
+import android.app.Application
+import android.os.Looper
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/** R66: the crash record says what failed and where, never what was typed; and what fails while the keyboard is shown costs only that one thing. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [29])
+class CrashLogTest {
+    private val app: Application get() = RuntimeEnvironment.getApplication()
+    private fun disk() { val done = CountDownLatch(1); Io.exec { done.countDown() }; assertTrue(done.await(10, TimeUnit.SECONDS)) }
+
+    @Before fun setUp() { CrashLog.resetForTest(); CrashLog.install(app); CrashLog.clear(app) }
+    @After fun tearDown() { CrashLog.clear(app); CrashLog.resetForTest() }
+
+    @Test fun aCrashIsWrittenDownWithoutItsMessageAndOnlyThreeAreKept() {
+        for (i in 1..5) CrashLog.crashed(Thread.currentThread(), IllegalStateException("hunter2 $i", RuntimeException("my secret")))
+        val t = CrashLog.text(app)
+        assertTrue(t, t.contains("java.lang.IllegalStateException") && t.contains("caused by java.lang.RuntimeException") && t.contains("CrashLogTest"))
+        assertFalse(t, t.contains("hunter2") || t.contains("secret"))
+        assertEquals("three are kept", 3, t.split("java.lang.IllegalStateException").size - 1)
+        CrashLog.clear(app); assertTrue(CrashLog.text(app).contains("last crash: none"))
+    }
+
+    @Test fun androidStillHandlesTheCrash() {
+        val real = Thread.getDefaultUncaughtExceptionHandler()
+        try {
+            var told: Throwable? = null
+            Thread.setDefaultUncaughtExceptionHandler { _, e -> told = e }
+            CrashLog::class.java.getDeclaredField("installed").apply { isAccessible = true }.setBoolean(CrashLog, false)
+            CrashLog.install(app)
+            val boom = IllegalStateException("x")
+            Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(Thread.currentThread(), boom)
+            assertTrue("the handler that was there is called", told === boom)
+            assertTrue(CrashLog.text(app).contains("IllegalStateException"))
+        } finally { Thread.setDefaultUncaughtExceptionHandler(real) }
+    }
+
+    @Test fun aTaskThatRunsOutOfMemoryDoesNotStopTheNextOne() {
+        Io.exec { throw OutOfMemoryError("typed words") }
+        val worker = GlideHost.idleThread("test-worker"); val next = CountDownLatch(1)
+        worker.execute { throw OutOfMemoryError("typed words") }; worker.execute { next.countDown() }
+        assertTrue("the next task runs", next.await(10, TimeUnit.SECONDS)); disk(); disk()
+        val t = CrashLog.text(app)
+        assertTrue(t, t.contains("in disk") && t.contains("in test-worker") && t.contains("java.lang.OutOfMemoryError")); assertFalse(t.contains("typed words"))
+    }
+
+    @Test fun theSameFailureIsWrittenOncePerRun() {
+        fun fail() = IllegalArgumentException("x")
+        for (i in 1..4) CrashLog.caught("glide", fail())
+        disk(); assertEquals(1, CrashLog.text(app).split("in glide").size - 1)
+    }
+
+    @Test fun theStartsAreListedNewestFirstAndOnlyTheLastTen() {
+        for (i in 1..12) CrashLog.started(i == 12)
+        disk(); val line = CrashLog.text(app).lines().last { it.startsWith("keyboard starts") }
+        assertEquals(10, line.split(" process").size - 1); assertTrue(line, line.substringBefore(";").contains("safe layout"))
+    }
+
+    @Test fun aStepThatFailsWhileTheKeyboardIsShownLeavesTheKeyboardWorking() {
+        java.io.File(app.filesDir, "crash_guard.txt").delete()
+        val s = Robolectric.setupService(KeysService::class.java)
+        var reached = false
+        assertFalse(s.stage("show: settings") { throw OutOfMemoryError("x") })
+        assertTrue(s.stage("show: next") { reached = true }); assertTrue(reached)
+        val keys = (s.onCreateInputView() as KeyboardRoot).keys
+        // a text box that breaks the set-up: the keys still come up, with nothing learned from it
+        s.onStartInputView(object : android.view.inputmethod.EditorInfo() { }.apply { packageName = "x"; inputType = android.text.InputType.TYPE_CLASS_TEXT }, false)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(keys.listener != null)
+        java.io.File(app.filesDir, "crash_guard.txt").delete()
+    }
+
+    @Test fun afterAFailedStartNothingIsLearnedAndTheKeysStillType() {
+        val et = android.widget.EditText(app); val ei = android.view.inputmethod.EditorInfo(); et.inputType = android.text.InputType.TYPE_CLASS_TEXT
+        val ic = et.onCreateInputConnection(ei)!!
+        val p = KeyboardPresenter(app, { ic }, { Engine.host(app) }, { it.run() }); val v = KeysView(app); p.view = v
+        p.startInput(ei); p.startFailed()
+        for (c in "ab") p.onKey(app.kestrel.core.input.Key.Ch(c.toString()))
+        p.onKey(app.kestrel.core.input.Key.Ch(" "))
+        assertEquals("ab ", et.text.toString().lowercase())
+        val done = CountDownLatch(1); Engine.host(app).engine.onEngine { done.countDown() }; done.await(10, TimeUnit.SECONDS)
+        assertEquals(0, Engine.host(app).engine.personalForTest().wordCount)
+        Engine.resetForTest()
+    }
+}

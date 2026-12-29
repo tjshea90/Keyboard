@@ -34,8 +34,8 @@ class FreshStartTest {
     @Before fun setUp() { FreshStart.resetForTest(); FreshStart.importance = { importance }; FreshStart.end = { ends++ } }
     @After fun tearDown() { FreshStart.resetForTest(); FreshStart.importance = realImportance; FreshStart.end = realEnd; guardFile.delete() }
 
-    private fun pass(seconds: Long) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds)); settle() }
-    /** Lets the disk thread, which ends the process last, come to its turn. */
+    private fun pass(seconds: Long) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds)); settle(); shadowOf(Looper.getMainLooper()).idle() }
+    /** Lets the disk thread, after which the restart is looked at once more on the UI thread, come to its turn. */
     private fun settle() { val done = java.util.concurrent.CountDownLatch(1); Io.exec { done.countDown() }; assertTrue(done.await(5, java.util.concurrent.TimeUnit.SECONDS)) }
 
     @Test fun aHiddenKeyboardStartsAfreshOnceAndTheCrashGuardForgetsIt() {
@@ -50,6 +50,23 @@ class FreshStartTest {
         FreshStart.keyboardShown(true); FreshStart.want(app); pass(300); assertEquals(0, ends)
         FreshStart.keyboardShown(false); pass(2); FreshStart.keyboardShown(true); pass(60); assertEquals("opened again in time", 0, ends)
         FreshStart.keyboardShown(false); pass(6); assertEquals(1, ends)
+    }
+
+    /** R66: the disk thread was still writing when the restart was decided, and a text box was tapped meanwhile. */
+    @Test fun aKeyboardThatComesUpWhileTheDiskIsStillBusyIsNotTakenAway() {
+        val gate = java.util.concurrent.CountDownLatch(1); val main = shadowOf(Looper.getMainLooper())
+        Io.exec { gate.await() }
+        FreshStart.want(app); main.idleFor(Duration.ofSeconds(6))
+        FreshStart.keyboardShown(true); gate.countDown(); settle(); main.idle(); assertEquals("shown while the disk was busy", 0, ends)
+        FreshStart.keyboardShown(false); pass(6); assertEquals("hidden again: now", 1, ends); pass(60); assertEquals("once", 1, ends)
+    }
+
+    @Test fun aKeyboardThatCameAndWentMeanwhileGetsItsQuietSecondsAgain() {
+        val gate = java.util.concurrent.CountDownLatch(1); val main = shadowOf(Looper.getMainLooper())
+        Io.exec { gate.await() }
+        FreshStart.want(app); main.idleFor(Duration.ofSeconds(6))
+        FreshStart.keyboardShown(true); FreshStart.keyboardShown(false); gate.countDown(); settle(); main.idle(); assertEquals("only just hidden", 0, ends)
+        pass(6); assertEquals(1, ends)
     }
 
     @Test fun anOpenScreenOfOursIsNotTakenAway() {
