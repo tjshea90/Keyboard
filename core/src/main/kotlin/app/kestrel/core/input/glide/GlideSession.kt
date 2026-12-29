@@ -1,6 +1,7 @@
 package app.kestrel.core.input.glide
 
 import app.kestrel.core.input.Key
+import app.kestrel.core.input.editor.FieldKind
 import app.kestrel.core.input.editor.InputController
 import app.kestrel.core.input.editor.ShiftState
 

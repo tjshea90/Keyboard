@@ -54,6 +54,12 @@ class GlideSessionTest {
         fun learned(): String { engine.saveLearned(); return saved.lastOrNull() ?: "" }
     }
 
+    @Test fun aSentenceStartIsKnownOnlyInAnOrdinaryTextBox() {          // R66
+        fun at(text: String, kind: FieldKind = FieldKind.TEXT) = Env(kind, text = text).s.let { it.atSentenceStart(it.context().second) }
+        assertTrue(at("")); assertTrue(at("Hello there. ")); assertTrue(at("Really?")); assertFalse(at("hello ")); assertFalse(at("the 3 "))
+        assertFalse("a search does not begin like a sentence", at("", FieldKind.SEARCH)); assertFalse(at("", FieldKind.URL))
+    }
+
     @Test fun withTheLearnSwitchOffAGlideTeachesNothing() {          // R66: the switch covered typed words only
         val e = Env(); e.s.learnEnabled = false
         for (w in listOf("for", "hello", "world", "there")) e.glide(w)

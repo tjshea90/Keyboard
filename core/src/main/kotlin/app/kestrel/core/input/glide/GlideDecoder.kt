@@ -1189,6 +1189,8 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
 
     companion object {
         const val MAX_LETTERS = 24
+        /** R66: how much of the first word of a sentence is judged by what sentences begin with (the rest by the word's plain frequency). */
+        const val START_MIX = 0.25
         /** At most this many remembered words are added to the careful pass on top of the survivors of the quick pass. */
         const val MAX_INJECT = 48
         /** R65: the pieces the path is cut into for the in-order look, and the steps of the first look's length price (eighths of a key width, up to 48 key widths of straight line). */

@@ -72,6 +72,18 @@ ngram 3=1
         for (w in words) assertEquals(w, Suggester.contextLogP(a, null, w, null, null), Suggester.contextLogP(b, null, w, null, null), 1e-6f)
     }
 
+    @Test fun atASentenceStartWhatSentencesBeginWithHasASay() {          // R66
+        val keys = GlideEval.keysFor(564f, 160f); val p = GestureSim(keys, java.util.Random(4)).path("hello", SimNoise.CALM)!!
+        fun prior(lex: BinaryLexicon, start: Boolean, prev: String? = null) = GlideDecoder(keys).decode(p.xs, p.ys, p.xs.size, listOf(lex), prev, 5, sentenceStart = start).first { it.text == "hello" }.prior
+        val l = withModel(); val plain = Math.exp(l.logProb(l.idOf("hello")).toDouble())
+        assertEquals("a quarter of what the model says of <s> hello", Math.log(0.75 * plain + 0.25 * Math.pow(10.0, -0.4)), prior(l, true).toDouble(), 0.03)
+        assertEquals("no word before, but not a sentence start: as always", Math.log(plain), prior(l, false).toDouble(), 0.001)
+        assertEquals("without the model nothing changes", prior(list(), false), prior(list(), true), 0f)
+        assertEquals("a word before counts, not the start", prior(l, false, "say"), prior(l, true, "say"), 0f)
+        val d = GlideDecoder(keys); d.decode(p.xs, p.ys, p.xs.size, listOf(l), null, 5, sentenceStart = true)
+        assertEquals("the next glide does not inherit it", Math.log(plain), d.decode(p.xs, p.ys, p.xs.size, listOf(l), null, 5).first { it.text == "hello" }.prior.toDouble(), 0.001)
+    }
+
     @Test fun aWordTheModelDoesNotKnowKeepsTheShippedScore() {
         val l = list()
         val arpaWithout = arpa.replace("-3.5\tform\t-0.0\n", "").replace("ngram 1=9", "ngram 1=8")
