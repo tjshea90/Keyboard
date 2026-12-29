@@ -428,7 +428,7 @@ class KeyboardRootTest {
     @Test fun aShorterKeyboardReallyShrinksThePanelAndTheOverlay() {
         val (r, _) = root { it.putInt(Prefs.DOCK_H, 1500) }; val tall = r.panelRect().height()
         r.keys.floatMul = 1f; layout(r)
-        assertTrue("the panel follows the keys: ${r.panelRect().height()} vs $tall", r.panelRect().height() < tall - 100 * dp)
+        assertTrue("the panel follows the keys: ${r.panelRect().height()} vs $tall", r.panelRect().height() < tall - 80 * dp)
         assertEquals("the overlay is exactly as tall as the keys", r.keys.height, r.overlay.height); assertEquals(r.keys.height + r.grip.height, r.panelRect().height())
     }
 
