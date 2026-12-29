@@ -691,7 +691,7 @@ class KeyboardPresenter(
         val (p2, p1) = session.context()
         val no = glidesEnded
         val glideNo = view?.glideNumber ?: -1                                              // R57 (audit Q2): and the glide it was asked for: a glide the system cancelled never ends, so the count alone let its guess into the next glide
-        glide.engine.preview(xs, ys, count, p1, p2) { res -> post(Runnable { val v = view; if (v?.isGliding == true && no == glidesEnded && v.glideNumber == glideNo) session.onPreview(res) }) }
+        glide.engine.preview(xs, ys, count, p1, p2, session.atSentenceStart(p1)) { res -> post(Runnable { val v = view; if (v?.isGliding == true && no == glidesEnded && v.glideNumber == glideNo) session.onPreview(res) }) }
     }
 
     override fun onGlideEnd(xs: FloatArray, ys: FloatArray, count: Int) = onGlideEnd(xs, ys, FloatArray(0), count)
@@ -713,7 +713,7 @@ class KeyboardPresenter(
     private fun startGlideDecode(step: Step, xs: FloatArray, ys: FloatArray, ts: FloatArray, count: Int, practice: Boolean) {
         val (p2, p1) = session.context()
         postLater(Runnable { unstick(step) }, LANE_STALL_MS)
-        glide.engine.decode(xs, ys, count, p1, p2, ts) { res: GlideResult -> post(Runnable {
+        glide.engine.decode(xs, ys, count, p1, p2, ts, session.atSentenceStart(p1)) { res: GlideResult -> post(Runnable {
             if (step.cancelled) return@Runnable                                                                       // the field changed or the answer took too long: nothing is put in now
             step.action = {
                 if (controller.composing != null) noFixFor = null                                                   // (R62 review: the glide ends the word being tapped, so a fix taken back on it no longer blocks later words)

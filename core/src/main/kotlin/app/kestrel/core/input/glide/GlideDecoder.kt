@@ -320,7 +320,14 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
      * [xs]/[ys] are the first [count] touch points in view pixels. [prev] is the word before (lowercase letters) or null. Returns up to [max] words, best first; empty when the path is a tap or a short wiggle (not a glide), and, only when [relax]
      * is false or [GlideParams.alwaysAnswer] is off, when nothing fits (R19d: otherwise the closest word is answered anyway).
      */
-    fun decode(xs: FloatArray, ys: FloatArray, count: Int, lexicons: List<GlideLexicon>, prev: String?, max: Int = 3, prev2: String? = null, relax: Boolean = true): List<GlideCandidate> {
+    fun decode(xs: FloatArray, ys: FloatArray, count: Int, lexicons: List<GlideLexicon>, prev: String?, max: Int = 3, prev2: String? = null, relax: Boolean = true, sentenceStart: Boolean = false): List<GlideCandidate> {
+        atStart = sentenceStart
+        try { return decodeAll(xs, ys, count, lexicons, prev, max, prev2, relax) } finally { atStart = false }
+    }
+    /** R66: the glide being decoded is the first word of a sentence ([decode]'s sentenceStart); false outside a decode. */
+    private var atStart = false
+
+    private fun decodeAll(xs: FloatArray, ys: FloatArray, count: Int, lexicons: List<GlideLexicon>, prev: String?, max: Int, prev2: String?, relax: Boolean): List<GlideCandidate> {
         lastRescued = false
         val strict = decodePass(xs, ys, count, lexicons, prev, max, prev2, relaxed = false)
         if (!relax || !p.alwaysAnswer) return strict
@@ -1104,6 +1111,9 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
             val c1 = if (prevId >= 0 && lm.known(prevId)) prevId else -1
             val c2 = if (prev2Text.isNullOrEmpty()) lm.start else if (prev2Id >= 0 && lm.known(prev2Id)) prev2Id else -1
             pu = Math.exp(lm.lnProb(c2, c1, id).toDouble()); pb = pu; known = true
+        } else if (atStart && lm != null && prevText.isNullOrEmpty() && lm.known(id)) {
+            // R66: no word before because a sentence begins: what the language model says sentences begin with ("I'm", "do", "it's") has a say. A small one: with more of it real swipes of other words got worse (research/R66-sentence-start.md)
+            pu = (1.0 - START_MIX) * pu + START_MIX * Math.exp(lm.lnProb(-1, lm.start, id).toDouble())
         } else if (prevId >= 0) {
             val b = lex.bigramLogProb(prevId, id); known = true
             if (!b.isNaN()) pb = Math.exp(b.toDouble())

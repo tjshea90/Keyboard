@@ -515,7 +515,7 @@ class GlideTyping(
     }
 
     /** Decode the path of [count] touch points; [done] is called on the executor's thread. */
-    fun decode(xs: FloatArray, ys: FloatArray, count: Int, prev: String?, prev2: String? = null, ts: FloatArray? = null, done: (GlideResult) -> Unit) {
+    fun decode(xs: FloatArray, ys: FloatArray, count: Int, prev: String?, prev2: String? = null, ts: FloatArray? = null, sentenceStart: Boolean = false, done: (GlideResult) -> Unit) {
         lifts.incrementAndGet(); previewDecoder?.stopped = true                                  // R56: the finger has lifted: a live guess still being worked out stops, so all four cores go to this glide
         val px = xs.copyOf(count); val py = ys.copyOf(count)
         val pt = if (ts != null && ts.size >= count) ts.copyOf(count) else null                  // R30: the touch times (ms), for the shape network
@@ -529,10 +529,10 @@ class GlideTyping(
             val tr = personal.trust                                                                     // R60: how much this person's glides believe the word list and the network
             var judged: JudgeTrust.Judged? = null
             val five = try {
-                if (net == null) { val (l, j) = tr.judge(d.decode(px, py, count, lexicons, prev, 5 + EXTRA_FOR_BLOCKED, prev2), null, 0f); judged = j; cleaned(l, 5) }
+                if (net == null) { val (l, j) = tr.judge(d.decode(px, py, count, lexicons, prev, 5 + EXTRA_FOR_BLOCKED, prev2, sentenceStart = sentenceStart), null, 0f); judged = j; cleaned(l, 5) }
                 else {
                     // R30: the shipped decoder's best words, asked about again by the trained network where the shipped answer is not clearly ahead (it only truncates the list: asking for 40 costs nothing)
-                    val cands = d.decode(px, py, count, lexicons, prev, SHAPE_POOL + EXTRA_FOR_BLOCKED, prev2)
+                    val cands = d.decode(px, py, count, lexicons, prev, SHAPE_POOL + EXTRA_FOR_BLOCKED, prev2, sentenceStart = sentenceStart)
                     // R47: the network reads the thumb the way the decoder has learned it (the single shift and the touch plane taken off every point); with nothing learned yet the raw path goes in unchanged
                     // R53: the network failing (out of memory on a small device, a damaged state) costs its opinion, never the glide: the decoder's own words stand, and the network rests for the rest of the run
                     try {
@@ -571,7 +571,7 @@ class GlideTyping(
             done(GlideResult(r, ms, true, lm, ordered.drop(3), my))
             if (wantShadow) {
                 try {
-                    val plain = try { cleaned(pd!!.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2), 3) } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() }
+                    val plain = try { cleaned(pd!!.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2, sentenceStart = sentenceStart), 3) } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() }
                     val p0 = plain.firstOrNull()?.text
                     val gap = if (p0 != null && p0 != r[0].text) d.staticLn(m, p0) - d.staticLn(m, r[0].text) else 0f   // R29: how much commoner the plain word is in the shipped list
                     shadows = (shadows + Shadow(my, p0, r[0].text, gap)).takeLast(PAST_KEPT)
@@ -667,7 +667,7 @@ class GlideTyping(
      * A live guess while the finger is still on the glass (AV3a): the path so far is decoded as if it ended here, on [previewExecutor], one at a time (a call while one is running is dropped: the finger
      * is faster than the decoder). [done] gets the guesses on that thread. Nothing is counted as a glide and nothing is learned.
      */
-    fun preview(xs: FloatArray, ys: FloatArray, count: Int, prev: String?, prev2: String? = null, done: (GlideResult) -> Unit) {
+    fun preview(xs: FloatArray, ys: FloatArray, count: Int, prev: String?, prev2: String? = null, sentenceStart: Boolean = false, done: (GlideResult) -> Unit) {
         if (!ready || count < 3) return
         if (!previewBusy.compareAndSet(false, true)) return
         val px = xs.copyOf(count); val py = ys.copyOf(count)
@@ -680,7 +680,7 @@ class GlideTyping(
                     habitCopy?.let { d.biasX = it.bx; d.biasY = it.by; d.field.copyFrom(it.field) }
                     val t0 = System.nanoTime()
                     val lexicons = ArrayList<GlideLexicon>(2); lexicons.add(m); userLex?.let { lexicons.add(it) }
-                    val r = try { cleaned(d.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2), 3) } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() }
+                    val r = try { cleaned(d.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2, sentenceStart = sentenceStart), 3) } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() }
                     if (asked != lifts.get()) return@execute                                     // stopped by the lift: nothing to show, nothing to count
                     val ms = (System.nanoTime() - t0) / 1_000_000
                     stats.onPreview(ms)

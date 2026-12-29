@@ -95,6 +95,8 @@ class GlideSession(
 
     /** The context for the next glide (and its live previews): the two words before the cursor. */
     fun context(): Pair<String?, String?> = controller.previousTwo()
+    /** R66: the next glide is the first word of a sentence in an ordinary text box ([prev] = what [context] says stands before it): searches, addresses and names do not begin like sentences. */
+    fun atSentenceStart(prev: String?): Boolean = prev == null && controller.field.kind == FieldKind.TEXT && controller.nextWordStartsSentence()
 
     /** The finger lifted after a glide: remember when, so Diagnostics can say how long the word took to show. */
     fun glideLifted() { liftAt = now() }
