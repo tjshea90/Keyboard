@@ -296,7 +296,7 @@ class KeyboardPresenter(
         controller.autoCapsOn = st.autoCaps; controller.sentenceCaps = st.autoCaps          // (before the field starts: its first Shift state already depends on them)
         controller.startInput(field)
         glideOn = !safeMode && st.glide && field.kind != FieldKind.PASSWORD
-        learnOn = !safeMode && st.learn && field.learningAllowed
+        learnOn = !safeMode && st.learn && field.learningAllowed; session.learnEnabled = !safeMode && st.learn       // R66: the switch covers glided words too (they were learned with it off)
         suggestOn = !safeMode && st.suggest && field.composingAllowed
         autoFixOn = suggestOn && st.autoFix && field.kind != FieldKind.OMNIBOX            // (never rewrite what is typed into an address box)
         capitalizeI = !safeMode && st.capitalizeI && field.composingAllowed && field.kind != FieldKind.OMNIBOX
@@ -329,6 +329,13 @@ class KeyboardPresenter(
         prepareGlide()
         refreshSuggestions()
         if (offNotice && !safeMode) onTranslateMessage(context.getString(R.string.translate_auto_off))
+    }
+
+    /** R66: [startInput] failed half way: what it knows of the box may still be the box before, so nothing is learned, recorded or suggested here; the keys type. */
+    fun startFailed() {
+        learnOn = false; session.learnEnabled = false; typingLog = null; session.log = null; emailOn = false
+        glideOn = false; suggestOn = false; autoFixOn = false; practiceBox = false; translateAllowed = false; latest = null; suggestSeq++
+        view?.let { it.reset(); it.setGlideEnabled(false); it.setSuggestionsEnabled(false) }
     }
 
     fun finishInput() { dropLane(); translateLeft(); session.finish(); learner.settle(); suggestSeq++; emailLearner.finishField(); saveEmailsIfChanged(); controller.finishInput(); typingLog?.flush(); if (!safeMode) glide.engine.saveLearned() }

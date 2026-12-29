@@ -40,6 +40,7 @@ class SetupActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(settingsTheme(Settings(this).theme))
         super.onCreate(savedInstanceState)
+        CrashLog.install(applicationContext)
         title = getString(R.string.setup_title)
         st = Settings(this)
         flow = KeyboardFlow(this, Engine.host(this), object : KeyboardFlow.Host {

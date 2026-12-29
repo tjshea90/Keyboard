@@ -26,7 +26,9 @@ class KeysService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(applicationContext)                       // R66: before anything of ours can fail
         safeMode = try { guard.onStart() } catch (e: Exception) { false }
+        CrashLog.started(safeMode)
         Engine.safeMode = safeMode
         presenter.safeMode = safeMode
         presenter.onNextKeyboard = { nextKeyboard() }
@@ -145,12 +147,15 @@ class KeysService : InputMethodService() {
 
     override fun onStartInputView(editorInfo: EditorInfo, restarting: Boolean) {
         super.onStartInputView(editorInfo, restarting)
-        root?.clipboard?.close()                                   // a new text box starts on the keys
-        root?.applySettings(Settings(this), safeMode)
-        Settings(this).let { st -> if (!safeMode && (st.clipboardHistory || st.suggestCopied)) clips.capture(history = st.clipboardHistory) }       // a copy made while the keyboard was not on screen (it keeps its own time)
+        stage("show: clipboard panel") { root?.clipboard?.close() }                                 // a new text box starts on the keys
+        stage("show: settings") { root?.applySettings(Settings(this), safeMode) }
+        stage("show: copied text") { Settings(this).let { st -> if (!safeMode && (st.clipboardHistory || st.suggestCopied)) clips.capture(history = st.clipboardHistory) } }       // a copy made while the keyboard was not on screen (it keeps its own time)
         Diag.d("onStartInputView safe=$safeMode floating=${root?.floating}")
-        presenter.startInput(editorInfo, restarting)
+        if (!stage("show: text box") { presenter.startInput(editorInfo, restarting) }) stage("show: plain keys") { presenter.startFailed() }
     }
+
+    /** R66: one step of showing the keyboard. A step that fails is written down and the others go on: a keyboard without that one thing is better than no keyboard. */
+    internal inline fun stage(name: String, step: () -> Unit): Boolean = try { step(); true } catch (e: Throwable) { CrashLog.caught(name, e); false }
 
     override fun onFinishInput() { presenter.finishInput(); super.onFinishInput() }
 

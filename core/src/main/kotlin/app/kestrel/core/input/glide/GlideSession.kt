@@ -87,7 +87,9 @@ class GlideSession(
     private var shown: List<String> = emptyList()
     private fun show(words: List<String>) { shown = words; ui?.showCandidates(words) }
 
-    private fun learnAllowed() = controller.field.learningAllowed
+    /** R66: Settings > "Learn from my typing". Off: glides, picks and retyped words teach nothing (what was learned before is still used). */
+    var learnEnabled = true
+    private fun learnAllowed() = learnEnabled && controller.field.learningAllowed
     /** R51: the typing check is on and the field may be recorded (every field but a password, a private tab included: learning is off there, the diary is the owner's own). */
     private fun diaryOn() = log != null && controller.field.diaryAllowed
 

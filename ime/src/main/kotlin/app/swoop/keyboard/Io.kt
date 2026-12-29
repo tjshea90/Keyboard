@@ -11,7 +11,8 @@ import java.util.concurrent.TimeUnit
 object Io {
     private val ui = Handler(Looper.getMainLooper())
     private val pool: Executor = ThreadPoolExecutor(0, 1, 20, TimeUnit.SECONDS, LinkedBlockingQueue()) { r -> Thread(r, "swoop-io").also { it.isDaemon = true } }
-    fun exec(r: () -> Unit) { pool.execute { try { r() } catch (_: Exception) { } } }
+    /** R66: a task that fails (out of memory too) is written down and the next one runs: on a thread of its own an uncaught error would end the whole keyboard. */
+    fun exec(r: () -> Unit) { pool.execute { try { r() } catch (e: Throwable) { CrashLog.caught("disk", e) } } }
     fun ui(r: () -> Unit) { ui.post(r) }
 }
 

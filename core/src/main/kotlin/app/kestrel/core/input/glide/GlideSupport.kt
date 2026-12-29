@@ -284,6 +284,7 @@ class GlideTyping(
         if (dictionaryLoaded) return
         dictionaryLoaded = true
         try { dictionary = UserDictionary.parse(loadDictionary()) } catch (e: Exception) { /* a damaged file is just forgotten */ }
+        catch (e: OutOfMemoryError) { dictionaryLoaded = false; throw e }              // (R66: as for the learned words)
     }
 
     /** Words the keyboard must not offer are taken out of an answer (the engine asked for a few more than it shows, so three remain). */
@@ -354,6 +355,7 @@ class GlideTyping(
         if (personalLoaded) return
         personalLoaded = true
         try { loadPersonal()?.let { personal = PersonalModel.parse(it) } } catch (e: Exception) { /* a damaged file is just forgotten */ }
+        catch (e: OutOfMemoryError) { personalLoaded = false; throw e }                // R66: not read is not empty: the next save would write an empty table over everything that was learned. What asked for it fails, the next one reads again
         personal.trust.let { if (it.lessons > 0f) stats.onTrust(it.prior, it.net, it.lessons, it.inUse) }
         stats.onLearned(personal.wordCount, personal.pairCount, personal.confusionCount, personal.tripleCount, personal.patterns.patternCount, personal.patterns.wordCount)
     }
@@ -924,7 +926,7 @@ class GlideTyping(
         if (!personalDirty) return
         personalDirty = false
         lastSaveAt = System.nanoTime() / 1_000_000
-        try { savePersonal(personal.serialize()) } catch (e: Exception) { personalDirty = true }
+        try { savePersonal(personal.serialize()) } catch (e: Throwable) { personalDirty = true; note("learned words not saved: ${e.javaClass.simpleName}") }       // (R66: out of memory too: the next lesson, or the keyboard closing, tries again)
     }
 
     /** Settings > "Forget what the keyboard learned": the own words, the pairs and the thumb habit are gone. */

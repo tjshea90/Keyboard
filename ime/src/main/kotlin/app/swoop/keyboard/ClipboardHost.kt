@@ -31,14 +31,14 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
         if (loaded || preloading) return
         preloading = true
         Io.exec {
-            val text = try { if (file.isFile) file.readText() else null } catch (_: Exception) { null }
+            val text = try { if (file.isFile) file.readText() else null } catch (_: Exception) { null } catch (e: OutOfMemoryError) { post(Runnable { preloading = false }); throw e }
             post(Runnable { preloading = false; if (!loaded) { applyLoad(text); onLoaded?.invoke() } })
         }
     }
 
     private fun applyLoad(text: String?) {
         loaded = true
-        try { store.load(text) } catch (_: Exception) { }
+        try { store.load(text) } catch (_: Exception) { } catch (e: OutOfMemoryError) { loaded = false; throw e }       // (R66: not read is not empty: the next save would write over the history)
         var changed = false
         for (t in pending) if (store.add(t)) changed = true                                    // the copies made while the file was being read, oldest first
         pending.clear()
@@ -96,7 +96,7 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
             val changed = store.add(text)
             if (changed) save()
             changed
-        } catch (_: Exception) { false }          // some Android versions refuse the read when no window has the focus: the history simply does not grow
+        } catch (_: Exception) { false } catch (e: Throwable) { CrashLog.caught("copied text", e); false }          // (R66: a copied file is read whole by coerceToText: out of memory costs the offer, not the keyboard.) Some Android versions refuse the read when no window has the focus: the history simply does not grow
     }
 
     /**

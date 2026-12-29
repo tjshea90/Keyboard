@@ -173,7 +173,10 @@ class GlideHost(
     companion object {
         /** R53: how many more times one keyboard size is set up after a set-up that failed. */
         private const val PREPARE_RETRIES = 3
-        /** One worker thread that exits after 20 s without work (core size 0: the queue starts it on demand). */
-        fun idleThread(name: String): Executor = ThreadPoolExecutor(0, 1, 20, TimeUnit.SECONDS, LinkedBlockingQueue()) { r -> Thread(r, name).also { it.isDaemon = true } }
+        /** One worker thread that exits after 20 s without work (core size 0: the queue starts it on demand). R66: a task that fails (out of memory too) costs its own answer, never the whole keyboard. */
+        fun idleThread(name: String): Executor {
+            val pool = ThreadPoolExecutor(0, 1, 20, TimeUnit.SECONDS, LinkedBlockingQueue()) { r -> Thread(r, name).also { it.isDaemon = true } }
+            return Executor { r -> pool.execute { try { r.run() } catch (e: Throwable) { CrashLog.caught(name, e) } } }
+        }
     }
 }
