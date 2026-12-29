@@ -108,6 +108,17 @@ class TrainingActivity : Activity(), Practice.Sink {
             .setPositiveButton("Save and leave") { _, _ -> save(); finish() }.setNegativeButton("Leave", { _, _ -> finish() }).setNeutralButton("Stay", null).show()
     }
 
+    private fun restart() { training = null; input.setText(""); render() }
+
+    /** "Start again" with glides that were not saved asks first too, by the same rule as [confirmLeave]. */
+    private fun confirmRestart() {
+        val t = training
+        if (t == null || t.answered < 10 || saved) { restart(); return }
+        AlertDialog.Builder(this).setTitle("Start again without saving?").setMessage("${t.answered} glides were recorded and not saved to a file yet.")
+            .setPositiveButton("Save and start again") { _, _ -> save { if (training === t && !isFinishing) restart() } }          // (only when the file was really written)
+            .setNegativeButton("Start again") { _, _ -> restart() }.setNeutralButton("Stay", null).show()
+    }
+
     private fun focusBox() {
         if (input.parent == null || input.visibility != View.VISIBLE) return
         input.requestFocus()
@@ -296,19 +307,19 @@ class TrainingActivity : Activity(), Practice.Sink {
                 card.row(note(getString(R.string.practice_attach)))
                 card.row(actionRow(getString(R.string.practice_save), getString(R.string.practice_save_note)) { save() })
             }
-            card.row(actionRow(getString(R.string.training_restart), null) { training = null; input.setText(""); render() })
+            card.row(actionRow(getString(R.string.training_restart), null) { confirmRestart() })
         }
         body.addView(card)
     }
 
     /** One plain-text file in Downloads (no picker, no permission), the way the learning export is written. */
-    private fun save() {
+    private fun save(then: () -> Unit = {}) {
         val t = training
         val k = keys
         if (t == null || k == null || viewW <= 0 || t.answered == 0) { Toast.makeText(this, getString(R.string.practice_nothing), Toast.LENGTH_SHORT).show(); return }
         val text = t.serialize(k, viewW, viewH, resources.displayMetrics.density, PracticeFile.version(this), teaching)
         val name = PracticeFile.name("training")
-        PracticeFile.saveInBackground(applicationContext, name, text) { saved = true }               // (R55: the file is written on the disk thread, not here)
+        PracticeFile.saveInBackground(applicationContext, name, text) { saved = true; then() }               // (R55: the file is written on the disk thread, not here)
     }
 
     private companion object { const val S_START = 0; const val S_PAGE = 1; const val S_BREAK = 2; const val S_END = 3 }

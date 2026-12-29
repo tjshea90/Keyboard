@@ -86,6 +86,9 @@
     <string name="tc_clear">Clear this list</string>
     <string name="tc_clear_sum">Deletes the saved words. The typing check stays on and starts again from now.</string>
     <string name="tc_cleared">The list is empty.</string>
+    <string name="tc_clear_ask">Clear this list?</string>
+    <string name="tc_clear_ask_note">The recorded words are deleted. This can\'t be undone.</string>
+    <string name="tc_clear_yes">Clear</string>
     <string name="tc_private">Only on this device: this list is never sent anywhere and is not in the export. Switch the typing check off in Settings and it is deleted.</string>
     <string name="tc_removed_mark">removed</string>
     <string name="tc_close">Close</string>

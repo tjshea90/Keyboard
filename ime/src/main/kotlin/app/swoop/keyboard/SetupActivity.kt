@@ -222,6 +222,8 @@ class SetupActivity : Activity() {
     }
 
     override fun onResume() { super.onResume(); refreshState(); refreshLearned() }
+    /** The system's "choose keyboard" list opens over this screen without pausing it: the card is refreshed when the list closes. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) refreshState() }
 
     /** The card at the top: the one next step, or "ready". */
     private fun refreshState() {

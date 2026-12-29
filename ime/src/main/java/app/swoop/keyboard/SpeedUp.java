@@ -1,15 +1,11 @@
 package app.swoop.keyboard;
 
-import android.app.Activity;
-import android.app.ActivityManager;
-import android.app.Application;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
@@ -42,9 +38,6 @@ import java.util.zip.ZipFile;
 final class SpeedUp {
     private static final String TAG = "SpeedUp";
     private static final int TRIES = 3;
-
-    /** A screen of the app was opened in this process since {@link #afterUpdate} (it may have left work running when it closed). */
-    private static volatile boolean opened;
 
     /** Compiled while this process ran: it goes on with the slow code, the next one has the fast code. */
     static volatile boolean slowRun;
@@ -114,13 +107,10 @@ final class SpeedUp {
     /**
      * For a receiver of MY_PACKAGE_REPLACED (pending = goAsync()): compiles in the background, then tells {@code then} (in that background
      * thread, the broadcast still open) whether it was compiled just now, which means that this process, started before that, still runs the
-     * slow code and may end when it is {@link #unused}. The broadcast is given back after 45 s at the latest (Android allows 60); the compile
+     * slow code and may end when the keyboard is not on screen ({@link FreshStart}). The broadcast is given back after 45 s at the latest (Android allows 60); the compile
      * itself runs in Android's own process and goes on.
      */
     static void afterUpdate(Context c, BroadcastReceiver.PendingResult pending, Consumer<Boolean> then) {
-        if (c.getApplicationContext() instanceof Application) {
-            ((Application) c.getApplicationContext()).registerActivityLifecycleCallbacks(new Screens());
-        }
         Handler main = new Handler(Looper.getMainLooper());
         AtomicBoolean open = new AtomicBoolean(true);
         Runnable close = () -> {
@@ -150,7 +140,6 @@ final class SpeedUp {
      * {@code then} (may be null) in the background, with true when it was compiled just now.
      */
     static void later(Context context, Consumer<Boolean> then) {
-        opened = true;
         Context c = context.getApplicationContext();
         if (then == null && !needed(c)) {
             return;
@@ -179,23 +168,6 @@ final class SpeedUp {
         long size = compiledSize(c);
         return size > 0 ? String.format(Locale.US, "speed: the whole app is compiled (%.1f MB of machine code)", size / 1048576.0)
                 : "speed: not compiled yet; Android does it by itself when idle on the charger";
-    }
-
-    /** After {@link #afterUpdate}: nobody has used this process yet, no screen of the app and no lasting service (an open receiver does not count). */
-    static boolean unused() {
-        ActivityManager.RunningAppProcessInfo i = new ActivityManager.RunningAppProcessInfo();
-        ActivityManager.getMyMemoryState(i);
-        return !opened && i.importance >= ActivityManager.RunningAppProcessInfo.IMPORTANCE_SERVICE;
-    }
-
-    private static final class Screens implements Application.ActivityLifecycleCallbacks {
-        @Override public void onActivityCreated(Activity a, Bundle b) { opened = true; }
-        @Override public void onActivityStarted(Activity a) { opened = true; }
-        @Override public void onActivityResumed(Activity a) { }
-        @Override public void onActivityPaused(Activity a) { }
-        @Override public void onActivityStopped(Activity a) { }
-        @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
-        @Override public void onActivityDestroyed(Activity a) { }
     }
 
     /** Puts the profile where Android 9 and newer keep what they learn about an app; this app may write its own. */

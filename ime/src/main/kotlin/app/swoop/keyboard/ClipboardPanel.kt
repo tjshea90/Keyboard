@@ -98,7 +98,7 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
             rowTop += h + gap; pending.clear(); rowMax = 0f
         }
         for (it in items) {
-            val sl = StaticLayout.Builder.obtain(it.text, 0, it.text.length, tp, (cw - dp(46f)).toInt().coerceAtLeast(1)).setMaxLines(MAX_LINES).setEllipsize(TextUtils.TruncateAt.END).setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
+            val sl = StaticLayout.Builder.obtain(it.text, 0, minOf(it.text.length, SHOWN_CHARS), tp, (cw - dp(46f)).toInt().coerceAtLeast(1)).setMaxLines(MAX_LINES).setEllipsize(TextUtils.TruncateAt.END).setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
             pending.add(it to sl); rowMax = maxOf(rowMax, sl.height.toFloat())
             if (pending.size == c) flush()
         }
@@ -152,11 +152,21 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
         val r = dp(8f)
         val b = backBox(); fill.color = keys.colSpecial; c.drawRoundRect(b, r, r, fill)
         text(c, "abc", b.centerX(), b.centerY(), keys.colText, dp(16f), true)
-        text(c, context.getString(R.string.clip_title), width / 2f, headerH() / 2f, keys.colText, dp(16f), true)
-        if (historyOn && store?.isEmpty == false) {
+        val clear = historyOn && store?.isEmpty == false
+        val title = context.getString(R.string.clip_title)
+        tp.textSize = dp(16f); tp.typeface = Typeface.DEFAULT_BOLD
+        titleSpan(tp.measureText(title), clear)?.let { cx -> text(c, title, cx, headerH() / 2f, keys.colText, dp(16f), true) }
+        if (clear) {
             val x = clearBox(); fill.color = keys.colSpecial; c.drawRoundRect(x, r, r, fill)
             text(c, context.getString(R.string.clip_clear), x.centerX(), x.centerY(), keys.colText, dp(14f), false)
         }
+    }
+
+    /** Where the middle of a title [w] wide goes: the middle of the panel; on a narrow one the middle of the room between the two buttons; null when it does not fit there. */
+    internal fun titleSpan(w: Float, clear: Boolean): Float? {
+        val from = backBox().right + dp(6f); val to = if (clear) clearBox().left - dp(6f) else width - dp(6f)
+        val mid = width / 2f
+        return if (mid - w / 2f >= from && mid + w / 2f <= to) mid else if (w <= to - from) (from + to) / 2f else null
     }
 
     private fun drawEmpty(c: Canvas) {

@@ -110,7 +110,9 @@ class TypingCheckActivity : Activity() {
     private fun renderTools(l: TypingLog) {
         val tools = u.card()
         tools.rowOf(u.actionRow(getString(R.string.tc_clear), getString(R.string.tc_clear_sum), danger = true) {
-            l.clear(); l.flush(); Toast.makeText(this, R.string.tc_cleared, Toast.LENGTH_SHORT).show(); render()
+            AlertDialog.Builder(this).setTitle(R.string.tc_clear_ask).setMessage(R.string.tc_clear_ask_note)
+                .setPositiveButton(R.string.tc_clear_yes) { _, _ -> l.clear(); l.flush(); Toast.makeText(this, R.string.tc_cleared, Toast.LENGTH_SHORT).show(); render() }
+                .setNegativeButton(android.R.string.cancel, null).show()
         })
         body.addView(tools, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = u.dp(12f) })
         body.addView(u.label(getString(R.string.tc_private), 13f, u.muted).apply { setPadding(u.dp(8f), u.dp(12f), u.dp(8f), 0) })

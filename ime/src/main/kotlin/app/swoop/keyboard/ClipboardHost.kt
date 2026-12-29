@@ -17,6 +17,13 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
     /** R57 (audit R3-06): the saved history is being read on the Io thread ([preload]); copies taken meanwhile wait in [pending] and join it when it lands. */
     private var preloading = false
     private val pending = ArrayList<String>()
+    /** The clip's own time stamp (0 when Android gives none); a variable only so a test can set it. */
+    internal var stampOf: (android.content.ClipData) -> Long = { try { it.description.timestamp } catch (_: Exception) { 0L } }
+    /**
+     * R66: the stamp of the last copy that went into the history. The keyboard looks at Android's clipboard every time it opens; without this the same copy was added again each time, so a card the person deleted
+     * came back and the newest one never grew old. Kept in its own small file, because the keyboard's process may end in between.
+     */
+    private fun marks() = context.getSharedPreferences("swoop_clip", Context.MODE_PRIVATE)
     /** Called on the UI thread when a [preload] brought the history in (the open panel shows it). */
     var onLoaded: (() -> Unit)? = null
 
@@ -31,6 +38,7 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
         if (loaded || preloading) return
         preloading = true
         Io.exec {
+            try { marks().getLong(RECORDED, 0L) } catch (_: Exception) { }                         // (read here once, so the UI thread finds it in memory)
             val text = try { if (file.isFile) file.readText() else null } catch (_: Exception) { null } catch (e: OutOfMemoryError) { post(Runnable { preloading = false }); throw e }
             post(Runnable { preloading = false; if (!loaded) { applyLoad(text); onLoaded?.invoke() } })
         }
@@ -88,9 +96,14 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
             val sensitive = try { clip.description.extras?.getBoolean(SENSITIVE_EXTRA, false) == true } catch (_: Exception) { false }
             val text = clip.getItemAt(0).coerceToText(context)?.toString() ?: return false
             if (text.isBlank()) return false
-            val stamp = try { clip.description.timestamp } catch (_: Exception) { 0L }
+            val stamp = stampOf(clip)
             latest = ClipItem(text, copyTime(stamp), false); latestSensitive = sensitive
             if (sensitive || !history) return false                                          // a password manager's copy is never kept in the history
+            if (stamp > 0L) {                                                                   // this very copy was recorded before (0: Android does not say, so it is added as always)
+                val m = marks()
+                if (m.getLong(RECORDED, 0L) == stamp) return false
+                m.edit().putLong(RECORDED, stamp).apply()
+            }
             if (!loaded && preloading) { pending.add(text); return false }                      // R57: the history is on its way from the Io thread: this copy joins it when it lands
             ensureLoaded()                                                                      // R54: the saved history is read only when it is needed (never with the history off)
             val changed = store.add(text)
@@ -112,7 +125,7 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
         return n
     }
 
-    companion object { const val DAY_MS = 24L * 60L * 60L * 1000L; const val SKEW_MS = 60_000L; const val SENSITIVE_EXTRA = "android.content.extra.IS_SENSITIVE" }
+    companion object { const val DAY_MS = 24L * 60L * 60L * 1000L; const val SKEW_MS = 60_000L; private const val RECORDED = "recorded"; const val SENSITIVE_EXTRA = "android.content.extra.IS_SENSITIVE" }
 }
 
 /** What the strip may offer as its first box (owner R20a): the copy, when it was made (the clip's own timestamp), and whether it is sensitive (shown as dots, still pasteable). */
