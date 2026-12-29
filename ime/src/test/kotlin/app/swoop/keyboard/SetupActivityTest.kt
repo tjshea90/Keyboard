@@ -52,6 +52,15 @@ class SetupActivityTest {
         System.getenv("SWOOP_LOOK_DIR")?.let { d -> File(d).mkdirs(); File(d, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         assertTrue(child.measuredHeight > 1500)
     }
+    @Test fun theCardAtTheTopChangesAsSoonAsTheKeyboardListCloses() {          // R66: the list does not pause this screen, so the card still said "choose Swoop"
+        val imm = org.robolectric.Shadows.shadowOf(app.getSystemService(android.view.inputmethod.InputMethodManager::class.java))
+        imm.setEnabledInputMethodInfoList(listOf(android.view.inputmethod.InputMethodInfo(app.packageName, KeysService::class.java.name, "Swoop", null)))
+        val a = launch(); assertNotNull(find(a.window.decorView, "Step 2 of 2"))
+        android.provider.Settings.Secure.putString(app.contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD, app.packageName + "/.KeysService")
+        a.onWindowFocusChanged(false); assertNotNull(find(a.window.decorView, "Step 2 of 2"))
+        a.onWindowFocusChanged(true); assertNotNull(find(a.window.decorView, "✓  Swoop is your keyboard"))
+    }
+
     private fun findScroll(v: View): ScrollView? { if (v is ScrollView) return v; if (v is ViewGroup) for (i in 0 until v.childCount) findScroll(v.getChildAt(i))?.let { return it }; return null }
 
     /** R46: the FUTO Model Weights License makes a visible notice "powered by FUTO Swipe technology" a condition of using the model (a missing notice is a breach): it is always on the settings screen, whatever the switches say. */
