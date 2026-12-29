@@ -455,3 +455,15 @@ Owner (via Claude Duet), his words: "The keyboard app swoop is significantly les
   - [x] R65-4 the accuracy and learning fixes the measurements support; what did not help is written down
   - [x] R65-5 separate fresh review; every finding checked in the code before any fix
   - [x] R65-6 bump, release, record, plain-words report with tablet checks
+
+## R66 - work order from Tj's AI Hub 2026-12-29 (the whole text is in INBOX.md; base = claude/speed-profile 880eb05, release alpha41)
+> Wishes in his words: W1 "optimize the code for speed and efficiency and minimal battery cpu and ram use" | W2 "long press the uppercase button to uppercase all letters until it is toggled off" | W3 "sometimes, but rarely, the keyboard app crashes and does not appear when he presses in a text box to type" | W4 "improve the smoothness of the keyboard resizing feature without causing bugs or crashes" | W5 "default keyboard size on screen to be slightly shorter (maybe 15%)" | W6 "improve keyboard glide typing learning and prediction accuracy without causing any regression"
+- [ ] R66-F24 crash record + start times in Diagnostics (W3)
+- [ ] R66-F5 restart after an update must not kill a shown keyboard | [ ] R66-F6 OutOfMemory on background threads contained | [ ] R66-F7 show path stages guarded
+- [ ] R66-F1 second thumb drops held keys / toolbar finger swallows a letter
+- [ ] R66-F8 Shift double-tap timer | [ ] R66-F9 locked caps on a picked word | [ ] R66-F10 caps fields keep their capitals | [ ] R66-F22 long-press Shift = caps lock (W2)
+- [ ] R66-F2 "Learn: off" also stops glide learning | [ ] R66-F3 export/import keeps the judge weights | [ ] R66-F4 deleted clipboard card stays deleted
+- [ ] R66-F11 squeeze/pinch preview height | [ ] R66-F12 floating corner limits | [ ] R66-F13 slow drags, cancelled float move (W4) | [ ] R66-F23 default keyboard ~15 % shorter (W5)
+- [ ] R66-F15 skip useless shadow decode | [ ] R66-F16 less garbage on save | [ ] R66-F17 long copied text label (W1) | [ ] R66-F14 common-word counter
+- [ ] R66-F18 setup card refresh | [ ] R66-F19 confirm "Clear this list" | [ ] R66-F20 confirm "Start again" | [ ] R66-F21 clipboard title overlap
+- [ ] R66-F25 two glide accuracy changes, only if the labs show a gain (W6) | [ ] R66-F26 dead code, tests, release alpha42 from claude/speed-profile
