@@ -52,10 +52,9 @@ class TrainingActivityTest {
         c.pause(); assertNull(Practice.sink)
     }
 
-    private fun toTheEnd(a: TrainingActivity, glides: Int) { repeat(glides) { glideRight(a) }; clickText(a, "Stop here") }
     @Test fun startingAgainWithUnsavedGlidesAsksFirst() {          // R66: one tap threw away up to twenty minutes of gliding
         val a = start(); repeat(10) { glideRight(a) }; val tr = a.trainingForTest!!
-        tr.stop(); a.renderForTest()
+        clickRow(a, "Stop and show the result")
         clickRow(a, "Start again")
         val dlg = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()!!
         dlg.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).performClick(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
@@ -64,7 +63,7 @@ class TrainingActivityTest {
         assertNull(a.trainingForTest)
     }
     @Test fun startingAgainAfterAFewGlidesAsksNothing() {
-        val a = start(); repeat(9) { glideRight(a) }; a.trainingForTest!!.stop(); a.renderForTest(); clickRow(a, "Start again"); assertNull(a.trainingForTest)
+        val a = start(); repeat(9) { glideRight(a) }; clickRow(a, "Stop and show the result"); clickRow(a, "Start again"); assertNull(a.trainingForTest)
     }
 
     @Test fun startingAsksForTheFirstWordOfTheFirstParagraphInAnEmptyBoxThatCarriesThePrivateOption() {
