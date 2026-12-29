@@ -83,7 +83,7 @@ class KeysView(context: Context) : View(context) {
     private val gap = dp(3f)
     private val pad = dp(5f)
     /**
-     * The gaps between the keys (the photo, owner M1): across a row a gap is about 14 % of the key pitch (3 to 8 dp), and the rows are one and a half times as far apart as the keys are across.
+     * The gaps between the keys (the photo, owner M1): across a row a gap is about 14 % of the key pitch (3 to 8 dp), and the rows are a little further apart than the keys are across ([GAP_Y_MUL]).
      * They scale with the keyboard's width, so the squeezed docked keyboard and the floating one keep their proportions.
      */
     private fun gapX(w: Float = width.toFloat()): Float = (((w - 2 * pad) / 10f) * GAP_FRAC).coerceIn(dp(3f), dp(8f))
@@ -363,7 +363,7 @@ class KeysView(context: Context) : View(context) {
     /** What does not scale with the row multiplier: the strip, the gaps between the rows and the padding. */
     private fun fixedHeight(w: Int): Float = stripPx() + (rows.size - 1) * gapY(w.toFloat()) + 2 * pad
 
-    /** The height of one row of weight 1 at [w] pixels wide with the settings' key height, before the floating multiplier. The photo's keys are taller than wide (1.6 to 1) on a phone: a row is 1.35 key pitches tall, within sensible bounds on a phone (about 54 dp) and on the tablet (56 dp). */
+    /** The height of one row of weight 1 at [w] pixels wide with the settings' key height, before the floating multiplier. The photo's rows were 1.35 key pitches tall (up to 56 dp); the owner asked for a keyboard about 15 % shorter (2026-12-29), so a row is now at most 45.5 dp, on the phone and on the tablet. */
     private fun rowHeight(w: Int): Float = (((w - 2 * pad) / 10f) * ROW_H_PITCHES).coerceIn(dp(ROW_H_MIN_DP), dp(ROW_H_MAX_DP)) * keyHeightScale
 
     /**
@@ -466,14 +466,14 @@ class KeysView(context: Context) : View(context) {
         val t = (key as? Key.Ch)?.text
         if (t == " " && numberPad == Pad.NONE) return          // the space bar is blank, like the photo
         val label = if (key === Key.ToLetters) "ABC" else k.label
-        text.textSize = h * (if (label.length > 1) 0.30f else if (topRow && ImeLayout.hasNumberRow(rows)) 0.52f else 0.44f)
+        text.textSize = if (label.length > 1) h * 0.30f else if (topRow && ImeLayout.hasNumberRow(rows)) h * 0.52f else minOf(h * 0.50f, box.width() * 1.05f)     // (a wide letter such as W still fits a narrow key)
         val fm = fmA; text.getFontMetrics(fm)                                                     // R57 (audit R3-12): into a kept object, not a new one per key per frame
         val low = (t == "." || t == ",") && rows.lastOrNull()?.contains(k) == true      // the photo sets the comma and the full stop low in their keys
         c.drawText(label, box.centerX(), if (low) box.top + h * 0.80f else box.centerY() - (fm.ascent + fm.descent) / 2f, text)
         if (!numberRow && topRow && page == Page.LETTERS && numberPad == Pad.NONE && label.length == 1) {   // without the number row: the digit a held top-row letter types, small in its corner
             val d = TOP_ROW.indexOf(label[0].lowercaseChar())
             if (d >= 0) {
-                text.color = cMuted; text.textSize = h * 0.22f
+                text.color = cMuted; text.textSize = h * 0.25f
                 val hf = fmB; text.getFontMetrics(hf)
                 c.drawText(DIGITS.substring(d, d + 1), box.right - dp(7f), box.top + dp(3f) - hf.ascent, text)
             }
@@ -1325,10 +1325,10 @@ class KeysView(context: Context) : View(context) {
         const val STRIP_H_DP = 40f
         /** The photo's geometry: the gap across a row is this share of the key pitch, the gap between rows this many times the gap across, a row is this many pitches tall (within the dp bounds), a letter key's corner is this share of its width. */
         const val GAP_FRAC = 0.14f
-        const val GAP_Y_MUL = 1.5f
+        const val GAP_Y_MUL = 1.2f
         const val ROW_H_PITCHES = 1.35f
         const val ROW_H_MIN_DP = 44f
-        const val ROW_H_MAX_DP = 56f
+        const val ROW_H_MAX_DP = 45.5f
         const val KEY_R_FRAC = 0.22f
         /** One toolbar icon is this wide. */
         const val TOOL_W_DP = 40f

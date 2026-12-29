@@ -45,6 +45,8 @@ class GripBar(context: Context) : View(context) {
         fun gripDrag(dx: Float, dy: Float)
         /** The finger lifted after a drag. */
         fun gripDrop()
+        /** Android took the finger away in the middle of a drag: the keyboard stays where it is (and is remembered there), it never docks by itself. */
+        fun gripKeep() {}
         /** A double tap: dock. */
         fun gripDock()
         /** Docked: the end arrow on [side] (0 left, 1 right) was dragged [dx] pixels from where the finger went down; the width at that moment is the reference. */
@@ -149,7 +151,7 @@ class GripBar(context: Context) : View(context) {
     private fun half(x: Int) = x + (255 - x) / 2
     private fun lighten(c: Int): Int = 0xFF000000.toInt() or (half((c shr 16) and 255) shl 16) or (half((c shr 8) and 255) shl 8) or half(c and 255)
 
-    private fun pinchDistance(e: MotionEvent): Float = if (e.pointerCount < 2) 0f else Math.abs(e.getRawX(0) - e.getRawX(1)).let { dx -> if (Build.VERSION.SDK_INT >= 29) dx else dx }
+    private fun pinchDistance(e: MotionEvent): Float = if (e.pointerCount < 2) 0f else Math.abs(e.getRawX(0) - e.getRawX(1))
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val rx = e.rawX; val ry = e.rawY
@@ -202,7 +204,7 @@ class GripBar(context: Context) : View(context) {
                     if (!moved && !floating && host?.gripCanRestore() == true) { val now = SystemClock.uptimeMillis(); if (now - lastTapAt < DOUBLE_TAP_MS) { lastTapAt = Long.MIN_VALUE / 2; host?.gripFullWidth() } else lastTapAt = now }
                     if (moved) host?.gripDrop()
                     else if (floating) { val now = SystemClock.uptimeMillis(); if (now - lastTapAt < DOUBLE_TAP_MS) { lastTapAt = Long.MIN_VALUE / 2; host?.gripDock() } else lastTapAt = now }
-                }
+                } else if (moved && floating) host?.gripKeep()
                 dragging = false; moved = false
             }
         }
@@ -295,6 +297,8 @@ class KeyboardRoot(context: Context) : FrameLayout(context), GripBar.Host {
     }
     /** How far the keyboard was dragged since it detached: letting go near the bottom docks it only after a real drag, so a long press that is released at once leaves it floating. */
     private var travelled = 0f
+    /** The part of a pixel that a slow drag has moved beyond the whole pixels the keyboard followed: added to the next step, so a slow finger is not lost to rounding. */
+    private var remX = 0f; private var remY = 0f
 
     /**
      * Android 15+ (edge to edge, and this app targets 36): the system navigation bar is drawn OVER the bottom of the keyboard window, so without this the bottom row (?123, space, Enter) sat under it. The keys stand
@@ -509,7 +513,7 @@ class KeyboardRoot(context: Context) : FrameLayout(context), GripBar.Host {
         val ph = panelHeightAt(pw)
         val left = FloatingMath.clampPos((rawX - pw / 2f).toInt(), pw, w); val top = FloatingMath.clampPos((rawY - GripBar.HEIGHT_DP * d / 2f - FRAME_DP * d).toInt(), ph, h)
         posX = FloatingMath.fracF(left, w - pw); posY = FloatingMath.fracF(top, h - ph)
-        travelled = 0f
+        travelled = 0f; remX = 0f; remY = 0f
         setFloating(true)
     }
 
@@ -518,17 +522,22 @@ class KeyboardRoot(context: Context) : FrameLayout(context), GripBar.Host {
         val w = if (width > 0) width else screenW(); val h = (if (height > 0) height else screenH()) - navBottom
         if (dx == 0f && dy == 0f) return                          // a finger held still moves nothing
         val r = panelRect(); val pw = r.width().coerceAtLeast(1); val ph = r.height().coerceAtLeast(1)
-        val left = FloatingMath.clampPos(r.left + Math.round(dx), pw, w); val top = FloatingMath.clampPos(r.top + Math.round(dy), ph, h)
         travelled += Math.abs(dx) + Math.abs(dy)
+        remX += dx; remY += dy
+        val sx = Math.round(remX); val sy = Math.round(remY); remX -= sx; remY -= sy
+        if (sx == 0 && sy == 0) return                            // less than a pixel so far: nothing to lay out
+        val left = FloatingMath.clampPos(r.left + sx, pw, w); val top = FloatingMath.clampPos(r.top + sy, ph, h)
         posX = FloatingMath.fracF(left, w - pw); posY = FloatingMath.fracF(top, h - ph)
         requestLayout()
     }
 
     override fun gripDrop() {
+        remX = 0f; remY = 0f
         val r = panelRect()
         if (travelled > 48 * d && FloatingMath.dropsToDock(r.bottom, (if (height > 0) height else screenH()) - navBottom, d)) { gripDock(); return }
         save(); host?.geometryChanged()
     }
+    override fun gripKeep() { remX = 0f; remY = 0f; if (floating) { save(); host?.geometryChanged() } }
 
     override fun gripDock() { setFloating(false); host?.geometryChanged() }
 
@@ -542,7 +551,9 @@ class KeyboardRoot(context: Context) : FrameLayout(context), GripBar.Host {
     private fun curLeft(): Int = if (previewing) pvLeft else if (dockFrac >= 0.995f) 0 else Math.round(dockX * (screenW() - Math.round(dockFrac * screenW())))
     private fun curWidth(): Int = if (previewing) pvW else if (dockFrac >= 0.995f) screenW() else Math.round(dockFrac * screenW())
     private fun curHeight(): Int = if (previewing) pvH else panel.height
-    override fun gripSqueezeStart(side: Int) { sqStartW = curWidth(); sqStartLeft = curLeft(); sqStartH = curHeight() }
+    override fun gripSqueezeStart(side: Int) { remX = 0f; sqStartW = curWidth(); sqStartLeft = curLeft(); sqStartH = curHeight() }
+    /** The docked panel's height at [w] pixels wide with the row height it has now: what the layout will really give when the finger lifts, so the picture does not jump then. */
+    private fun dockHeightAt(w: Int): Int = gripHeight() + keys.heightFor(w - navLeft - navRight, dockHMul) + navBottom
 
     /** The docked keyboard grows upwards from the bottom edge: the window must be the whole screen for it (see [Host.windowTall]). */
     private fun beginDockResize() {
@@ -560,25 +571,27 @@ class KeyboardRoot(context: Context) : FrameLayout(context), GripBar.Host {
     override fun gripSqueeze(side: Int, dx: Float, dy: Float) {
         val sw = screenW()
         val vy = if (previewOnly) 0f else FloatingMath.softDead(dy, VERT_DEAD_DP * d)
-        if (!dockResizing && vy != 0f) beginDockResize()
         val minW = Math.round(MIN_DOCK_FRAC * sw)
         val guessW = (if (side == 0) sqStartW - Math.round(dx) else sqStartW + Math.round(dx)).coerceIn(minW, sw)
+        val asIs = dockHeightAt(guessW)
+        if (!dockResizing && vy != 0f) { beginDockResize(); if (dockResizing) sqStartH = asIs }          // the height drag starts from the height the picture has at this width
         val keysW = guessW - navLeft - navRight; val gripH = gripHeight()
         val minH = gripH + keys.heightFor(keysW, FloatingMath.DOCK_MIN_H_MUL) + navBottom
         val maxByMul = gripH + keys.heightFor(keysW, FloatingMath.DOCK_MAX_H_MUL) + navBottom
-        val maxH = maxOf(sqStartH, minOf(maxByMul, Math.round(FloatingMath.DOCK_MAX_SCREEN_FRAC * screenH())))
-        val r = FloatingMath.dockedResize(side, sqStartLeft, sqStartW, sqStartH, Math.round(dx), if (dockResizing) Math.round(vy) else 0, sw, minW, minOf(minH, sqStartH), maxH)
+        val maxH = maxOf(asIs, minOf(maxByMul, Math.round(FloatingMath.DOCK_MAX_SCREEN_FRAC * screenH())))
+        val r = FloatingMath.dockedResize(side, sqStartLeft, sqStartW, if (dockResizing) sqStartH else asIs, Math.round(dx), if (dockResizing) Math.round(vy) else 0, sw, minW, minOf(minH, asIs), maxH)
         setPreview(r.left, panel.bottom - r.height, r.width, r.height)
     }
     private fun gripHeight(): Int = if (grip.height > 0) grip.height else Math.round(GripBar.HEIGHT_DP * d)
-    override fun gripPinchStart() { sqStartW = curWidth(); sqStartLeft = curLeft(); sqStartH = curHeight() }
+    override fun gripPinchStart() { remX = 0f; sqStartW = curWidth(); sqStartLeft = curLeft(); sqStartH = curHeight() }
     override fun gripPinch(scale: Float) {
         val w = Math.round(sqStartW * scale).coerceIn(Math.round(MIN_DOCK_FRAC * screenW()), screenW())
-        applyDock(sqStartLeft + (sqStartW - w) / 2, w, sqStartH)        // pinching keeps the middle where it was (and the height)
+        applyDock(sqStartLeft + (sqStartW - w) / 2, w, dockHeightAt(w))        // pinching keeps the middle where it was (and the row height)
     }
-    override fun gripSlide(dx: Float) { applyDock(curLeft() + Math.round(dx), curWidth()) }
+    override fun gripSlide(dx: Float) { remX += dx; val step = Math.round(remX); remX -= step; if (step != 0) applyDock(curLeft() + step, curWidth()) }
     /** The finger lifted: the size the picture shows is laid out for real (once), kept, and the glide decoder is told where the keys are now. */
     override fun gripSqueezeEnd() {
+        remX = 0f
         if (previewing) {
             val sw = screenW()
             dockFrac = pvW / sw.toFloat(); dockX = if (sw - pvW <= 0) 0.5f else pvLeft / (sw - pvW).toFloat()
@@ -647,9 +660,11 @@ class KeyboardRoot(context: Context) : FrameLayout(context), GripBar.Host {
         val sw = if (width > 0) width else screenW(); val sh = (if (height > 0) height else screenH()) - navBottom
         val f = frame(); val gripH = (GripBar.HEIGHT_DP * d).toInt()
         val minW = Math.round(FloatingMath.clampWidthDp(FloatingMath.MIN_W_DP, sw / d) * d); val maxW = Math.round(FloatingMath.clampWidthDp(FloatingMath.MAX_W_DP, sw / d) * d)
-        val minH = gripH + keys.heightFor(minW - 2 * f, FloatingMath.MIN_H_MUL) + f * 3 / 2
-        val maxH = gripH + keys.heightFor(maxW - 2 * f, FloatingMath.MAX_H_MUL) + f * 3 / 2
-        val r = FloatingMath.resize(resizeCorner, rsLeft, rsTop, rsW, rsH, (ev.rawX - rsX).toInt(), (ev.rawY - rsY).toInt(), minW, maxW, minH, maxH, sw, sh)
+        val dx = (ev.rawX - rsX).toInt()
+        val w = FloatingMath.resizedWidth(resizeCorner, rsW, dx, minW, maxW)                     // the height limits belong to the width the finger asks for: the lift then changes nothing
+        val minH = gripH + keys.heightFor(w - 2 * f, FloatingMath.MIN_H_MUL) + f * 3 / 2
+        val maxH = gripH + keys.heightFor(w - 2 * f, FloatingMath.MAX_H_MUL) + f * 3 / 2
+        val r = FloatingMath.resize(resizeCorner, rsLeft, rsTop, rsW, rsH, dx, (ev.rawY - rsY).toInt(), minW, maxW, minH, maxH, sw, sh)
         setPreview(r.left, r.top, r.width, r.height)
     }
 

@@ -67,13 +67,16 @@ object FloatingMath {
     /** Which corner of the panel was grabbed: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right. */
     class Resize(val left: Int, val top: Int, val width: Int, val height: Int)
 
+    /** The width [resize] gives: a left corner grows to the left, a right corner to the right. */
+    fun resizedWidth(corner: Int, w: Int, dx: Int, minW: Int, maxW: Int): Int = (if (corner == 0 || corner == 2) w - dx else w + dx).coerceIn(minW, maxOf(minW, maxW))
+
     /**
      * Dragging [corner] by ([dx], [dy]) from a panel at ([l], [t]) of size [w] x [h]: the opposite corner stays put (left corners keep the right edge, top corners keep the bottom). The new width is clamped to
      * [minW]..[maxW] and the new height to [minH]..[maxH]; the result is kept on a screen [screenW] x [screenH].
      */
     fun resize(corner: Int, l: Int, t: Int, w: Int, h: Int, dx: Int, dy: Int, minW: Int, maxW: Int, minH: Int, maxH: Int, screenW: Int, screenH: Int): Resize {
         val leftCorner = corner == 0 || corner == 2; val topCorner = corner == 0 || corner == 1
-        val nw = (if (leftCorner) w - dx else w + dx).coerceIn(minW, maxOf(minW, maxW))
+        val nw = resizedWidth(corner, w, dx, minW, maxW)
         val nh = (if (topCorner) h - dy else h + dy).coerceIn(minH, maxOf(minH, maxH))
         val right = l + w; val bottom = t + h
         val nl = clampPos(if (leftCorner) right - nw else l, nw, screenW)
