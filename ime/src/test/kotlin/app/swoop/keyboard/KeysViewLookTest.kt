@@ -149,7 +149,7 @@ class KeysViewLookTest {
         assertEquals("Z stands under S like the photo", sx, zx, 0.5f); assertTrue(qx < sx)
         // the round keys are really round: the corner of the Enter key's box is the background, its middle is not
         val (ex, ey) = v.centerOf("\u23CE")!!
-        assertEquals("the corner of the Enter key's box is outside the round key", 0xFF0D1D1D.toInt(), b.getPixel((ex + 24 * dp).toInt(), (ey - 24 * dp).toInt() + 60))
+        assertEquals("the corner of the Enter key's box is outside the round key", 0xFF0D1D1D.toInt(), b.getPixel((ex + 24 * dp).toInt(), (ey - 21 * dp).toInt() + 60))
     }
 
     @Test @Config(qualifiers = "night-xxhdpi", sdk = [29]) fun theSymbolsPagesAreDrawnToo() {

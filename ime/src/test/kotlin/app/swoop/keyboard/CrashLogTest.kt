@@ -2,6 +2,7 @@ package app.swoop.keyboard
 
 import android.app.Application
 import android.os.Looper
+import app.kestrel.core.input.Key
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -90,8 +91,8 @@ class CrashLogTest {
         val ic = et.onCreateInputConnection(ei)!!
         val p = KeyboardPresenter(app, { ic }, { Engine.host(app) }, { it.run() }); val v = KeysView(app); p.view = v
         p.startInput(ei); p.startFailed()
-        for (c in "ab") p.onKey(app.kestrel.core.input.Key.Ch(c.toString()))
-        p.onKey(app.kestrel.core.input.Key.Ch(" "))
+        for (c in "ab") p.onKey(Key.Ch(c.toString()))
+        p.onKey(Key.Ch(" "))
         assertEquals("ab ", et.text.toString().lowercase())
         val done = CountDownLatch(1); var saved = "?"; Engine.host(app).engine.exportText(null, null) { saved = it; done.countDown() }; assertTrue(done.await(10, TimeUnit.SECONDS))
         assertFalse(saved, Regex("\\bab\\b").containsMatchIn(saved))
