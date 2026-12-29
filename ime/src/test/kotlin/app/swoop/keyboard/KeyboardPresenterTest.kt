@@ -124,6 +124,37 @@ class KeyboardPresenterTest {
         r.tapLetter("r"); assertEquals("and typing goes on straight away afterwards", "hello wor", r.text)
     }
 
+    // ---- R66 (owner 2026-12-29: "long press the uppercase button to uppercase all letters until it is toggled off")
+    private fun Rig.holdShift() {
+        val (x, y) = view.centerOf("\u21E7")!!; ev(MotionEvent.ACTION_DOWN, x, y)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(KeysView.HOLD_MS + 40)); ev(MotionEvent.ACTION_UP, x, y)
+    }
+    @Test fun holdingShiftWritesCapitalsUntilATapSwitchesThemOff() {
+        val r = Rig(); r.holdShift(); r.tap("H"); r.tap("I"); r.tap("space"); r.glide("hello"); assertEquals("HI HELLO ", r.text)
+        r.tap("\u21E7"); r.tap("a"); r.tap("b"); assertEquals("HI HELLO ab", r.text)
+    }
+    @Test fun holdingShiftAgainSwitchesTheCapitalsOff() { val r = Rig(); r.holdShift(); r.tap("A"); r.holdShift(); r.tap("b"); assertEquals("Ab", r.text) }
+    @Test fun aHeldShiftWaitsBehindAGlideThatIsStillBeingRead() {
+        val g = Gate(); val r = Rig(engineExec = g); g.hold = true; r.glide("hello"); r.holdShift(); g.release(); assertEquals("hello ", r.text); r.tap("A"); assertEquals("hello A", r.text)
+    }
+    @Test fun theLockSurvivesARestartOfTheSameBoxButNeverReachesAnotherOne() {
+        val r = Rig(); r.holdShift(); r.presenter.startInput(r.info, true); r.tap("A"); r.tap("B"); assertEquals("AB", r.text)
+        r.presenter.startInput(r.info, false); assertNotNull("another box starts without the lock", r.view.centerOf("a"))
+        val p = Rig(inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD); p.holdShift(); p.presenter.startInput(p.info, true); assertNotNull("nor stays in a password box", p.view.centerOf("a"))
+    }
+    @Test fun twoQuickTapsOnShiftLockButNotWithALetterBetweenThem() {
+        val r = Rig(); r.tap("\u21E7"); r.tap("\u21E7"); r.tap("A"); r.tap("B"); assertEquals("AB", r.text)
+        val s = Rig(); s.tap("\u21E7"); s.tap("A"); s.tap("\u21E7"); s.tap("B"); s.tap("c"); assertEquals("ABc", s.text)
+        val u = Rig(); u.holdShift(); u.tap("\u21E7"); u.tap("\u21E7"); u.tap("A"); u.tap("b"); assertEquals("the tap that unlocks does not count as the first of two", "Ab", u.text)
+    }
+    @Test fun withLearningOffAGlideIsNotLearnedEither() {
+        val r = Rig(); app.getSharedPreferences(Prefs.FILE, 0).edit().putBoolean(Prefs.LEARN, false).commit(); r.presenter.startInput(r.info)
+        r.glide("hello"); r.glide("world"); r.glide("there"); assertFalse(r.memory(), r.memory().contains("hello"))
+    }
+    @Test fun aLongCopyGetsAShortLabel() {
+        val r = Rig(suggest = true); r.copied("  a   long\n" + "text ".repeat(4000)); val c = r.view.candidatesForTest()[0]; assertTrue(c, c.startsWith("a long text text") && c.length == 200)
+    }
+
     @Test fun aLiveGuessOfTheGlideBeforeNeverPaintsDuringTheNextGlide() {
         // R55 (audit S7): the live guess of glide A, still being worked out when A ended, used to land in the strip while the finger drew glide B
         val pg = Gate(); val r = Rig(previewExec = pg)
@@ -617,8 +648,9 @@ class KeyboardPresenterTest {
         val r = Rig(suggest = true, words = pairedList); r.glide("for")
         val c = r.view.candidatesForTest()
         // R24b: with the straight-line price tuned on real swipes "fur" is a second look-alike guess, so both sides hold other guesses of the glide
-        assertEquals("fir and fur are the other guesses of the glide, on both sides of the next word: $c", listOf("fir", "world", "fur"), c)
-        r.tapChip(0)
+        // (R66: on the shorter keys "there" is a guess of this seven-word list too, and the language expects it next, so it stands before "fur")
+        assertEquals("the next word is in the middle: $c", "world", c[1]); assertTrue("the sides are other guesses of the glide: $c", "fir" in c && c.none { it == "for" || it == "hello" || it == "you" })
+        r.tapChip(c.indexOf("fir"))
         assertEquals("fir ", r.text)
         assertTrue("and the strip follows the new word: ${r.view.candidatesForTest()}", r.view.candidatesForTest().contains("for"))
     }

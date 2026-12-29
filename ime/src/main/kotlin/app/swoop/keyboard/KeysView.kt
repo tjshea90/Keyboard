@@ -1103,7 +1103,7 @@ class KeysView(context: Context) : View(context) {
         if (pressedLetter != null) return                // (glide off) a letter: a tap types the letter it went down on
         if (spaceDown) {                                 // press the space key and slide sideways: the text cursor follows the finger
             // R45-3: a stroke that leaves the space bar upwards (towards the letters) is no cursor slide: it needs to be mostly sideways
-            if (!sliding && Math.abs(x - slideStartX) > dp(SLIDE_START_DP) && (!lead || Math.abs(x - slideStartX) > 2f * Math.abs(y - downY))) { sliding = true; handler.removeCallbacks(spaceHold); slideAnchorX = x; litKey = down; dyn() }
+            if (!sliding && Math.abs(x - slideStartX) > dp(SLIDE_START_DP) && (!lead || Math.abs(x - slideStartX) > SLIDE_FLAT * Math.abs(y - downY))) { sliding = true; handler.removeCallbacks(spaceHold); slideAnchorX = x; litKey = down; dyn() }
             if (sliding) {
                 val steps = ((x - slideAnchorX) / dp(SLIDE_STEP_DP)).toInt()
                 if (steps != 0) { slideAnchorX += steps * dp(SLIDE_STEP_DP); haptic(); listener?.onCursor(steps) }
@@ -1312,6 +1312,8 @@ class KeysView(context: Context) : View(context) {
         /** Sliding over the space key: the finger must move this far sideways before it is a cursor slide and not a space, and every step of this width moves the cursor one character. */
         const val SLIDE_START_DP = 10f
         const val SLIDE_STEP_DP = 11f
+        /** ... and be this many times as far sideways as up: flatter than that is a cursor slide, steeper is a glide that began on the space bar (it was 2 while the rows stood 68 dp apart; they are 55 dp apart now). */
+        const val SLIDE_FLAT = 2.5f
         /** How long a pressed key stays lit. */
         const val FLASH_MS = 130L
         const val REPEAT_FIRST_MS = BackspaceRepeat.FIRST_MS
