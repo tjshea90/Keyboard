@@ -27,8 +27,9 @@ every line it does not know (a later version may add kinds of line) and refuses 
 | `c <guessed> <meant> <weight>` | the keyboard guessed `<guessed>` and the person meant `<meant>` (a correction) |
 | `r <word> <recency>` | how lately the word was used; fades with every new word, a reader may ignore it |
 | `k <word> <Form> <weight>` | (R18b) the way the word is written INSIDE a sentence: a name with its capital (`k sarah Sarah 3.00`, `k iphone iPhone 2.00`), or the lowercase word itself when the person took the keyboard's capital back (`k monday monday 2.00`). `Form` must be the word in some capitalisation; a reader skips a line where it is not. A form counts once its weight is 2 and it is not outweighed 1.5 to 1 by the other way of writing it |
+| `j <list> <network> <lessons> <edge>` | (R60, optional, one line) how much this person's glides believe the word list and the shape network (1 and 1 = as shipped), how many lessons that rests on, and the tally that decides whether the learned weights are used. Taken when its lessons are more than this keyboard's own. Versions before 0.7.0-alpha42 wrote the line but dropped it on import and called the file cut off |
 | `s <word> <n> u0 v0 u1 v1 ... u15 v15` | the SHAPE of a glide the person drew for the word: 16 points, `n` = how often it was confirmed; see below |
-| `end <entries>` | how many `habit`, `touch`, `own`, `w`, `p`, `t`, `c`, `r` and `s` lines there are; a file without it, or with another number, was cut off or edited (a reader may still use it and says so) |
+| `end <entries>` | how many `habit`, `touch`, `own`, `w`, `p`, `t`, `c`, `r`, `b`, `f`, `k`, `j` and `s` lines there are; a file without it, or with another number, was cut off or edited (a reader may still use it and says so) |
 
 Words are lowercase `a` to `z` and the apostrophe of a contraction (`don't`), 2 to 24 long (the words in `p` and `t` as context may be 1 letter: `a`, `i`), never a letter three or more
 times in a row. Numbers are written with a dot, never a comma, whatever language the device is in. Weights are positive and finite; a reader ignores a line whose number is not.

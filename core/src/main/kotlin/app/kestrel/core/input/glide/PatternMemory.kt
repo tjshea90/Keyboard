@@ -183,14 +183,15 @@ class PatternMemory(private val capWords: Int = 1200, private val capPatterns: I
     // ------------------------------------------------------------------ keeping it
 
     /** One line per shape: `s word confirmations u0 v0 u1 v1 ...` with the numbers in tenths of a key (whole numbers), [Fingerprint.K] points. */
-    @Synchronized fun serialize(): String {
-        val sb = StringBuilder(count * 150)
+    fun serialize(): String { val sb = StringBuilder(patternCount * 150); serializeTo(sb); return sb.toString() }
+
+    /** R66: [serialize] straight into a text that is being written (no second copy of all of it). */
+    @Synchronized fun serializeTo(sb: StringBuilder) {
         for ((w, list) in byWord) for (p in list) {
-            sb.append("s ").append(w).append(' ').append(PersonalModel.f2(p.n))
+            sb.append("s ").append(w).append(' '); with(PersonalModel) { sb.num(p.n, 100L) }
             for (x in p.pts) sb.append(' ').append(Math.round(x * 10f))
             sb.append('\n')
         }
-        return sb.toString()
     }
 
     /** One `s` line ([tokens] already split); false when it is not a usable shape. */

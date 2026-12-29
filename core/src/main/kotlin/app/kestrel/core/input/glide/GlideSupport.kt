@@ -52,6 +52,9 @@ class GlideStats {
     /** R27a: a second decode WITHOUT any personal learning (no thumb habit, no touch plane, no own words, pairs or shapes) gave another first word than the real one. */
     @Synchronized fun onShadow(differ: Boolean) { if (differ) shadowDiffer++ }
     /** ... and the person then kept the word learning chose (a glide they did not change). */
+    private var shadowSkipped = 0
+    /** R66: the comparison was not worked out: the word is so common that it could not change anything. */
+    @Synchronized fun onShadowSkipped() { shadowSkipped++ }
     @Synchronized fun onShadowLearnedKept() { shadowLearnedKept++ }
     /** R29: a kept glide whose word only learning had put in front of a much commoner one was learned lightly ([LearnGuard]). */
     @Synchronized fun onGuarded() { guarded++ }
@@ -123,6 +126,7 @@ class GlideStats {
             if (judged > 0) sb.append(": best word kept $kept (${100 * kept / judged} %), another candidate picked $picked, deleted right away $undone, erased later $erasedLater")
             if (revised > 0) sb.append(", word before fixed by the next word $revised times")
             if (reviseRefused > 0) sb.append(", word before kept because the other reading was far rarer $reviseRefused times")
+            if (shadowSkipped > 0) sb.append("; comparison with the plain decoder saved for $shadowSkipped very common words")
             if (shadowDiffer > 0) sb.append("; learning changed the first guess $shadowDiffer times (you kept the learned word $shadowLearnedKept times, you picked the plain decoder's word $shadowPlainPicked times)")
             if (stripReplaced > 0 || stripAdded > 0) sb.append(", strip taps after a glide: replaced the glided word $stripReplaced times ($stripFix of them because the tapped word looked like it and was far likelier, $stripRescued after the keyboard lost the glide), added a next word $stripAdded times")
             if (rareKept > 0) sb.append(", kept glides of rare words learned only lightly $rareKept times")
@@ -543,8 +547,9 @@ class GlideTyping(
                     } catch (e: Exception) { shapeFailed(e); cleaned(cands, 5) } catch (e: OutOfMemoryError) { shapeFailed(e); cleaned(cands, 5) }
                 }
             } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() }
-            val ordered = CommonGuard.apply(CorrectionLift.apply(personal, five))                        // R59: this person's own corrections, after the network; R32e: a rare first guess gives way to a much commoner one that fits almost as well
-            if (ordered !== five) stats.onCommonFirst()
+            val lifted = CorrectionLift.apply(personal, five)
+            val ordered = CommonGuard.apply(lifted)                        // R59: this person's own corrections, after the network; R32e: a rare first guess gives way to a much commoner one that fits almost as well
+            if (ordered !== lifted) stats.onCommonFirst()                                                // (R66: the guard alone: a word the person's own corrections lifted was counted here too)
             if (d.lastRescued) stats.onRescued()
             val r = ordered.take(3)
             if (r.isNotEmpty()) { val rid = m.idOf(r[0].text.lowercase()); if (rid >= 0 && m.logProb(rid) < Rarity.FLOOR) stats.onRareFirst(personal.weightOf(r[0].text) > 0f) }       // R42: counted for Diagnostics (a number, never the word)
@@ -557,12 +562,16 @@ class GlideTyping(
             if (d.lastPatternLifted) stats.onShape(d.lastPatternFlipped)
             // R27a: AFTER the answer is out (no added delay), the same glide through a decoder that has learned nothing: how often does learning change the first word?
             val pd = plainDecoder
-            val wantShadow = pd != null && r.isNotEmpty() && (!personal.isEmpty || d.biasX != 0f || d.biasY != 0f || !d.field.isEmpty)
+            val learnedAny = pd != null && r.isNotEmpty() && (!personal.isEmpty || d.biasX != 0f || d.biasY != 0f || !d.field.isEmpty)
+            // R66: the comparison only ever holds a lesson back when the plain word is [LearnGuard.GAP_NATS] commoner than the one put in. Nothing can be that much commoner than a word this close to the commonest of the list, so
+            // for those (the few dozen words people write most) the whole second decode is saved.
+            val wantShadow = learnedAny && d.staticLn(m, r[0].text) <= m.maxLogProb - LearnGuard.GAP_NATS
+            if (learnedAny && !wantShadow) stats.onShadowSkipped()
             if (wantShadow) shadowRunning = my                                                          // (R53: marked before the answer goes out, so a word kept at once knows to wait for it)
             done(GlideResult(r, ms, true, lm, ordered.drop(3), my))
             if (wantShadow) {
                 try {
-                    val plain = try { cleaned(pd.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2), 3) } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() }
+                    val plain = try { cleaned(pd!!.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2), 3) } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() }
                     val p0 = plain.firstOrNull()?.text
                     val gap = if (p0 != null && p0 != r[0].text) d.staticLn(m, p0) - d.staticLn(m, r[0].text) else 0f   // R29: how much commoner the plain word is in the shipped list
                     shadows = (shadows + Shadow(my, p0, r[0].text, gap)).takeLast(PAST_KEPT)

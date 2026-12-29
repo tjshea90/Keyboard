@@ -335,17 +335,17 @@ class PersonalModel(private val capWords: Int = 6000, private val capPairs: Int 
 
     /** One line per entry: `w word weight`, `p previous word weight`, `t second-last last word weight`, `c guessed meant weight`, `r word recency` and `b word weight` (how often the person began a sentence with the word, R18d), `f made undone` (automatic fixes made and taken back, R18d), `k word Form weight` (the way a word is written inside a sentence: a name, a place, or small after the keyboard's capital was taken back, R18b), `s word confirmations u0 v0 ... u15 v15` (the shape of this person's glides for the word, AX1; a file written before AV2 has only the first two kinds, and an older keyboard skips the lines it does not know). */
     @Synchronized fun serialize(): String {
-        val sb = StringBuilder(words.size * 16 + pairs.size * 24 + triples.size * 32 + confusions.size * 24 + recent.size * 16)
-        for ((k, v) in words) sb.append("w ").append(k).append(' ').append(f2(v)).append('\n')
-        for ((k, v) in pairs) sb.append("p ").append(k).append(' ').append(f2(v)).append('\n')
-        for ((k, v) in triples) sb.append("t ").append(k).append(' ').append(f2(v)).append('\n')
-        for ((k, v) in confusions) sb.append("c ").append(k).append(' ').append(f2(v)).append('\n')
-        for ((k, v) in recent) sb.append("r ").append(k).append(' ').append(f3(v)).append('\n')
-        for ((k, v) in starts) sb.append("b ").append(k).append(' ').append(f2(v)).append('\n')
-        if (!trust.isDefault || trust.lessons > 0f) sb.append("j ").append(f3(trust.prior)).append(' ').append(f3(trust.net)).append(' ').append(f2(trust.lessons)).append(' ').append(f2(trust.edge)).append('\n')
-        if (fixMade > 0f || fixUndone > 0f) sb.append("f ").append(f2(fixMade)).append(' ').append(f2(fixUndone)).append('\n')
-        for ((lower, m) in cases) for ((f, w) in m) sb.append("k ").append(lower).append(' ').append(f).append(' ').append(f2(w)).append('\n')
-        sb.append(patterns.serialize())
+        val sb = StringBuilder(words.size * 16 + pairs.size * 24 + triples.size * 32 + confusions.size * 24 + recent.size * 16 + starts.size * 16 + caseEntries * 32 + patterns.patternCount * 150 + 256)
+        for ((k, v) in words) sb.append("w ").append(k).append(' ').num(v, 100L).append('\n')
+        for ((k, v) in pairs) sb.append("p ").append(k).append(' ').num(v, 100L).append('\n')
+        for ((k, v) in triples) sb.append("t ").append(k).append(' ').num(v, 100L).append('\n')
+        for ((k, v) in confusions) sb.append("c ").append(k).append(' ').num(v, 100L).append('\n')
+        for ((k, v) in recent) sb.append("r ").append(k).append(' ').num(v, 1000L).append('\n')
+        for ((k, v) in starts) sb.append("b ").append(k).append(' ').num(v, 100L).append('\n')
+        if (!trust.isDefault || trust.lessons > 0f) sb.append("j ").num(trust.prior, 1000L).append(' ').num(trust.net, 1000L).append(' ').num(trust.lessons, 100L).append(' ').num(trust.edge, 100L).append('\n')
+        if (fixMade > 0f || fixUndone > 0f) sb.append("f ").num(fixMade, 100L).append(' ').num(fixUndone, 100L).append('\n')
+        for ((lower, m) in cases) for ((f, w) in m) sb.append("k ").append(lower).append(' ').append(f).append(' ').num(w, 100L).append('\n')
+        patterns.serializeTo(sb)
         return sb.toString()
     }
 
@@ -404,12 +404,19 @@ class PersonalModel(private val capWords: Int = 6000, private val capPairs: Int 
          */
         private fun fixed(v: Float, scale: Long, pattern: String): String {
             if (java.lang.Float.floatToRawIntBits(v) < 0 || !v.isFinite() || v >= 1e9f) return String.format(java.util.Locale.ROOT, pattern, v)
+            return StringBuilder(14).also { digits(it, v, scale) }.toString()
+        }
+        private fun digits(sb: StringBuilder, v: Float, scale: Long) {
             val r = Math.round(v.toDouble() * scale)
             val whole = r / scale; var frac = r % scale
-            val sb = StringBuilder(14).append(whole).append('.')
+            sb.append(whole).append('.')
             var digit = scale / 10
             while (digit > 0) { sb.append(('0' + (frac / digit).toInt())); frac %= digit; digit /= 10 }
-            return sb.toString()
+        }
+        /** R66: [f2] ([scale] 100) or [f3] (1000) written straight into the text: a save writes thousands of numbers, and each one used to leave a builder and a string behind. The text is the same to the letter. */
+        internal fun StringBuilder.num(v: Float, scale: Long): StringBuilder {
+            if (java.lang.Float.floatToRawIntBits(v) < 0 || !v.isFinite() || v >= 1e9f) return append(if (scale == 100L) f2(v) else f3(v))
+            digits(this, v, scale); return this
         }
 
         /** The largest weight a line may carry (a damaged or hostile file cannot make one word overwhelm the model). */

@@ -117,6 +117,9 @@ class BinaryLexicon internal constructor(
         for (i in len.indices) { val b = blob[off[i]] * 26 + blob[off[i + 1] - 1]; buckets[b][fill[b]++] = i }
     }
 
+    /** R66: ln of the commonest word's share: no word of this list can be commoner. */
+    val maxLogProb: Float = (lp.maxOrNull() ?: 0) / SCALE
+
     override val size get() = len.size
     override fun length(id: Int) = len[id].toInt()
     override fun letter(id: Int, i: Int) = blob[off[id] + i].toInt()
