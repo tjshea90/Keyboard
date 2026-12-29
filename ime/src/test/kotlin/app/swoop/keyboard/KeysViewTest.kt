@@ -36,6 +36,7 @@ class KeysViewTest {
         override fun onKey(key: Key) { keys.add(when (key) { is Key.Ch -> key.text; Key.Backspace -> "<bs>"; Key.Go -> "<go>"; Key.Shift -> "<shift>"; Key.NextKeyboard -> "<next>"; else -> key.toString() }) }
         override fun onCursor(steps: Int) { cursor += steps }
         override fun onDeleteWord() { keys.add("<bsw>") }
+        override fun onShiftLock() { keys.add("<lock>") }
     }
 
     private fun view(w: Int = 564, kind: FieldKind = FieldKind.TEXT, action: String = "⏎"): Pair<KeysView, Rec> {
@@ -307,6 +308,45 @@ class KeysViewTest {
         two(v, MotionEvent.ACTION_POINTER_DOWN, 1, ax, ay, sx, sy); assertEquals("the first letter is typed when the second finger lands", listOf("a"), r.keys)
         two(v, MotionEvent.ACTION_POINTER_UP, 1, ax, ay, sx, sy); assertEquals(listOf("a", "s"), r.keys)
         up(v, ax, ay); assertEquals("the first finger's letter must not be typed twice", listOf("a", "s"), r.keys)
+    }
+
+    /** R66: the first finger holds the key at [a], the second lands on [b] after [ms] and lifts, then the first lifts. */
+    private fun together(v: KeysView, a: Pair<Float, Float>, b: Pair<Float, Float>, ms: Long = 40) {
+        down(v, a.first, a.second); advance(ms)
+        two(v, MotionEvent.ACTION_POINTER_DOWN, 1, a.first, a.second, b.first, b.second); two(v, MotionEvent.ACTION_POINTER_UP, 1, a.first, a.second, b.first, b.second)
+        up(v, a.first, a.second)
+    }
+    @Test fun aKeyStillHeldWhenTheOtherThumbLandsIsTypedFirstWhateverKeyItIs() {
+        for ((label, typed) in listOf("space" to " ", "." to ".", "," to ",", "\u21E7" to "<shift>", "\u23CE" to "<go>")) {
+            val (v, r) = view(); together(v, at(v, label), at(v, "g")); assertEquals("$label then g", listOf(typed, "g"), r.keys)
+        }
+        val (v, r) = view(); v.numberRow = true; relayout(v); together(v, at(v, "5"), at(v, "g")); assertEquals(listOf("5", "g"), r.keys)
+    }
+    @Test fun theSpaceStillMovesTheCursorAndARestingThumbOrAnErasingFingerTypesNothingMore() {
+        val (v, r) = view(); together(v, at(v, "space"), at(v, "g"), KeysView.RESTING_MS + 50); assertEquals("a thumb resting on the space bar", listOf("g"), r.keys)
+        val (v2, r2) = view(); together(v2, at(v2, "\u232B"), at(v2, "g")); assertEquals("erased once, on the press", listOf("<bs>", "g"), r2.keys)
+        val (v3, r3) = view(); val (x, y) = at(v3, "space"); val g = at(v3, "g")
+        down(v3, x, y); move(v3, x + 11f * dp, y); move(v3, x + 44f * dp, y); assertEquals(3, r3.cursor)
+        two(v3, MotionEvent.ACTION_POINTER_DOWN, 1, x + 44f * dp, y, g.first, g.second); assertFalse("a cursor slide is no space", " " in r3.keys)
+    }
+    @Test fun aFingerOnAToolbarIconDoesNotSwallowTheNextLetter() {
+        val (v, r) = view(); val t = v.toolCenterForTest(KeysView.TOOL_SETTINGS)!!; together(v, t, at(v, "g")); assertEquals(listOf("g"), r.keys)
+    }
+
+    // ------------------------------------------------------------------ R66: Shift held = capitals until it is switched off
+    @Test fun holdingShiftLocksOnceAndItsLiftIsNoTap() {
+        val (v, r) = view(); val (x, y) = at(v, "\u21E7"); down(v, x, y); advance(KeysView.HOLD_MS + 40); assertEquals(listOf("<lock>"), r.keys)
+        advance(1500); move(v, x + 60 * dp, y - 60 * dp); up(v, x + 60 * dp, y - 60 * dp); assertEquals("once, and the lift says nothing", listOf("<lock>"), r.keys)
+        tap(v, at(v, "g")); assertEquals("the next key is an ordinary one", listOf("<lock>", "g"), r.keys)
+        tap(v, at(v, "\u21E7")); assertEquals("a short press is a tap", listOf("<lock>", "g", "<shift>"), r.keys)
+    }
+    @Test fun aShiftPressThatSlidesOffOrIsCancelledDoesNotLock() {
+        val (v, r) = view(); val (x, y) = at(v, "\u21E7"); val (gx, gy) = at(v, "g")
+        down(v, x, y); move(v, gx, gy); advance(900); up(v, gx, gy); assertFalse("<lock>" in r.keys)
+        val (v2, r2) = view(); down(v2, x, y); v2.dispatchTouchEvent(ev(MotionEvent.ACTION_CANCEL, x, y)); advance(900); assertTrue(r2.keys.isEmpty())
+    }
+    @Test fun aLetterTypedWhileShiftIsHeldLongKeepsTheLock() {
+        val (v, r) = view(); together(v, at(v, "\u21E7"), at(v, "g"), KeysView.HOLD_MS + 60); assertEquals(listOf("<lock>", "g"), r.keys)
     }
 
     // ------------------------------------------------------------------ fields

@@ -128,6 +128,11 @@ class TypingCheckScreenTest {
         val l = Engine.host(app).typingLog(true)!!; l.record("hello", How.TAP, Kind.TAP_KNOWN)
         val a = Robolectric.buildActivity(TypingCheckActivity::class.java).setup().get(); settle()
         assertTrue(rowOf(find(a.window.decorView, "Clear this list")!!).performClick())
+        assertEquals("it asks first", 1, l.size)
+        fun dialog() = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+        dialog().getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick(); settle(); assertEquals("Cancel keeps the list", 1, l.size)
+        assertTrue(rowOf(find(a.window.decorView, "Clear this list")!!).performClick())
+        dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); settle()
         assertEquals(0, l.size); assertTrue(Settings(app).typingCheck); assertFalse(l.isClosed)
         assertNotNull(find(a.window.decorView, "Nothing here yet"))
     }

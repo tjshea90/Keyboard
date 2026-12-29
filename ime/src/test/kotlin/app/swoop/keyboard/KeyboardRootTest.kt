@@ -432,6 +432,62 @@ class KeyboardRootTest {
         assertEquals("the overlay is exactly as tall as the keys", r.keys.height, r.overlay.height); assertEquals(r.keys.height + r.grip.height, r.panelRect().height())
     }
 
+    // ---- R66 (owner 2026-12-29: "improve the smoothness of the keyboard resizing"): nothing jumps when the finger lifts, and slow fingers count
+
+    @Test @Config(qualifiers = "w564dp-h940dp-hdpi") fun theHeightSeenWhileSqueezingIsTheHeightTheKeyboardGets() {
+        for (share in listOf(0.7f, 0.6f, 0.5f)) for (pinch in listOf(false, true)) {
+            val (r, _) = root(); val p = r.panelRect(); val y = p.top + r.grip.top + r.grip.height / 2f
+            if (pinch) {
+                val half = sw / 2f - 10f
+                two(r, MotionEvent.ACTION_DOWN, 0, sw / 2f - half, y, sw / 2f - half, y); two(r, MotionEvent.ACTION_POINTER_DOWN, 1, sw / 2f - half, y, sw / 2f + half, y)
+                two(r, MotionEvent.ACTION_MOVE, 0, sw / 2f - half * share, y, sw / 2f + half * share, y)
+            } else { touch(r, MotionEvent.ACTION_DOWN, sw - 20 * dp, y); touch(r, MotionEvent.ACTION_MOVE, sw - 20 * dp - sw * (1 - share), y) }
+            val seen = r.panelRect(); assertTrue("narrower", seen.width() < sw * 0.8f)
+            if (pinch) two(r, MotionEvent.ACTION_POINTER_UP, 1, sw / 2f - half(share), y, sw / 2f + half(share), y) else touch(r, MotionEvent.ACTION_UP, sw - 20 * dp - sw * (1 - share), y)
+            layout(r)
+            assertEquals("share $share pinch $pinch: height", seen.height(), r.panelRect().height()); assertEquals("width", seen.width().toFloat(), r.panelRect().width().toFloat(), 1f)
+        }
+    }
+    private fun half(share: Float) = (sw / 2f - 10f) * share
+
+    @Test @Config(qualifiers = "w564dp-h940dp-hdpi") fun squeezingAndPullingUpInOneDragEndsAtTheSizeThatWasSeen() {
+        val (r, _) = root(); val p = r.panelRect(); val y = p.top + r.grip.top + r.grip.height / 2f; val x = sw - 20 * dp
+        touch(r, MotionEvent.ACTION_DOWN, x, y); touch(r, MotionEvent.ACTION_MOVE, x - sw * 0.3f, y); val narrow = r.panelRect().height()
+        val off = r.height                                                    // (raw = view coordinates in these tests; the window grows on the first real move up, so the finger is followed by its raw position)
+        touch(r, MotionEvent.ACTION_MOVE, x - sw * 0.3f, y - 11 * dp); assertTrue("one step of the finger is one step of the keyboard: $narrow -> ${r.panelRect().height()} ($off)", Math.abs(r.panelRect().height() - narrow) <= 3 * dp)
+        touch(r, MotionEvent.ACTION_MOVE, x - sw * 0.4f, y - 60 * dp); val seen = r.panelRect(); assertTrue(seen.height() > narrow)
+        touch(r, MotionEvent.ACTION_UP, x - sw * 0.4f, y - 60 * dp); layout(r)
+        assertEquals(seen.height().toFloat(), r.panelRect().height().toFloat(), 1f)
+    }
+
+    @Test fun aCornerDraggedFarStopsWhereTheKeyboardReallyStops() {
+        for ((mx, my) in listOf(-3000f to -3000f, -100f to -3000f, -100f to 3000f, -3000f to 3000f)) {
+            val (r, _) = root(); val (gx, gy) = gripCentre(r); detach(r, gx, gy)
+            touch(r, MotionEvent.ACTION_MOVE, gx, gy - 1200f); touch(r, MotionEvent.ACTION_UP, gx, gy - 1200f)
+            val (cx, cy) = corner(r, 3)
+            touch(r, MotionEvent.ACTION_DOWN, cx, cy); touch(r, MotionEvent.ACTION_MOVE, cx + mx, cy + my); val seen = r.panelRect()
+            touch(r, MotionEvent.ACTION_UP, cx + mx, cy + my); layout(r)
+            assertEquals("drag $mx,$my", seen.height().toFloat(), r.panelRect().height().toFloat(), 1f); assertEquals(seen.width().toFloat(), r.panelRect().width().toFloat(), 1f)
+        }
+    }
+
+    @Test fun aSlowFingerMovesTheKeyboardAsFarAsAFastOne() {
+        val (r, _) = root(); val (gx, gy) = gripCentre(r); detach(r, gx, gy); touch(r, MotionEvent.ACTION_MOVE, gx, gy - 600f); touch(r, MotionEvent.ACTION_UP, gx, gy - 600f)
+        val a = r.panelRect(); repeat(250) { r.gripDrag(-0.4f, 0.4f); layout(r) }
+        val b = r.panelRect(); assertEquals(-100f, (b.left - a.left).toFloat(), 1f); assertEquals(100f, (b.top - a.top).toFloat(), 1f)
+        val (s, _) = root { it.putInt(Prefs.DOCK_FRAC, 700); it.putInt(Prefs.DOCK_X, 0) }
+        s.gripSqueezeStart(0); repeat(250) { s.gripSlide(0.4f) }; assertEquals(100f, s.panelRect().left.toFloat(), 1f); s.gripSqueezeEnd(); layout(s); assertEquals(100f, s.panelRect().left.toFloat(), 2f)
+    }
+
+    @Test fun aMoveThatAndroidCutsOffIsRememberedAndNeverDocks() {
+        val (r, _) = root(); val (gx, gy) = gripCentre(r); detach(r, gx, gy); touch(r, MotionEvent.ACTION_MOVE, gx, gy - 600f); touch(r, MotionEvent.ACTION_UP, gx, gy - 600f)
+        val (hx, hy) = gripCentre(r)
+        touch(r, MotionEvent.ACTION_DOWN, hx, hy); touch(r, MotionEvent.ACTION_MOVE, hx, hy + 3000f); touch(r, MotionEvent.ACTION_CANCEL, hx, hy + 3000f)
+        assertTrue("even at the very bottom it stays floating", r.floating); val at = r.panelRect()
+        val again = KeyboardRoot(app); again.applySettings(Settings(app)); layout(again)
+        assertTrue(again.floating); assertEquals("where the finger left it", at.top.toFloat(), again.panelRect().top.toFloat(), 3f)
+    }
+
     // ---- R38 (2026-11-27): glides that start at the screen's edge were taken by the system's "back" swipe
 
     @Test fun theKeyboardKeepsTheSystemBackSwipeOffItsLeftAndRightEdges() {

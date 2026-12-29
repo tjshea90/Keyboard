@@ -22,9 +22,14 @@ import org.robolectric.annotation.Config
 class ClipboardHostTest {
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private var offset = 0L
-    private fun host() = ClipboardHost(app) { System.currentTimeMillis() + offset }.also { File(app.filesDir, "clipboard.txt").delete() }
+    /** Every copy has its own time stamp, as on a device (Robolectric's clock stands still, so all of them would look like one copy). */
+    private var stamp = 0L
+    private fun host() = reopened().also { File(app.filesDir, "clipboard.txt").delete() }
+    /** The keyboard's process started again: the files are still there. */
+    private fun reopened() = ClipboardHost(app) { System.currentTimeMillis() + offset }.also { it.stampOf = { stamp } }
     private fun File(dir: java.io.File, n: String) = java.io.File(dir, n)
     private fun copy(text: String, sensitive: Boolean = false) {
+        stamp++
         val clip = ClipData.newPlainText("t", text)
         if (sensitive) clip.description.extras = PersistableBundle().apply { putBoolean(ClipboardHost.SENSITIVE_EXTRA, true) }
         (app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
@@ -72,7 +77,7 @@ class ClipboardHostTest {
         val until = System.currentTimeMillis() + 5_000
         while (!(f.isFile && f.readText().contains("saved before")) && System.currentTimeMillis() < until) Thread.sleep(10)
         assertTrue("the history was saved", f.isFile)
-        val h = ClipboardHost(app)
+        val h = reopened()
         val posted = java.util.concurrent.LinkedBlockingQueue<Runnable>()
         var loads = 0; h.onLoaded = { loads++ }
         h.preload { posted.add(it) }
@@ -83,11 +88,30 @@ class ClipboardHostTest {
         assertEquals("the saved copy and the new one", 2, h.store.size)
         assertEquals(1, loads)
         // a history wanted before the background read lands is read at once, and the late read is then dropped
-        val h2 = ClipboardHost(app); val posted2 = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+        val h2 = reopened(); val posted2 = java.util.concurrent.LinkedBlockingQueue<Runnable>()
         h2.preload { posted2.add(it) }
         h2.ensureLoaded(); val n = h2.store.size; assertTrue(n >= 1)
         posted2.poll(5, java.util.concurrent.TimeUnit.SECONDS)!!.run()
         assertEquals("not loaded twice", n, h2.store.size)
+    }
+
+    @Test fun aDeletedCardStaysDeletedAndTheNewestCopyGrowsOld() {
+        // R66: the keyboard looks at the clipboard every time it opens, and each time the same copy was added again
+        val h = host(); copy("a street"); assertTrue(h.capture()); h.store.remove("a street"); h.save()
+        assertFalse("the keyboard opens again: the same copy is no news", h.capture()); assertTrue(h.store.isEmpty)
+        val again = reopened(); assertFalse("nor after the keyboard's process ended", again.capture()); assertTrue(again.store.isEmpty)
+        assertEquals("the strip still offers it while it is fresh", "a street", again.latest!!.text)
+        copy("a street"); assertTrue("copied once more: a new copy", again.capture()); assertEquals(1, again.store.size)
+        for (min in 10..70 step 10) { offset = min * 60_000L; again.capture() }
+        assertTrue("an hour later it is gone although the keyboard was opened all the time", again.store.isEmpty)
+    }
+
+    @Test fun aCopyMadeWithTheHistoryOffIsKeptWhenItIsSwitchedOn() {
+        val h = host(); copy("later"); assertFalse(h.capture(history = false)); assertTrue(h.capture(history = true)); assertEquals(1, h.store.size)
+    }
+
+    @Test fun aCopyWithoutATimeStampIsAddedAsBefore() {
+        val h = host(); h.stampOf = { 0L }; copy("x"); assertTrue(h.capture()); h.store.remove("x"); assertTrue(h.capture()); assertEquals(1, h.store.size)
     }
 
     @Test fun blankCopiesAreIgnored() { val h = host(); copy("   "); h.capture(); assertNull(h.latestFresh(CLIP_CHIP_TTL_MS)) }

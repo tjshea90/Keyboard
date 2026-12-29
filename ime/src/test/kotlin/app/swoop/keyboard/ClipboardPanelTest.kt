@@ -66,5 +66,20 @@ class ClipboardPanelTest {
         val (cx, cy) = p.cardCenterForTest(0)!!
         assertTrue("a card is painted where the touch code puts it", b.getPixel(cx.toInt(), cy.toInt()) != b.getPixel(2, 2))
     }
+    @Test fun theTitleNeverRunsIntoTheButtons() {          // R66: on a narrow floating keyboard it was painted through "Clear all"
+        val (p, _, _) = panel("x"); val dp = app.resources.displayMetrics.density
+        fun at(wDp: Float) = p.layout(0, 0, (wDp * dp).toInt(), p.height)
+        val w = 74 * dp
+        at(564f); assertEquals("wide: in the middle as always", p.width / 2f, p.titleSpan(w, true)!!, 0.01f)
+        at(320f); val m = p.titleSpan(w, true)!!; assertTrue(m - w / 2 >= 70 * dp && m + w / 2 <= p.width - 104 * dp)
+        at(232f); org.junit.Assert.assertNull("no room beside the two buttons", p.titleSpan(w, true))
+        assertTrue("room when there is nothing to clear", p.titleSpan(w, false)!! - w / 2 >= 70 * dp)
+        val b = android.graphics.Bitmap.createBitmap(p.width, p.height, android.graphics.Bitmap.Config.ARGB_8888); p.draw(android.graphics.Canvas(b))
+    }
+    @Test fun aVeryLongCopyShowsAShortCardAndIsPastedWhole() {
+        val long = "word ".repeat(3900) + "end"; val (p, _, c) = panel(long)
+        val b = android.graphics.Bitmap.createBitmap(p.width, p.height, android.graphics.Bitmap.Config.ARGB_8888); p.draw(android.graphics.Canvas(b))
+        assertEquals(1, p.cardCountForTest()); tap(p, p.cardCenterForTest(0)!!); assertEquals(listOf(long), c.pasted)
+    }
     @Test fun aTapOnTheMenuOutsideAnyCardDoesNotPaste() { val (p, _, c) = panel("x"); tap(p, 5f to 5f); assertFalse(c.pasted.isNotEmpty()) }
 }
