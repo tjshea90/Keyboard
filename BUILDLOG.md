@@ -51,3 +51,4 @@
 | swoop-v0.7.0-alpha39 | code 50 | 2026-12-18T19:25Z | Clear all in the clipboard also empties the Android clipboard, so the last copy can no longer be pasted
 | swoop-v0.7.0-alpha40 | code 51 | 2026-12-22T10:34Z | Full speed right after an install: the whole keyboard is compiled when it is installed (phone) or right after it (tablet), then the keyboard restarts itself once, unseen
 | swoop-v0.7.0-alpha41 | code 52 | 2026-12-25T04:10Z | Glide typing guesses more words right (everyday sentences in his hand 92.4 -> 94.5 in the lab), learns only from words that stayed, and an erased word comes back as the first box of the strip
+| swoop-v0.7.0-alpha42 | code 53 | 2026-12-29T19:21Z | Hold Shift for capitals, shorter keyboard, steadier start and resizing, crash record, fewer lost keys, better first words
