@@ -175,6 +175,10 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         autoShift = autoShift && shift == ShiftState.ONCE            // (R62 review: only a Shift this function turned on is the keyboard's; one the person pressed stays theirs after a cursor move)
     }
     private var autoShift = false
+    /** R66: a box that asks for capitals in every word or everywhere gets its next capital right after a letter, a glide or a picked word too (they used the one capital up, and only the next space or mark asked again: "AB" came out as "Ab"). */
+    private fun fieldCaps() { if (field.capsFlags and (CapFlags.WORDS or CapFlags.CHARACTERS) != 0) autoCaps() }
+    /** R66: a whole word put in now (a glide, a strip word) is written in capitals: caps lock, or a box that asked for capitals everywhere. */
+    private fun wholeCaps(): Boolean = shift == ShiftState.LOCK || (shift == ShiftState.ONCE && autoShift && field.capsFlags and CapFlags.CHARACTERS != 0)
     /**
      * R62: the offset of the first letter of the word being typed when THIS keyboard's automatic Shift gave it its capital (-1 = none, or the person pressed Shift). A capital the keyboard put in by itself says nothing about
      * how the person writes the word; learning it as their habit (a name, a place) made a wrong capital in the middle of a sentence come back on every later "When", "Select" ... ([capitalWasAutomatic]).
@@ -289,6 +293,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
                 val g0 = lastGlide; val was = composing
                 typeComposing(t)
                 if (g0 != null && was == null && composing == t && isSingleCodePoint(t)) { strayOver = g0; strayAt = selStart } else strayOver = null       // R58
+                fieldCaps()
                 return
             }
         }
@@ -576,7 +581,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         val lead = leadForNewWord()
         val sw = shiftWithLead(lead)
         lastGlideAutoCapital = sw == ShiftState.ONCE && (shift == ShiftState.OFF || autoShift)
-        val w = written(when (sw) { ShiftState.LOCK -> word.uppercase(); ShiftState.ONCE -> if (form != null && form.first().isUpperCase()) form else (form ?: word).replaceFirstChar { it.uppercase() }; ShiftState.OFF -> form ?: word })
+        val w = written(if (wholeCaps()) word.uppercase() else when (sw) { ShiftState.LOCK -> word.uppercase(); ShiftState.ONCE -> if (form != null && form.first().isUpperCase()) form else (form ?: word).replaceFirstChar { it.uppercase() }; ShiftState.OFF -> form ?: word })
         val tail = lead + w + " "
         typedTail = ""
         if (!commit(tail)) return false
@@ -585,8 +590,12 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         lastGlide = GlideTail(tail, w); autoTrailAt = if (selStart >= 0) selStart else -1
         if (shift == ShiftState.ONCE) shift = ShiftState.OFF
         ensureWindow()
+        fieldCaps()
         return true
     }
+
+    /** [shown] stands in the text in capitals (I'M and DON'T too), so what replaces it does as well; one capital letter alone says so only while caps lock is on. */
+    private fun inCapitals(shown: String): Boolean = shown.none { it.isLowerCase() } && shown.count { it.isUpperCase() } > (if (shift == ShiftState.LOCK) 0 else 1)
 
     /** A candidate from the strip replaces the word the last glide put in. False (nothing changed) when the last thing was not a glide or the text is no longer there. */
     fun swapGlide(word: String): Boolean {
@@ -595,7 +604,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         val lead = if (g.text.startsWith(" ")) " " else ""
         val shown = g.word
         val form = caseForm(word.lowercase(), wordEndingAt(before.dropLast(g.text.length)))
-        val w = written(if (shown.length > 1 && shown.all { it.isUpperCase() }) word.uppercase() else if (shown.firstOrNull()?.isUpperCase() == true) (if (form != null && form.first().isUpperCase()) form else word.replaceFirstChar { it.uppercase() }) else form ?: word)
+        val w = written(if (inCapitals(shown)) word.uppercase() else if (shown.firstOrNull()?.isUpperCase() == true) (if (form != null && form.first().isUpperCase()) form else word.replaceFirstChar { it.uppercase() }) else form ?: word)
         val newTail = lead + w + " "
         val s0 = selStart; val e0 = selEnd
         beginBatch()
@@ -628,7 +637,8 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         val stem = wordBeforeCursor() ?: ""
         var w = word
         val lead = if (c == null && stem.isEmpty()) leadForNewWord() else ""
-        if (stem.isEmpty()) w = when (shiftWithLead(lead)) { ShiftState.LOCK -> w.uppercase(); ShiftState.ONCE -> w.replaceFirstChar { it.uppercase() }; ShiftState.OFF -> w }
+        if (wholeCaps()) w = w.uppercase()                                  // R66: also when letters of it are typed already ("HE" + hello = "HELLO", it came out as "hello")
+        else if (stem.isEmpty()) w = when (shiftWithLead(lead)) { ShiftState.LOCK -> w.uppercase(); ShiftState.ONCE -> w.replaceFirstChar { it.uppercase() }; ShiftState.OFF -> w }
         w = written(w)
         val s0 = selStart; val e0 = selEnd
         beginBatch()
@@ -649,6 +659,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         stats.swaps++
         if (shift == ShiftState.ONCE) shift = ShiftState.OFF
         ensureWindow()
+        fieldCaps()
         return true
     }
 
@@ -712,7 +723,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         val shown = core.takeLast(old.length)
         val n = old.length + k
         if (!verifyBefore(before.takeLast(n))) return false
-        val w = written(if (shown.length > 1 && shown.all { it.isUpperCase() }) word.uppercase() else if (shown.first().isUpperCase()) word.replaceFirstChar { it.uppercase() } else word)
+        val w = written(if (inCapitals(shown)) word.uppercase() else if (shown.first().isUpperCase()) word.replaceFirstChar { it.uppercase() } else word)
         val tail = w + " ".repeat(k)
         val s0 = selStart; val e0 = selEnd
         beginBatch()

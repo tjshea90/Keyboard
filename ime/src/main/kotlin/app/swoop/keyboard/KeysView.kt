@@ -54,6 +54,8 @@ class KeysView(context: Context) : View(context) {
         fun onCandidate(word: String) {}
         /** Backspace has been held long enough that every repeat takes a whole word (owner R23a). */
         fun onDeleteWord() {}
+        /** R66: Shift was held down (420 ms): capitals until it is switched off, or off when they were on. */
+        fun onShiftLock() {}
         /** The first box of the strip holds what the person copied, and it was tapped: paste it (owner R20a). */
         fun onClipChip() {}
         /** The first box holds the copy and it was PRESSED AND HELD: it goes away (it is not offered again). */
