@@ -18,11 +18,22 @@ First guess right (%):
 | REAL, his squeezed keys and scatter, any word (n 1500) | 88.60 | 88.40 | 88.53 | 88.07 | 85.33 |
 
 More than a quarter wins more on everyday sentences but costs words that are not typical beginnings. At 0.25 the cost on real swipes is 0 to 0.2 points (0 to 3 words of 1200 to 1500, within noise) and the gain on everyday first words about 1 point.
-The real swipes are lines from books, so few of them begin the way a chat message does: they measure the cost, not the gain. An earlier run (2 people, sentences ended with Enter) never reached a sentence start in the rule used now and is not evidence about it.
+The real swipes are lines from books, so few of them begin the way a chat message does: they measure the cost, not the gain. 
+
+The whole person lab (`R65PersonLab.simulated`: 4 people, 4692 scored words, 556 first words of sentences ending with a full stop):
+
+| | all words | first words of sentences | in the first three |
+|---|---|---|---|
+| nothing learned, m = 0 | 91.07 | 82.91 | 94.24 |
+| nothing learned, m = 0.25 | 91.11 | 83.27 | 94.96 |
+| learning on, m = 0 | 96.31 | 89.75 | 97.66 |
+| learning on, **m = 0.25** | **96.42** | **90.47** | **98.02** |
+
+(An earlier run with 2 people and sentences ended with Enter gave mixed numbers and never used the rule as it ships.)
 
 ## B. Teach the judge at today's weights (DROPPED)
 `JudgeTrust` compares words at the weights that were in use when the glide was decoded; the idea was to use today's weights. All keyboards together 97.63 -> 97.79 on the last pass, but tablet portrait with a bad undershoot fell 97.00 -> 96.43 on the second pass, and the
-person lab gave 94.93 -> 95.18 overall with first words of sentences 90.65 -> 89.21. It goes up and down by about as much as chance does: not worth a change to the learning.
+person lab gave 94.93 -> 95.18 with 2 people and 96.31 -> 96.23 with 4. It goes up and down by about as much as chance does: not worth a change to the learning.
 
 ## C. What the shorter keys cost (the owner asked for about 15 % less height)
 `ImeGeometryAccuracyTest`, first guess right, new height against alpha41's:
