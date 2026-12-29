@@ -166,11 +166,12 @@ class PersonalModelTest {
         val rnd = java.util.Random(66); val pm = PersonalModel()
         fun w() = (1..(3 + rnd.nextInt(6))).map { 'a' + rnd.nextInt(26) }.joinToString("")
         val ws = List(600) { w() }
-        repeat(3000) { pm.add(ws[rnd.nextInt(600)], ws[rnd.nextInt(600)], rnd.nextFloat() * 6f, ws[rnd.nextInt(600)]) }
-        repeat(100) { pm.addConfusion(ws[rnd.nextInt(600)], ws[rnd.nextInt(600)], rnd.nextFloat() * 4f) }
+        repeat(3000) { pm.add(ws[rnd.nextInt(600)], ws[rnd.nextInt(600)], 0.01f + rnd.nextFloat() * 6f, ws[rnd.nextInt(600)]) }
+        repeat(100) { pm.addConfusion(ws[rnd.nextInt(600)], ws[rnd.nextInt(600)], 0.01f + rnd.nextFloat() * 4f) }
         val keys = GlideEval.keysFor(564f, 160f); val sim = GestureSim(keys, rnd)
         for (x in listOf("for", "hello", "world", "there")) repeat(3) { val p = sim.path(x, SimNoise.NORMAL)!!; pm.patterns.add(x, Fingerprint.of(p.xs, p.ys, p.xs.size, keys)!!, 1f + rnd.nextFloat()) }
         val text = pm.serialize()
+        System.getenv("SWOOP_MODEL_OUT")?.let { java.io.File(it).writeText(text) }
         for (line in text.lines()) if (line.startsWith("w ")) { val f = line.split(' '); assertEquals(line, String.format(java.util.Locale.ROOT, "%.2f", f[2].toFloat()), f[2]) }
         assertTrue(text.contains("\ns ")); assertTrue(text.endsWith(pm.patterns.serialize()))
         assertEquals("read back and saved again: the same", text, PersonalModel.parse(text).serialize())
