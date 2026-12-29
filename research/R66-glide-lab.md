@@ -44,3 +44,5 @@ person lab gave 94.93 -> 95.18 with 2 people and 96.31 -> 96.23 with 4. It goes 
 | sloppy | 94.8 (was 96.3) | 91.4 (was 92.1) |
 
 About nothing for a steady hand, about 1 word in 100 for a sloppy one. Settings > key height gives the old height back.
+
+The same with 3000 REAL swipes laid onto the full-width keys (row step 68 dp before, 54.6 dp now; the hand's scatter in dp is the same on both), first guess right: steady hand 95.53 -> 95.43, sloppy hand 93.27 -> 92.33. The same answer as the simulation.
