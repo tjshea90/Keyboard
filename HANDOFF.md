@@ -1,5 +1,7 @@
 # HANDOFF - the single entry point for a session with NO context
 
+**Before any audit, code change or build: read [`TABLET_SPEC.md`](TABLET_SPEC.md), the measured hardware and Android limits of the tablet.** Swoop also runs on the owner's Android 16 phone: optimize for the tablet, branch on `SDK_INT` for the phone.
+
 You are probably a fresh Claude session. The owner builds Android apps from a phone/tablet and a chat, runs out of usage often, and wants any new session to continue exactly where the last one stopped. Everything below is on disk and pushed; nothing is in anybody's head.
 
 ## 1. Where things are (read in this order, 10 minutes)

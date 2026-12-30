@@ -87,18 +87,18 @@ What changed in this version of the file compared with the previous one: one app
 - Earlier owner decision in the browser project, message 36 (2026-11-14): "Do not include Spanish" for the browser's glide keyboard `[R: research/GLIDE_TYPING.md section 6]`. The new request asks for Mexican Spanish translation, so that decision is superseded for this app at least for translation; the owner confirmed on 2026-11-16 that they will NOT type Spanish: no Spanish layout, dictionary or glide; translation only, behind a setting that is off by default (section 0.1).
 - The owner said they will make the keyboard their system keyboard "if the keyboard is good" and wants to import what the browser keyboard learned `[R: TASKS.md AX1, docs/KEYBOARD-EXPORT.md]`. That task (AX1g) was left as an open yes/no in the browser repo; this request is the yes.
 
-### 2.2 The tablet `[R: docs/HARDWARE.md, BRIEF.md]` and what the web says
-| Fact | Value | Consequence for the keyboard |
-| :- | :- | :- |
-| SoC | MediaTek MT8168B ("Alps 711"). `[W]` sources: quad Cortex-A53 up to 2 GHz (in-order cores), 12 nm, Mali-G52 (most sources MP1, the repo's hardware file says MC2; irrelevant to a keyboard) | In-order CPU: avoid allocation, boxing, virtual-call-heavy inner loops, `double` math in hot paths; keep drawing trivial (weak GPU). |
-| OS | Android 10 **Go** (API 29), modified build, security patch 2021-07, kernel 4.14 | `minSdk 29`; aggressive low-memory killer; every newer API behind `SDK_INT` checks. |
-| RAM | 2 GB (reports 1.9 GB), `low_ram=true`, Java heap class **128 MB** | No `largeHeap`; target < 40 MB total PSS for the keyboard process, < 25 MB while hidden `[I]`. |
-| Userspace | **32-bit** (`sys_mssi_t_32_ago`), armeabi-v7a | Any native library must be built for armeabi-v7a (NEON). Prefer none. |
-| Screen | 600x973 px at 170 dpi, ~564x916 dp, font scale 1.2 | About 3.5 x 5.7 inches. A full-width keyboard has a key pitch of about 56 dp (9 mm): much bigger than the browser's 29.5 dp mini panel, so glide accuracy should be better (the repo's own size table: 292 dp -> 90.5 % first guess, 380 dp -> 92.8 % at the same finger noise) `[R]`. |
-| Storage | unencrypted, single user | Credential-encrypted vs device-encrypted storage does not matter on the tablet; it matters on the Android 16 phone (file-based encryption). |
-| Services | **No Google Play, no Google services (GMS)** | Never add a GMS dependency. No ML Kit, no Firebase, no Play Integrity, no Google speech. (Gboard's own translation does not exist on Android Go devices: Google's Gboard page, as quoted in LinkMeter's notes.) |
-| Network | only through a phone hotspot, ~5 Mbit/s cap, flaky; unmetered per the owner | Nothing may need the network to function. The optional translation sends short texts only (a few hundred bytes) and fails politely when the phone's data is off. |
-| Navigation | gesture navigation may be on | Avoid edge-swipe gestures near screen edges in the keyboard UI. |
+### 2.2 The tablet: specs in [`TABLET_SPEC.md`](../TABLET_SPEC.md) (measured 2026-12-30; they replaced the values that stood here)
+| Subject | Consequence for the keyboard |
+| :- | :- |
+| Processor, graphics | In-order CPU: avoid allocation, boxing, virtual-call-heavy inner loops, `double` math in hot paths; keep drawing trivial (weak GPU). |
+| Android 10 Go | `minSdk 29`; aggressive low-memory killer; every newer API behind `SDK_INT` checks. |
+| Memory | No `largeHeap`; target < 40 MB total PSS for the keyboard process, < 25 MB while hidden `[I]`. |
+| 32-bit only | Any native library must be built for armeabi-v7a (NEON). Prefer none. |
+| Screen | A full-width keyboard has a key pitch of about 56 dp (9 mm): much bigger than the browser's 29.5 dp mini panel, so glide accuracy should be better (the repo's own size table: 292 dp -> 90.5 % first guess, 380 dp -> 92.8 % at the same finger noise) `[R]`. |
+| Storage not encrypted, single user | Credential-encrypted vs device-encrypted storage does not matter on the tablet; it matters on the Android 16 phone (file-based encryption). |
+| **No Google Play, no Google services (GMS)** | Never add a GMS dependency. No ML Kit, no Firebase, no Play Integrity, no Google speech. (Gboard's own translation does not exist on Android Go devices: Google's Gboard page, as quoted in LinkMeter's notes.) |
+| Network only through a phone hotspot, ~5 Mbit/s cap, flaky; unmetered per the owner | Nothing may need the network to function. The optional translation sends short texts only (a few hundred bytes) and fails politely when the phone's data is off. |
+| Three-button navigation (the setting can change) | Avoid edge-swipe gestures near screen edges in the keyboard UI. |
 
 ### 2.3 Engineering rules carried over from the browser project `[R: CLAUDE.md]` (keep them, they are why it is fast)
 - Dependencies: **kotlin-stdlib only** (maybe `androidx.profileinstaller` for the baseline profile). No AppCompat, Compose, Material, Room, WorkManager, coroutines, Glide.

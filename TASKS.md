@@ -103,3 +103,6 @@
 - [x] Q-KB003 Signing key: ANSWERED 2026-11-17 by the owner: same as the other repos (public dev key committed, GitHub signs). No secret, no passphrase. The encrypted-key machinery (tools/signing-key.sh, make-signing-key.yml) was removed; it is in git history if a private key is ever wanted (that would need an uninstall + re-import).
 - [ ] Q-HEARTBEAT May the session create ONE recurring wake (every 2 hours) that resumes the work after a usage cut-off? It spends a little usage each time (plan Appendix G).
 - [ ] Q-LINKMETER KB-600 needs READ access to the public repo tjshea90/LinkMeter (mcp__claude-code-remote__add_repo, access read); Browser is already readable here. Ask only when KB-600 starts.
+
+## Tablet specs (owner, 2026-12-30)
+- [x] TABSPEC "include the attached comprehensive tablet specs ... Claude and other agents reading these repos should be able to see these specs immediately before any audits of the code or any builds" and "Replace old specs in any repo with these specs". DONE: `TABLET_SPEC.md`, the block at the top of `CLAUDE.md`, pointers in `AGENTS.md` and `HANDOFF.md`, old spec text replaced. Documents only, no app code, no release.

@@ -4,8 +4,8 @@
 **Swoop**: a standalone Android system keyboard (an IME) built on the glide-typing engine of the owner's Kestrel browser. Own repository (`tjshea90/Keyboard`, PRIVATE), own app (`app.swoop.keyboard`, module `:ime`), one APK built and signed by GitHub Actions.
 "Swoop" is a placeholder name: one string resource and one applicationId. The magic string `KESTREL-KEYBOARD-LEARNING` and the word-list magic `KGL1` are file formats shared with the browser: never rename them.
 
-## The devices (docs/HARDWARE.md has the long form)
-- **Tablet**: MediaTek MT8168B ("Alps 711"), quad Cortex-A53 (in-order, slow), Android 10 **Go** (API 29), 2 GB RAM (`low_ram`, 128 MB heap class), **32-bit userspace**, 600x973 px at 170 dpi (~564x916 dp, font scale 1.2), **no Google Play, no Google services**, internet only through a phone hotspot (~5 Mbit/s cap, flaky; unmetered per the owner).
+## The devices (`TABLET_SPEC.md` has the tablet's full measured spec, docs/HARDWARE.md what it means for the design)
+- **Tablet**: specs in `TABLET_SPEC.md` (Android 10 Go, 32-bit, 2 GB, slow in-order cores); internet only through a phone hotspot (~5 Mbit/s cap, flaky; unmetered per the owner).
 - **Phone**: Android 16. Code is written for API 29 and branches on `Build.VERSION.SDK_INT` above it. Edge-to-edge / IME insets on Android 15/16 need a real check (KB-107).
 - No emulator acceleration in the cloud sandbox: say honestly what was never run on a device. GitHub's Linux runners DO have KVM (emulator lab, KB-703).
 
