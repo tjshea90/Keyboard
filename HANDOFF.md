@@ -1,5 +1,7 @@
 # HANDOFF - the single entry point for a session with NO context
 
+**Before any audit, code change or build: read [`TABLET_SPEC.md`](TABLET_SPEC.md), the measured hardware and Android limits of the tablet.** Swoop also runs on the owner's Android 16 phone: optimize for the tablet, branch on `SDK_INT` for the phone.
+
 You are probably a fresh Claude session. The owner builds Android apps from a phone/tablet and a chat, runs out of usage often, and wants any new session to continue exactly where the last one stopped. Everything below is on disk and pushed; nothing is in anybody's head.
 
 ## 1. Where things are (read in this order, 10 minutes)
@@ -45,6 +47,12 @@ docs/ research/ TASKS.md CHECKPOINT.md BUILDLOG.md INBOX.md OUTBOX.md .checkpoin
 ## 6. Status
 See `CHECKPOINT.md` (latest card) and `TASKS.md` (done boxes with proof). `BUILDLOG.md` lists the published releases (newest: Swoop 0.5.x, the photo layout; its layout facts and the choices made are in `docs/LAYOUT.md`, the Kestrel browser link in `docs/KESTREL-LINK.md`). The emulator smoke test (`.github/workflows/emu-smoke.yml`, api 29 and 36) is the proof of what really runs on Android: read its screenshots (artifact `emu-smoke-<api>`, fetch with `python3 -I /home/user/Browser/tools/emu/fetch_artifact.py <url> <empty folder>`).
 
+<!-- R68 -->
+### R68 IN PROGRESS (owner request 2026-12-31): the Optimized app empties this keyboard's copies too. Branch `claude/swoop-copies-erase`, from `claude/speed-profile` b77ae161 (alpha43)
+- **Read first:** `research/R68-erase-copies.md` (findings, design, tests), TASKS.md R68 (boxes). The other half is repo `tjshea90/Optimizer`, branch `claude/clipboard-swoop`, `docs/CLIPBOARD.md` and `HANDOFF.md` there.
+- **Where it stands and the exact next step:** `CHECKPOINT.md`.
+- **Resume:** check out this branch, read the three files above, go on with the first open box. The release goes out from `claude/speed-profile` as always (fast-forward it to this branch first).
+<!-- /R68 -->
 <!-- R67 -->
 ### R67 (AI Hub work order 2026-12-31): swoop-v0.7.0-alpha43 (code 54), built on `claude/aihub-keyboard-audit-piip0d`, released from `claude/speed-profile`
 - **The owner's report:** the keyboard sometimes crashes or does not show, and another keyboard ("linkmeter") comes up by itself. The order, the reasons and what was left out: `research/R67-audit.md`; boxes: TASKS.md R67.

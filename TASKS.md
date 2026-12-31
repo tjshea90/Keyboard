@@ -476,3 +476,13 @@ Owner (via Claude Duet), his words: "The keyboard app swoop is significantly les
 - [x] R67-F6 cut-off drags | [x] R67-F7 forgotten history stays forgotten | [x] R67-F8 reset deletes the typing list | [x] R67-F9 removing "don't" | [x] R67-F10 adjective before the noun
 - [x] R67-F11 don't in no-suggestion boxes | [x] R67-F12 save and leave | [x] R67-F13 clipboard title bar | [x] R67-F14 typing check numbers | [x] R67-F15 learned line parsed once | [x] R67-F17 dead counter | [x] R67-F18 key texts
 - proof: core 987 and app 506 tests, 0 failed, lint green; emulator smoke runs 52872608203 (Android 10) and 52872610717 (Android 16) green, with the new space-hold and switch-record checks. Not run on the owner's tablet.
+## Tablet specs (owner, 2026-12-30)
+- [x] TABSPEC "include the attached comprehensive tablet specs ... Claude and other agents reading these repos should be able to see these specs immediately before any audits of the code or any builds" and "Replace old specs in any repo with these specs". DONE: `TABLET_SPEC.md`, the block at the top of `CLAUDE.md`, pointers in `AGENTS.md` and `HANDOFF.md`, old spec text replaced. Documents only, no app code, no release.
+
+## R68 - owner request 2026-12-31 (via Claude Duet): one press in the Optimized app also empties this keyboard's copies (base = claude/speed-profile b77ae161, release alpha43; branch claude/swoop-copies-erase; the other half is repo tjshea90/Optimizer, branch claude/clipboard-swoop)
+> His words: "The optimized app did not clear and delete my clipboard like it is supposed to. Maybe swoop keyboard keeps a different clipboard I don't know. But make it delete and clear swoop clipboard also. Sometimes android can still paste the last copied item even after clipboard clear. Delete all the clipboard, even the last item so nothing can paste" | "I pressed optimize and it didn't delete any of the clipboard at all. I want the clipboard completely erased" (so: the pinned ones too)
+- [ ] R68-1 make it happen on an Android 10 emulator with Optimized 1.1 and alpha43: what is still there after the press (strip, panel, file, Android's own clipboard)
+- [ ] R68-2 the Optimized app can ask this keyboard to erase every copy (memory, file, pinned ones, the box on the strip) and gets a true answer; nobody else can; an ordinary copy or a password manager emptying Android's clipboard never wipes the history
+- [ ] R68-3 the strip no longer offers a copy that is gone from Android's clipboard
+- [ ] R68-4 fresh review, every finding checked in the code before any fix
+- [ ] R68-5 release check against alpha43 (start, typing, memory, battery), release, record
