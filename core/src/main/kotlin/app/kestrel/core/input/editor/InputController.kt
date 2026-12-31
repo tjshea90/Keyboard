@@ -227,7 +227,6 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         }
         if (selStart < 0) {                                           // the first reports after an unknown state are the truth (and the text may have changed with them)
             keepTight = -1; autoTrailAt = -1; typedTail = ""
-            if (adopt > 0) adopt--
             selStart = newSelStart; selEnd = newSelEnd; refresh()
             if (composing != null && candStart < 0) composing = null                // the editor no longer shows the word being tapped
             lastGlide?.let { g -> if (!before.endsWith(g.text) || selStart != selEnd) lastGlide = null }
