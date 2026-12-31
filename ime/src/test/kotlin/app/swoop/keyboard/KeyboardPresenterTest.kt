@@ -1438,7 +1438,7 @@ class KeyboardPresenterTest {
 
     @Test fun typingKeepsTranslatingOnAndAfterTheQuietTimeItGoesOffWithAWord() {
         val r = Rig(); val msgs = ArrayList<String>(); r.presenter.onTranslateMessage = { msgs.add(it) }; r.presenter.startInput(boxInfo())
-        val quiet = app.kestrel.core.translate.TranslateFlow.IDLE_OFF_MS
+        val quiet = 10 * 60_000L
         tool(r); assertTrue(r.view.translateOn); msgs.clear()
         repeat(3) { pass(quiet - 10_000); r.tapLetter("a"); assertTrue("he is typing", r.view.translateOn) }
         pass(quiet + 1_000); r.tapLetter("a")

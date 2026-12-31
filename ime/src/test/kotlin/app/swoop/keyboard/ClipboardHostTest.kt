@@ -223,7 +223,7 @@ class ClipboardHostTest {
         val h = host(); saved.delete(); val wall = File(app.filesDir, "clipboard.txt.tmp"); wall.delete(); wall.mkdirs(); File(wall, "x").writeText("x")          // nothing can be written there
         copy("not saved"); assertTrue(h.capture()); idleDisk(); assertFalse(saved.exists())
         wall.deleteRecursively()
-        val again = reopened(); assertTrue("the copy is still new to it", again.capture()); assertEquals("not saved", again.store.items().first().text)
+        val again = reopened(); assertTrue("the copy is still new to it", again.capture()); assertEquals("not saved", again.store.items.first().text)
         until("saved now") { saved.isFile && saved.readText().contains("not saved") }; idleDisk()
         assertFalse("and known after the next start", reopened().capture())
     }
@@ -232,7 +232,7 @@ class ClipboardHostTest {
     @Test fun aCopyPastItsHourLeavesTheFileWhenTheKeyboardHides() {
         val h = host(); copy("one hour only"); h.capture(); until("saved") { saved.isFile && saved.readText().contains("one hour only") }; idleDisk()
         val at = saved.lastModified(); h.tidy(); idleDisk(); assertEquals("nothing to do: nothing written", at, saved.lastModified())
-        offset = 30L * 24 * 60 * 60 * 1000; h.store.items(); h.tidy()
+        offset = 30L * 24 * 60 * 60 * 1000; h.store.items; h.tidy()
         until("gone from the file") { !saved.exists() || !saved.readText().contains("one hour only") }
     }
 }
