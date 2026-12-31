@@ -96,6 +96,24 @@ class R69Lab {
         pool.shutdown()
     }
 
+    /** F25, arm C: "Fix the word before" as the app does it (the real session on a fake editor, nothing learned): swipes that follow one another in a sentence, the word before judged once the next one stands. */
+    @Test fun wordBefore() {
+        on(); val chains = ArrayList<ArrayList<RealSwipeEval.Item>>(); var last: RealSwipeEval.Item? = null
+        for (it in lab.items().groupBy { it.session }.values.flatMap { l -> l.sortedBy { it.time } }) { val b = last; if (b != null && b.session == it.session && it.prev != null && b.word.lowercase() == it.prev && (it.prev2 == null || it.prev2 == b.prev)) chains.last().add(it) else chains.add(arrayListOf(it)); last = it }
+        chains.removeAll { it.size < 2 }
+        for ((hi, h) in hands.withIndex()) {
+            val keys = R65HandLab.keysOf(base, h); val pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors()); val es = ThreadLocal.withInitial { engine(keys) }
+            val rs = chains.mapIndexed { ci, ch -> pool.submit(Callable { val e = es.get(); val rig = app.kestrel.core.input.editor.Rig("", noLearn = true); val s = GlideSession(rig.c, { e }, { 1L }); s.reviseBefore = true
+                val first = ArrayList<Boolean>(); fun right(w: String?, it: RealSwipeEval.Item) = w != null && String(GlideLetters.keyOf(w)) == it.key; val n = IntArray(3)
+                for ((i, it) in ch.withIndex()) { val (xs, ys) = R65HandLab.lay(it.xs, it.ys, base, h, Random(7919L * hi + 1000L * ci + i)); val (p2, p1) = s.context(); s.glideLifted(); var r: GlideResult? = null; e.decode(xs, ys, xs.size, p1, p2, it.ts) { r = it }
+                    s.onDecoded(r!!, p1, p2); rig.sync(); val ws = rig.text.trim().split(' '); first.add(right(r!!.candidates.firstOrNull()?.text, it)); if (r!!.candidates.isEmpty()) break
+                    if (i > 0 && ws.size >= 2) { val now = right(ws[ws.size - 2], ch[i - 1]); n[0]++; if (now && !first[i - 1]) n[1]++; if (!now && first[i - 1]) n[2]++ } }
+                n }) }.map { it.get() }
+            pool.shutdown(); val n = rs.sumOf { it[0] }; val up = rs.sumOf { it[1] }; val down = rs.sumOf { it[2] }
+            println("R60 ${h.name} | word before fixed by the next: judged $n, mended $up, spoiled $down (%+.2f points)".format(100.0 * (up - down) / n))
+        }
+    }
+
     /** F25: where the right word gets lost: how often it is among the first 5, 12, 40, 80, 120, 200 and 400 of the search, and what a wider pool for the network is worth (arm A) or another gate (arm D). */
     @Test fun lost() {
         on(); val its = lab.items(); val lex = GlideEval.loadLexicon()
