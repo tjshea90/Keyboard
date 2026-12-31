@@ -29,3 +29,19 @@ Four copies, one press in Optimized: Android's clipboard is empty, `clipboard.tx
 - Lab run 30 of tjshea90/Optimizer (branches `lab-results-30-swoop`, `lab-results-30-swoopodd`), both new versions on the Android 10 Go emulator: list, pinned, hidden (sensitive), newest copy, file: all gone after one press, also after a new start, with the process just ended, force-stopped, another keyboard in use, history off. The next copies are kept and offered as always. Another app sending the same order gets no answer. No crash.
 - Fresh review (tjshea90/Optimizer, `docs/REVIEW_1.2.md`): no serious finding. Repaired here: `CopiesReceiver` and `ClipboardHost.eraseAll`/`holdsAny` catch every Throwable (a stranger's oversized extra can't end the process, an order never stays unanswered); a copy replaced by an empty text leaves the strip (list untouched, test in `ClipboardHostTest`).
 - On that code (888b0927): unit suites and lint green (run 53025269764); emulator smoke test green on Android 16 (run 53025260451) and Android 10 (run 53025265148). The Android 16 run before it (53021446494, 54bddfaa) was red because the keyboard window never came up on that emulator, no crash; the repeat on the final code is green, as was alpha43: the emulator, as noted in HANDOFF section 5.
+
+## Release check against alpha43 (2026-12-31, lab runs 32 and 33 of tjshea90/Optimizer, parts `swoopcost`; Android 10 Go emulator, both versions in turns, 19 cold starts and 20 openings each)
+| middle value | alpha43 | alpha44 |
+| :- | -: | -: |
+| cold start until the keyboard is shown | 1487 ms | 1428 ms |
+| processor time of a cold start | 2880 ms | 2800 ms |
+| opening it again | 542 ms | 546 ms |
+| processor time of five openings | 650 ms | 630 ms |
+| half a minute of rest | 10 ms | 10 ms |
+| memory (PSS) after a cold start, run 33 | 69.6 MB | 71.6 MB |
+| the same, run 32 | 69.3 MB | 67.8 MB |
+
+Memory goes up in one run and down in the other; both together: 0.5 MB more, which chance alone gives in more than half of such comparisons (the starts of one version differ by 11 MB among themselves). The change holds nothing new in memory.
+Typing, gliding, the panel and the strip: the code of `core` and `input` is untouched, the smoke test (typing, glide, symbols, floating, night mode, keyboard list) is green on Android 10 and 16.
+Nothing new runs by itself: no service, timer, wake lock or listener; the receiver is woken only by an order from Optimized.
+Not tested: the owner's tablet; his phone (he uses Swoop on the tablet only).
