@@ -296,6 +296,17 @@ class KeyboardRootTest {
         val t = SystemClock.uptimeMillis(); r.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x + ox, y + r.panelRect().top + r.grip.height, 0)); r.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_UP, x + ox, y + r.panelRect().top + r.grip.height, 0))
         assertEquals(listOf("q"), got)
         val reg = r.touchRegion(); assertTrue(reg.contains(r.panelRect().centerX(), r.panelRect().centerY())); assertFalse("the left side belongs to the app", reg.contains(10, r.panelRect().centerY()))
+        // R69: the margin right beside the keys is the keys' own, and Android is told so
+        assertTrue("the margin takes touches", reg.contains((r.panelRect().left - 10 * dp).toInt(), r.panelRect().centerY()))
+        assertFalse("not beside the bar", reg.contains((r.panelRect().left - 10 * dp).toInt(), r.panelRect().top + 1))
+        assertFalse("not further away", reg.contains((r.panelRect().left - 40 * dp).toInt(), r.panelRect().centerY()))
+    }
+
+    @Test fun bothMarginsOfASqueezedKeyboardTakeTouchesAndAFullOneHasNone() {      // R69
+        val (r, _) = root { it.putInt(Prefs.DOCK_FRAC, 600); it.putInt(Prefs.DOCK_X, 500) }
+        val p = r.panelRect(); val reg = r.touchRegion()
+        assertTrue(reg.contains((p.left - 5 * dp).toInt(), p.centerY())); assertTrue(reg.contains((p.right + 5 * dp).toInt(), p.centerY()))
+        val (f, _) = root { }; assertEquals("the whole keyboard and nothing more", f.panelRect(), f.touchRegion().bounds)
     }
 
     @Test fun aPinchCutOffByTheKeyboardClosingDoesNotSwallowTheNextGesture() {          // R67

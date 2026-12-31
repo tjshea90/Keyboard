@@ -480,11 +480,12 @@ class KeyboardRoot(context: Context) : FrameLayout(context), GripBar.Host {
 
     private fun cornerSize() = (CORNER_DP * d).toInt()
 
-    /** What a touch may take while the keyboard floats: the panel and the four corner grab squares; the rest of the window is the app's. */
+    /** What a touch may take: the panel; while the keyboard floats the four corner grab squares too; while it is squeezed the margins beside its keys ([keyMargin]). The rest of the window is the app's. */
     fun touchRegion(): Region {
         val r = panelRect(); val z = cornerSize()
         val reg = Region(r)
         if (floating) for (corner in 0..3) reg.op(cornerSquare(corner, r, z), Region.Op.UNION)
+        else if (hasKeyMargins()) { reg.op(keyMargin(true, r), Region.Op.UNION); reg.op(keyMargin(false, r), Region.Op.UNION) }          // (R69: Android was never told about them, so a touch there went to the app behind; an empty one adds nothing)
         return reg
     }
 
@@ -621,10 +622,15 @@ class KeyboardRoot(context: Context) : FrameLayout(context), GripBar.Host {
      */
     private var marginTouch = false; private var marginDx = 0f; private var marginDy = 0f
     private fun inKeyMargin(x: Float, y: Float): Boolean {
-        if (floating || !squeezed || previewOnly || previewing || resizeCorner >= 0 || clipboard.isOpen || keys.width <= 0) return false
-        val p = panelRect(); if (y < p.top + grip.height || y >= p.bottom) return false
-        val m = EDGE_MARGIN_DP * d
-        return (p.left > 0 && x >= p.left - m && x < p.left) || (p.right < width && x >= p.right && x < p.right + m)
+        if (!hasKeyMargins()) return false
+        val p = panelRect(); val xi = Math.floor(x.toDouble()).toInt(); val yi = Math.floor(y.toDouble()).toInt()
+        return keyMargin(true, p).contains(xi, yi) || keyMargin(false, p).contains(xi, yi)
+    }
+    private fun hasKeyMargins() = !floating && squeezed && !previewOnly && !previewing && resizeCorner < 0 && !clipboard.isOpen && keys.width > 0
+    /** The strip beside the keys of the panel at [p], left or right of it, no further than the screen: empty when the panel touches that edge. */
+    private fun keyMargin(left: Boolean, p: Rect): Rect {
+        val m = (EDGE_MARGIN_DP * d).toInt(); val top = p.top + grip.height
+        return if (left) Rect(Math.max(0, p.left - m), top, p.left, p.bottom) else Rect(p.right, top, Math.max(p.right, Math.min(width, p.right + m)), p.bottom)
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
