@@ -96,6 +96,19 @@ class R69Lab {
         pool.shutdown()
     }
 
+    /** What the start of a sentence costs with learned starts, and what a letter key costs with the words before it read again: one thread, milliseconds and nanoseconds. Compare two versions on one quiet machine. */
+    @Test fun time() {
+        on(); val its = lab.items().take(1200); val keys = R65HandLab.keysOf(base, hands[1]); val e = engine(keys)
+        for (se in EvalCorpus.sentences) for ((i, w) in se.withIndex()) { e.learn(se.getOrNull(i - 1), w, 1f, se.getOrNull(i - 2)); if (i == 0) e.learnStart(w) }
+        val d = GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp)); d.personal = e.personalForTest(); val real = GlideTyping::class.java.getDeclaredField("main").let { it.isAccessible = true; it.get(e) as GlideLexicon }
+        val laid = its.mapIndexed { i, it -> R65HandLab.lay(it.xs, it.ys, base, hands[1], Random(i.toLong())) }
+        fun pass(start: Boolean): Double { val t = System.nanoTime(); for ((xs, ys) in laid) d.decode(xs, ys, xs.size, listOf(real), null, 40, null, sentenceStart = start); return (System.nanoTime() - t) / 1e6 / laid.size }
+        repeat(2) { pass(true); pass(false) }; val a = (0 until 5).map { pass(true) }.sorted()[2]; val b = (0 until 5).map { pass(false) }.sorted()[2]
+        val c = app.kestrel.core.input.editor.Rig("I told you before, that we would be there soon ").c; var x = 0; fun keysPass(): Double { val t = System.nanoTime(); for (i in 0 until 200_000) x += c.previousTwo().second!!.length; return (System.nanoTime() - t) / 200_000.0 }
+        repeat(5) { keysPass() }; val k = (0 until 5).map { keysPass() }.sorted()[2]
+        println("R60 time | glide at a sentence start %.3f ms, elsewhere %.3f ms; the two words before %.0f ns (%d)".format(a, b, k, x % 10))
+    }
+
     /** F25, arm C: "Fix the word before" as the app does it (the real session on a fake editor, nothing learned): swipes that follow one another in a sentence, the word before judged once the next one stands. */
     @Test fun wordBefore() {
         on(); val chains = ArrayList<ArrayList<RealSwipeEval.Item>>(); var last: RealSwipeEval.Item? = null
