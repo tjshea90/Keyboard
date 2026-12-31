@@ -221,7 +221,13 @@ class PersonalModel(private val capWords: Int = 6000, private val capPairs: Int 
         if (caseEntries > capCases) trimCases()
         startTotal = 0f; for (v in starts.values) startTotal += v
         if (starts.size > CAP_STARTS) trimStarts()
-        if (confusions.size > capConfusions) { val cut = confusions.values.sorted()[confusions.size - capConfusions]; val it = confusions.entries.iterator(); while (it.hasNext() && confusions.size > capConfusions) { val e = it.next(); if (e.value < cut) it.remove() } }
+        if (confusions.size > capConfusions) {
+            val cut = confusions.values.sorted()[confusions.size - capConfusions]
+            confusions.values.removeAll { it < cut }
+            // R69: ties at the cut used to stay and the table grew past its cap; drop only as many of them as are still too many (never all of them)
+            val it = confusions.values.iterator()
+            while (confusions.size > capConfusions && it.hasNext()) if (it.next() <= cut) it.remove()
+        }
         if (total > DECAY_AT) decay()
     }
 
@@ -396,6 +402,8 @@ class PersonalModel(private val capWords: Int = 6000, private val capPairs: Int 
         /** Numbers in the file are always written with a dot, whatever the tablet's language is (a comma would make the file unreadable, and an exported one unportable). */
         internal fun f2(v: Float): String = fixed(v, 100L, "%.2f")
         internal fun f3(v: Float): String = fixed(v, 1000L, "%.3f")
+        /** R69: one decimal, for the touch points of the training file. */
+        internal fun f1(v: Float): String = fixed(v, 10L, "%.1f")
 
         /**
          * R54: the same text String.format gives, without its pattern parsing (the file holds thousands of numbers and is written often). A float times 100 or 1000 is exact as a double, so rounding

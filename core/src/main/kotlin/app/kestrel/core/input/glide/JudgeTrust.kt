@@ -76,7 +76,7 @@ class JudgeTrust {
     }
 
     @Synchronized fun set(prior: Float, net: Float, lessons: Float = 0f, edge: Float = 0f) {
-        if (prior.isNaN() || net.isNaN() || edge.isNaN()) return
+        if (prior.isNaN() || net.isNaN() || lessons.isNaN() || edge.isNaN()) return
         this.prior = prior.coerceIn(PRIOR_MIN, PRIOR_MAX); this.net = net.coerceIn(0f, NET_MAX); this.lessons = lessons.coerceIn(0f, 1e6f)
         this.edge = edge.coerceIn(-EDGE_CAP, EDGE_CAP); inUse = this.edge >= EDGE_ON
     }

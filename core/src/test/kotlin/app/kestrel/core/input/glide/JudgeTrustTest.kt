@@ -85,4 +85,10 @@ class JudgeTrustTest {
         repeat(500) { val l = listOf(c("ave", -10f, -11f), c("and", -10.4f, -4f)); val (out, j) = t.judge(l, null, 2f); t.teach(j!!, out[0].text, JudgeTrust.KEEP) }
         assertTrue(!t.inUse)
     }
+
+    @Test fun aLessonCountThatIsNoNumberIsRefused() {
+        val t = JudgeTrust()
+        t.set(1.5f, 1.5f, Float.NaN)
+        assertTrue(t.isDefault); assertEquals(0f, t.lessons, 0f)
+    }
 }

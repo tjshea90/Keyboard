@@ -81,7 +81,7 @@ class GlidePractice(prompts: List<String> = WORDS) {
         /** R36: the Glide training file (longer, with the context words and the page of every glide). */
         const val MAGIC2 = "SWOOP-GLIDE-PRACTICE 2"
 
-        private fun fmt(v: Float): String = if (v == Math.rint(v.toDouble()).toFloat()) v.toInt().toString() else "%.1f".format(java.util.Locale.US, v)
+        private fun fmt(v: Float): String = if (v == Math.rint(v.toDouble()).toFloat()) v.toInt().toString() else PersonalModel.f1(v)
 
         /** The file written by [serialize]; null when the header is not one. A damaged or cut-off line is skipped, the complete ones are kept. */
         fun parse(text: String?): Parsed? {

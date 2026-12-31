@@ -271,4 +271,11 @@ class PersonalModelTest {
         val m = PersonalModel(); m.add(null, "ave", 1f); m.add(null, "ave", 1f)
         assertTrue(m.recentMass("ave", 1e9) > 0.0); m.unlearn(null, "ave", 5f); assertEquals(0.0, m.recentMass("ave", 1e9), 0.0); assertEquals(0.0, m.unigramMass("ave", 1e9), 0.0)
     }
+
+    @Test fun anImportOfEquallyWeightedCorrectionsStopsAtTheCap() {
+        val mine = PersonalModel(capConfusions = 10); val other = PersonalModel(capConfusions = 10)
+        for (c in 'a'..'h') { mine.addConfusion("mine$c", "word$c"); other.addConfusion("your$c", "word$c") }
+        mine.mergeFrom(other)
+        assertEquals("R69: all tie, only the surplus goes", 10, mine.confusionCount)
+    }
 }

@@ -110,4 +110,11 @@ class EmailBookTest {
         val b = EmailBook(); b.learn("tj@outlook.com"); b.learn("tj@outlook.com")
         assertEquals(listOf("tj@outlook.com", "tj@gmail.com", "tj@proton.me"), b.suggest("tj@"))
     }
+
+    @Test fun aCapitalWhoseLowerCaseIsLongerDoesNotBreakTheSuggestions() {
+        val b = EmailBook()
+        assertTrue(b.suggest("İİ@").isEmpty())      // R69: the "@" of the lower-case copy is past the end of the typed text
+        assertTrue(b.suggest("İ@gm").isEmpty())
+        assertEquals("Bob@gmail.com", b.suggest("Bob@gm").first())
+    }
 }

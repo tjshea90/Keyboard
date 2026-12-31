@@ -55,8 +55,9 @@ class EmailBook(private val cap: Int = CAP) {
         val out = ArrayList<String>(max)
         for (e in ranked()) { if (out.size >= max) break; if (e.address != t && e.address.startsWith(t)) out.add(e.address) }
         val at = t.indexOf('@')
-        if (out.size < max && at > 0 && t.indexOf('@', at + 1) < 0) {
-            val local = raw.substring(0, at); val domPart = t.substring(at + 1)
+        val cut = raw.indexOf('@')   // R69: the lower-case copy can be longer ("İ"), so the typed text is cut at its own "@"
+        if (out.size < max && cut > 0 && t.indexOf('@', at + 1) < 0) {
+            val local = raw.substring(0, cut); val domPart = t.substring(at + 1)
             if (LOCAL.matches(local.lowercase())) {
                 for (d in domains()) {
                     if (out.size >= max) break
