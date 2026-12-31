@@ -258,6 +258,24 @@ class KeyboardRootTest {
         two(r, MotionEvent.ACTION_POINTER_UP, 1, 200f * dp, y, 206f * dp, y)
     }
 
+    @Test fun theFingerLeftOverFromAPinchDoesNotPressFullSize() {          // R69
+        val (r, c) = root(); val p = r.panelRect(); val y = p.top + r.grip.top + r.grip.height / 2f
+        two(r, MotionEvent.ACTION_DOWN, 0, 40f * dp, y, 40f * dp, y)
+        two(r, MotionEvent.ACTION_POINTER_DOWN, 1, 40f * dp, y, 372f * dp, y)
+        two(r, MotionEvent.ACTION_MOVE, 0, 120f * dp, y, 290f * dp, y)
+        two(r, MotionEvent.ACTION_POINTER_UP, 0, 120f * dp, y, 290f * dp, y)
+        val width = r.panelRect().width(); val saved = Settings(app).dockFrac; val changes = c.geometry
+        assertTrue(r.squeezed); assertEquals(saved, Math.round(width * 1000f / sw))
+        val (gx, gy) = gripCentre(r)                                        // the other finger rests over the "Full size" pill, then lifts
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 1; toolType = MotionEvent.TOOL_TYPE_FINGER })
+        val coords = arrayOf(MotionEvent.PointerCoords().apply { x = gx; this.y = gy })
+        val t = SystemClock.uptimeMillis()
+        for (a in intArrayOf(MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP)) { r.dispatchTouchEvent(MotionEvent.obtain(t, t, a, 1, props, coords, 0, 0, 1f, 1f, 0, 0, 0, 0)); layout(r) }
+        assertEquals("the pinched width stays", width, r.panelRect().width()); assertEquals("saved once", changes, c.geometry); assertEquals(saved, Settings(app).dockFrac)
+        val (x2, y2) = gripCentre(r); touch(r, MotionEvent.ACTION_DOWN, x2, y2); touch(r, MotionEvent.ACTION_UP, x2, y2)
+        assertFalse("a new tap on the pill still restores", r.squeezed)
+    }
+
     @Test fun aSqueezedKeyboardSlidesLeftAndRightWithTheBarAndDoubleTapMakesItFullWidthAgain() {
         val (r, _) = root { it.putInt(Prefs.DOCK_FRAC, 700); it.putInt(Prefs.DOCK_X, 0) }
         assertTrue(r.squeezed); assertEquals(0, r.panelRect().left)

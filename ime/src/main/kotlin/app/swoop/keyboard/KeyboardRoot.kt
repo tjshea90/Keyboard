@@ -161,10 +161,11 @@ class GripBar(context: Context) : View(context) {
             if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && e.pointerCount == 2) {
                 handler.removeCallbacks(longPress); mode = 3; pinchStart = Math.max(pinchDistance(e), 1f); moved = true; host?.gripPinchStart(); return true
             }
+            if (mode == 5) return true      // R69: the finger left over from a pinch does nothing more (its lift used to press "Full size"); the next ACTION_DOWN ends this
             if (mode == 3) {
                 when (e.actionMasked) {
                     MotionEvent.ACTION_MOVE -> if (e.pointerCount >= 2) host?.gripPinch(pinchDistance(e) / pinchStart)
-                    MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { host?.gripSqueezeEnd(); mode = 0; moved = false; dragging = false }
+                    MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { host?.gripSqueezeEnd(); mode = if (e.actionMasked == MotionEvent.ACTION_POINTER_UP) 5 else 0; moved = false; dragging = false }
                 }
                 return true
             }
