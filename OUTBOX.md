@@ -2179,3 +2179,7 @@
 > - Leave Swoop out of any cleaner or battery-saver app. When Android 10 force-stops a keyboard, it picks another one by itself, and Swoop can't prevent that.
 > - If it happens again, go to Settings → Help → Diagnostics → Copy **before** pressing clear, and send me the text. It should help show whether Swoop crashed, was shut down or was switched.
 <!-- sha:de5e037e17a1 -->
+
+## 2026-12-31T23:48:41Z
+> The release build, both emulator checks and the daily simulation are running on GitHub. I'll record the release and write the full report once they finish.
+<!-- sha:d500905991f1 -->
