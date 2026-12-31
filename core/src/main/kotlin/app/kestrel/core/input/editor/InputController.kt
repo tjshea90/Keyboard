@@ -242,16 +242,24 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         if (composing != null) ed.finishComposing()
         stats.foreignReports++
         val glide = lastGlide; val wasAt = selStart
+        val unfinished = if (typedTail.isEmpty()) null else typedWord(); val (u2, u1) = if (unfinished != null) contextBefore(unfinished) else null to null
         composing = null; lastGlide = null; keepTight = -1; autoTrailAt = -1; swapAt = -1; typedTail = ""; autoCapAt = -1; keepAsTyped = null; forgetErased()
         clearPending("c3")
         selStart = newSelStart; selEnd = newSelEnd
         refresh()
+        lost = if (unfinished != null && before.isEmpty() && after.isEmpty() && newSelStart == newSelEnd) LostWord(unfinished, u1, u2) else null
         // An address bar (Chrome, Brave, ...) completes what was typed INLINE: it appends the rest of a likely address after the cursor and selects it, which is a report we did not predict. The glided word is still
         // right before where the selection starts, so it stays the last glide (a tap in the strip can still replace it); only a selection or a move that starts somewhere else forgets it.
         if (glide != null && wasAt >= 0 && newSelStart == wasAt && before.endsWith(glide.text)) lastGlide = glide
         autoCaps()                                                  // the cursor stands somewhere else now: a sentence start asks for a capital, the middle of a sentence does not
         return false
     }
+
+    /** R69: a word typed key by key that nothing had ended yet when the app emptied the box, with the words before it. */
+    class LostWord(val word: String, val prev: String?, val prev2: String?)
+    private var lost: LostWord? = null
+    /** R69: the last word of a message sent with the app's own Send button (the box was emptied behind it), once; null when the last foreign report was anything else. */
+    fun takeLostWord(): LostWord? { val l = lost; lost = null; return l }
 
     /**
      * R40-3 (owner 2026-11-28: "i delete half the word and press the correct word which is suggested, but it leaves the half typed word and simply adds the correct word to it"). The editor reports, with the selection, the

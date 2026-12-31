@@ -40,7 +40,7 @@ class TypingLearner(
     private var erasedAt = 0L
     private var retypeLetters = 0
 
-    private fun active(): Boolean { val f = controller.field; return f.learningAllowed && (f.kind == FieldKind.TEXT || f.kind == FieldKind.SEARCH) }
+    private fun active(): Boolean { val f = controller.field; return f.learningAllowed && (f.kind == FieldKind.TEXT || f.kind == FieldKind.SEARCH || f.kind == FieldKind.OMNIBOX) }          // (R69: a search typed into the browser's box too, as glided ones were; its addresses are kept out by [inAddress])
 
     /** R51: the typing check records here (it is on, and the field is not a password): a private tab included, learning or not. */
     private fun diary(): Boolean = log() != null && controller.field.diaryAllowed
@@ -63,8 +63,8 @@ class TypingLearner(
             return
         }
         when (key) {
-            is Key.Ch -> if (isWordChar(key.text)) { if (erased != null) retypeLetters++ } else finishWord(g, fix)
-            Key.Go -> finishWord(g, fix)
+            is Key.Ch -> if (isWordChar(key.text)) { if (erased != null) retypeLetters++ } else finishWord(g, fix, key.text)
+            Key.Go -> finishWord(g, fix, "")
             Key.Backspace -> takeBackCheck(g)
             else -> {}
         }
@@ -88,7 +88,7 @@ class TypingLearner(
         }
         g.learnFix(true)                                                                                        // (R18d: this person takes fixes back: the keyboard gets stricter)
         val l = last
-        if (l != null && l.word == fix.word.lowercase()) g.unlearnWord(l.prev, l.word, l.weight + 1f, l.prev2)   // the fix and what it earned go
+        if (l != null && l.word == fix.word.lowercase()) g.unlearnWord(l.prev, l.word, l.weight + 1f, l.prev2, typed = true)   // the fix and what it earned go
         g.learnWord(l?.prev, fix.typed, 2f, l?.prev2)                                                           // what was typed is the person's word: twice, so it is never "fixed" again
         g.stats.onAutoCorrectUndone()
         fixGone = fix; fixDone = l; last = null; erased = null
@@ -116,7 +116,7 @@ class TypingLearner(
             else l.record(lw, TypingLog.How.TAP, TypingLog.Kind.TAP_PICKED, if (typed != null && mine && !lw.startsWith(typed.lowercase())) typed else null)
         }
         if (g == null || !active()) return true
-        if (atStart) g.learnStart(word)
+        if (atStart && startsCount()) g.learnStart(word)
         g.stats.onSuggestionPicked()
         val w = word.lowercase()
         val fixed = typed != null && mine && !w.startsWith(typed.lowercase())          // it replaced a typo the person typed (R23b: not letters that were pasted), it did not finish the word
@@ -138,7 +138,7 @@ class TypingLearner(
         if (!active()) return
         g.stats.onSuggestionPicked()
         val slip = similar(o, n)
-        if (slip) g.unlearnWord(prev, o, 1f, prev2)
+        if (slip) g.unlearnWord(prev, o, 1f, prev2, typed = true)
         g.learnWord(prev, n, 2f, prev2, if (slip) o else null, 2f)
         last = null; erased = null
     }
@@ -146,14 +146,35 @@ class TypingLearner(
     /** The cursor moved, the field changed or the keyboard closed: nothing here may still refer to the old text. */
     fun settle() { fixGone = null; fixDone = null; last = null; erased = null; numberRun.setLength(0); numberSkip = false }
 
-    private fun finishWord(g: GlideTyping, fix: String?) {
+    /** What people begin SENTENCES with is learned; an address box holds none. */
+    private fun startsCount() = controller.field.kind != FieldKind.OMNIBOX
+
+    /**
+     * R69: the word [typed] before the cursor (null: none) that the key [ender] ends is a piece of an address, not a word of the person's: an @ or / (or the .com key) comes right behind it, or one of . / @ \ : _ stands
+     * right before it. What the earlier pieces of the same run (back to the last space) had taught is taken back then; a word before the run is never touched. Unsure cases ("and/or") teach nothing, which costs nothing.
+     */
+    private fun inAddress(g: GlideTyping, typed: String?, ender: String): Boolean {
+        val b = controller.before
+        val lead = if (typed != null && b.endsWith(typed)) b.getOrNull(b.length - typed.length - 1) else null
+        if (!(ender == "@" || ender == "/" || (ender.length > 1 && ender[0] == '.') || (lead != null && lead in ADDRESS_LEADS))) return false
+        val at = controller.selStart
+        if (at >= 0) {
+            var run = b.length; while (run > 0 && !b[run - 1].isWhitespace()) run--
+            val from = at - (b.length - run)
+            while (true) { val l = last ?: break; if (l.at < from || l.at >= at) break; g.unlearnWord(l.prev, l.word, l.weight, l.prev2, typed = true); done.removeAt(done.size - 1) }
+        }
+        return true
+    }
+
+    private fun finishWord(g: GlideTyping, fix: String?, ender: String) {
         fixGone = null; fixDone = null
-        val typed = controller.wordBeforeCursor() ?: run { return }
+        val typed = controller.wordBeforeCursor() ?: run { if (ender == "/" || ender == "@") inAddress(g, null, ender); return }
         // R23b (owner: "never at any time allow the keyboard to learn and save anything from the clipboard"): only a word typed here, key by key, is ever learned - not one that was pasted, put in by an app, or only stands before the cursor
         if (controller.typedWord() != typed) return
         val (p2, p1) = controller.contextBefore(typed)
         val realFix = fix?.takeIf { !it.equals(typed, ignoreCase = true) }      // ("i" -> "I" only changes the capital: not a correction)
         logTyped(typed, realFix)
+        if (inAddress(g, typed, ender)) { erased = null; return }
         var word = (realFix ?: typed).lowercase()
         var weight = 1f
         var guessed: String? = null
@@ -166,8 +187,44 @@ class TypingLearner(
         g.learnWord(p1, word, weight, p2, guessed, if (weight > 1f) 2f else 1f)
         last = Done(word, p1, p2, weight, controller.selStart - typed.length)
         val head = controller.before.takeIf { it.endsWith(typed) }?.dropLast(typed.length)
-        if (head != null && InputController.startsSentence(head, controller.selStart - typed.length)) g.learnStart(word)      // (R18d: what this person begins sentences with)
+        if (head != null && startsCount() && InputController.startsSentence(head, controller.selStart - typed.length)) g.learnStart(word)      // (R18d: what this person begins sentences with)
         learnCaseOf(g, typed, fix)
+    }
+
+    /** R69: a tapped word that a glide is about to end (a glide brings its own space, so no key ever told [finishWord] about it), as it stands before the glide's word goes in. */
+    class Tapped internal constructor(internal val word: String, internal val prev: String?, internal val prev2: String?, internal val at: Int, internal val starts: Boolean, internal val cased: String?)
+
+    /**
+     * R69 (owner 2026-12-31: "Investigate if the keyboard glide typing word prediction learning from actual typed words by the user can be improved"): call before the glide's word goes in; [glideEnded] with the answer once it
+     * is in. Null when there is nothing to learn: learning is off, no word typed key by key stands there, it is one letter (a thumb that slipped on its way to the glide looks the same), [fixWaiting] (the strip held a fix for
+     * it: probably a slip), or it is a piece of an address.
+     */
+    fun beforeGlide(fixWaiting: Boolean = false): Tapped? {
+        val g = engine() ?: return null
+        if (!active()) return null
+        val typed = controller.wordBeforeCursor() ?: return null
+        if (typed.length < 2 || fixWaiting || controller.typedWord() != typed || inAddress(g, typed, " ")) return null
+        val (p2, p1) = controller.contextBefore(typed)
+        val at = controller.selStart - typed.length
+        val head = controller.before.dropLast(typed.length)
+        return Tapped(typed.lowercase(), p1, p2, if (controller.selStart >= 0) at else -1, startsCount() && InputController.startsSentence(head, at), typed.takeIf { caseCounts(it) })
+    }
+
+    /** The glide after [t] is in the text: [t] is learned like a word a space ended. */
+    fun glideEnded(t: Tapped) {
+        val g = engine() ?: return
+        fixGone = null; fixDone = null; erased = null
+        g.learnWord(t.prev, t.word, 1f, t.prev2)
+        last = Done(t.word, t.prev, t.prev2, 1f, t.at)
+        if (t.starts) g.learnStart(t.word)
+        t.cased?.let { g.learnCase(it) }
+    }
+
+    /** R69: the box was emptied by the app while [l] was still being typed (its own Send button): every chat message has a last word. Only a word the keyboard knows, and only in a text box: the box may also have been cleared by a Cancel. */
+    fun boxEmptied(l: InputController.LostWord) {
+        val g = engine() ?: return
+        if (!active() || controller.field.kind != FieldKind.TEXT || l.word.length < 2 || !g.knows(l.word)) return
+        g.learnWord(l.prev, l.word.lowercase(), 1f, l.prev2)
     }
 
     /**
@@ -218,15 +275,16 @@ class TypingLearner(
      * R18b: how the person writes this word INSIDE a sentence: with a capital (a name, a place, iPhone) or small. A capital at the start of a sentence says nothing, the keyboard's own capital ([fix] set) says nothing,
      * and a word shouted in capitals is not a habit.
      */
-    private fun learnCaseOf(g: GlideTyping, typed: String, fix: String?) {
-        if (fix != null || controller.shift == ShiftState.LOCK) return
-        if (controller.capitalWasAutomatic(typed)) return                     // R62: the keyboard's own Shift gave it the capital (a wrong one, in the middle of a sentence): not the person's habit
-        if (typed.length > 4 && typed == typed.uppercase()) return
+    private fun learnCaseOf(g: GlideTyping, typed: String, fix: String?) { if (fix == null && caseCounts(typed)) g.learnCase(typed) }
+
+    private fun caseCounts(typed: String): Boolean {
+        if (controller.shift == ShiftState.LOCK) return false
+        if (controller.capitalWasAutomatic(typed)) return false               // R62: the keyboard's own Shift gave it the capital (a wrong one, in the middle of a sentence): not the person's habit
+        if (typed.length > 4 && typed == typed.uppercase()) return false
         val b = controller.before
-        if (!b.endsWith(typed)) return
+        if (!b.endsWith(typed)) return false
         val head = b.dropLast(typed.length)
-        if (InputController.startsSentence(head, controller.selStart - typed.length)) return
-        g.learnCase(typed)
+        return !InputController.startsSentence(head, controller.selStart - typed.length)
     }
 
     /** A Backspace that reaches into the word just finished: the person is taking it back. */
@@ -239,7 +297,7 @@ class TypingLearner(
         val start = core.length - l.word.length
         if (start > 0 && (core[start - 1].isLetter() || core[start - 1] == '\'')) return
         if (l.at >= 0 && controller.selStart >= 0 && controller.selStart - (b.length - start) != l.at) return           // the same letters, but not that word (it stands further back)
-        g.unlearnWord(l.prev, l.word, l.weight, l.prev2)
+        g.unlearnWord(l.prev, l.word, l.weight, l.prev2, typed = true)
         erased = l; erasedAt = now(); retypeLetters = 0; done.removeAt(done.size - 1)
     }
 
@@ -252,7 +310,7 @@ class TypingLearner(
                 val g = engine() ?: return
                 if (!active()) return
                 if (f.typed.equals(f.word, ignoreCase = true)) { g.learnCase(f.word, 2f); return }
-                g.unlearnWord(l?.prev, f.typed, 2f, l?.prev2); g.learnFix(false)
+                g.unlearnWord(l?.prev, f.typed, 2f, l?.prev2, typed = true); g.learnFix(false)
                 if (l != null) { g.learnWord(l.prev, l.word, l.weight, l.prev2); last = l }
                 return
             }
@@ -270,6 +328,8 @@ class TypingLearner(
         /** A word typed this soon after another was erased is taken as what the erased one was meant to be. */
         const val RETYPE_MS = 30_000L
         private const val KEPT = 6
+        /** A word right behind one of these is a piece of an address or a file name. */
+        private const val ADDRESS_LEADS = "./@\\:_"
         private const val NUMBER_JOINERS = ".,:/"
 
         /** Two words are "the same word slipped" when a few letters differ: within a third of the longer word (at least two). */

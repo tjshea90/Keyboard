@@ -374,7 +374,7 @@ class KeyboardPresenter(
         val ours = controller.onSelectionUpdate(newSelStart, newSelEnd, candStart, candEnd)
         if (Diag.enabled) Diag.d("sel report new=$newSelStart/$newSelEnd cand=$candStart/$candEnd ours=$ours believed=${controller.selStart}/${controller.selEnd} composing=${controller.composing != null} lost=${controller.stats.composingLost}")
         view?.setShift(controller.shift)
-        if (!ours) { userMoved = true; if (controller.lastGlide == null) session.settle(); learner.settle(); refreshSuggestions(); if (flow.isOn()) { val t = fieldText(); if (t != null && flow.fieldChanged(t, clock())) translator?.cancel() } }       // the person or the app moved the cursor or changed the text: new word, new guesses
+        if (!ours) { userMoved = true; if (controller.lastGlide == null) session.settle(); controller.takeLostWord()?.let { learner.boxEmptied(it) }; learner.settle(); refreshSuggestions(); if (flow.isOn()) { val t = fieldText(); if (t != null && flow.fieldChanged(t, clock())) translator?.cancel() } }       // the person or the app moved the cursor or changed the text: new word, new guesses
     }
 
     /** The decoder needs the real key positions: known once the keys view has a size (and again when it changes). Cheap when nothing changed. */
@@ -741,7 +741,9 @@ class KeyboardPresenter(
             if (step.cancelled) return@Runnable                                                                       // the field changed or the answer took too long: nothing is put in now
             step.action = {
                 if (controller.composing != null) noFixFor = null                                                   // (R62 review: the glide ends the word being tapped, so a fix taken back on it no longer blocks later words)
+                val tapped = if (practice || res.candidates.isEmpty()) null else learner.beforeGlide(fixWaiting = latest?.let { it.autoCorrect != null && it.typed == controller.composing } == true)       // R69: the word tapped before this glide
                 session.onDecoded(res, p1, p2); view?.setShift(controller.shift)
+                if (controller.lastGlide != null) { tapped?.let { learner.glideEnded(it) }; translateTyped() }
                 if (controller.lastGlide != null) view?.armEraseReach()                                             // R58: the next tap low on L or K may be a thumb that reached for erase
                 if (practice) {                                                                                      // (R34a2: the prompted word's glide, nothing else)
                     val offered = res.candidates.take(3).map { it.text }
