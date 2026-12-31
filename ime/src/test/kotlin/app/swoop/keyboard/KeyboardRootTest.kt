@@ -280,6 +280,29 @@ class KeyboardRootTest {
         val reg = r.touchRegion(); assertTrue(reg.contains(r.panelRect().centerX(), r.panelRect().centerY())); assertFalse("the left side belongs to the app", reg.contains(10, r.panelRect().centerY()))
     }
 
+    @Test fun aPinchCutOffByTheKeyboardClosingDoesNotSwallowTheNextGesture() {          // R67
+        val (r, _) = root(); val p = r.panelRect(); val y = p.top + r.grip.top + r.grip.height / 2f
+        two(r, MotionEvent.ACTION_DOWN, 0, 40f * dp, y, 40f * dp, y)
+        two(r, MotionEvent.ACTION_POINTER_DOWN, 1, 40f * dp, y, 372f * dp, y)
+        two(r, MotionEvent.ACTION_MOVE, 0, 120f * dp, y, 290f * dp, y)
+        r.applySettings(Settings(app)); layout(r)                    // shown again: no lift ever came
+        touch(r, MotionEvent.ACTION_DOWN, p.right - 20 * dp, y)
+        touch(r, MotionEvent.ACTION_MOVE, p.right - 120 * dp, y); touch(r, MotionEvent.ACTION_MOVE, p.right - 160 * dp, y); touch(r, MotionEvent.ACTION_UP, p.right - 160 * dp, y)
+        assertTrue("the arrow drag works: ${r.panelRect()}", r.panelRect().width() < sw - 100 * dp); assertEquals("the left edge stays", 0, r.panelRect().left)
+    }
+
+    @Test fun aCornerDragCutOffByTheKeyboardClosingLetsTheNextTouchReachTheKeys() {          // R67
+        val (r, _) = root(); val (gx, gy) = gripCentre(r); detach(r, gx, gy); touch(r, MotionEvent.ACTION_MOVE, gx, gy - 400f); touch(r, MotionEvent.ACTION_UP, gx, gy - 400f)
+        val (cx, cy) = corner(r, 0)
+        touch(r, MotionEvent.ACTION_DOWN, cx, cy); touch(r, MotionEvent.ACTION_MOVE, cx - 40f, cy - 40f)
+        r.applySettings(Settings(app)); layout(r)                    // shown again: no lift ever came
+        val got = ArrayList<String>(); r.keys.listener = object : KeysView.Listener { override fun onKey(key: app.kestrel.core.input.Key) { (key as? app.kestrel.core.input.Key.Ch)?.let { got.add(it.text) } }; override fun onCursor(steps: Int) {} }
+        var (x, y) = r.keys.centerOf("q")!!
+        var v: View = r.keys; while (v !== r) { x += v.left; y += v.top; v = v.parent as View }
+        touch(r, MotionEvent.ACTION_DOWN, x, y); touch(r, MotionEvent.ACTION_UP, x, y)
+        assertEquals(listOf("q"), got)
+    }
+
     // ------------------------------------------------------------------ R18c: snap back to full size, and a resize without jitter
 
     @Test fun aSqueezedKeyboardShowsTheFullSizePillAndOneTapMakesItFullWidth() {
