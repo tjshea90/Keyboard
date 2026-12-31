@@ -65,7 +65,7 @@ object ConnectionProbe {
             // R25: Data Saver / battery saver / doze / a restricted app: what can make Android refuse a BACKGROUND app (a keyboard is one) the network on purpose
             val f = AndroidLimits.read(context)
             // battery saver and doze count too: on Android's own builds they only make connections time out, but a tablet maker's build can refuse an app's sockets outright while battery saver is on (the owner's tablet, R25c)
-            val blocksNetwork = f.dataSaver == AndroidLimits.DataSaver.ON_NOT_ALLOWED || f.backgroundRestricted || f.standbyBucket == "restricted" || f.batterySaver || f.doze
+            val blocksNetwork = f.limits
             add(ProbeStep("Android limits", !blocksNetwork, 0, f.note()))
         }
         val cal = java.util.Calendar.getInstance(TimeZone.getTimeZone("UTC"))
@@ -104,10 +104,14 @@ object ConnectionProbe {
                 val t = System.currentTimeMillis()
                 try {
                     val raw = Socket()
-                    raw.connect(InetSocketAddress(target, 443), CONNECT_MS)
-                    raw.soTimeout = HANDSHAKE_MS
-                    val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(raw, host, 443, true) as SSLSocket
-                    ssl.use { s -> s.startHandshake(); add(ProbeStep("$who: secure handshake", true, System.currentTimeMillis() - t, s.session.protocol)) }
+                    try {   // R69: a connect or a wrap that fails used to leave the socket open
+                        raw.connect(InetSocketAddress(target, 443), CONNECT_MS)
+                        raw.soTimeout = HANDSHAKE_MS
+                        val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(raw, host, 443, true) as SSLSocket
+                        ssl.use { s -> s.startHandshake(); add(ProbeStep("$who: secure handshake", true, System.currentTimeMillis() - t, s.session.protocol)) }
+                    } finally {
+                        try { raw.close() } catch (_: Exception) { }
+                    }
                 } catch (e: Exception) {
                     add(ProbeStep("$who: secure handshake", false, System.currentTimeMillis() - t, reason(e)))
                 }
