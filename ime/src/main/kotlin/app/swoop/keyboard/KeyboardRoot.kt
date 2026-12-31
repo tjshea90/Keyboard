@@ -155,6 +155,7 @@ class GripBar(context: Context) : View(context) {
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val rx = e.rawX; val ry = e.rawY
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { mode = 0; moved = false; dragging = false; pinchPointer = -1 }          // R67: a gesture cut off with no lift (the keyboard closed) must not swallow this one
         if (!floating) {
             // two fingers on the bar: pinch to squeeze the keyboard
             if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && e.pointerCount == 2) {
