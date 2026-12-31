@@ -56,6 +56,18 @@ class ClipboardPanelTest {
         tap(p, (x + 40f) to y)                     // the right half of the open menu is Delete
         assertEquals(listOf("keep"), s.items.map { it.text })
     }
+    @Test fun aTapOnTheTitleBarNeverReachesACardScrolledBehindIt() {          // R67: it pinned or deleted the card whose menu was open
+        val items = Array(12) { "item $it\nb\nc\nd" }
+        val (p, s, _) = panel(*items)
+        val first = s.items.first().text
+        val (x, y) = p.cardCenterForTest(0)!!; hold(p, x to y)
+        val bar = p.backCenterForTest().second                       // the middle of the title bar
+        val from = p.height - 10f
+        touch(p, MotionEvent.ACTION_DOWN, x, from); touch(p, MotionEvent.ACTION_MOVE, x, from - (y - bar)); touch(p, MotionEvent.ACTION_UP, x, from - (y - bar))
+        assertEquals("the card now lies under the bar", bar, p.cardCenterForTest(0)!!.second, 1f)
+        tap(p, (x - 10f) to bar)
+        assertEquals(12, s.items.size); assertFalse(s.isPinned(first))
+    }
     @Test fun withHistoryOffThePanelOffersToTurnItOn() { val (p, _, c) = panel("x", on = false); assertEquals(0, p.cardCountForTest()); tap(p, p.turnOnCenterForTest()); assertEquals(1, c.turnedOn) }
     @Test @Config(qualifiers = "w412dp-h915dp-night-xxhdpi", sdk = [29]) fun thePanelIsDrawnInTheKeyboardsColoursAndShowsTheCards() {
         val (p, s, _) = panel("See you at 6 pm at the station", "https://example.com/a/very/long/address/that/does/not/fit/on/one/line/at/all", "123 Main Street", "ok", "Thanks, I will call you tomorrow morning about the thing we talked about yesterday")
