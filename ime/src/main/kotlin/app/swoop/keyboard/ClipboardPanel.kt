@@ -233,7 +233,8 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
         val st = store
         if (pressedHeader == 1 && backBox().contains(x, y)) { host?.clipClose(); return }
         if (pressedHeader == 2 && clearBox().contains(x, y)) { st?.clearUnpinned(); menuFor = null; refresh(); host?.clipChanged(); host?.clipCleared(); return }
-        if (!historyOn && turnOnBox().contains(x, y)) { host?.clipTurnOn(); return }
+        // R67: a tap on the title bar (pressedHeader 3) never reaches what is scrolled behind it: not the button here, not the open card below
+        if (pressedHeader == 0 && !historyOn && turnOnBox().contains(x, y)) { host?.clipTurnOn(); return }
         val open = menuFor
         if (open != null) {                                   // the Pin / Delete menu of one card is open
             val card = cards.firstOrNull { it.item.text == open }
