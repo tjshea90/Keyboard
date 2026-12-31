@@ -273,4 +273,14 @@ class TypingLogTest {
         val t = T(); t.rig.c.paste("hello"); t.rig.sync(); t.key(Key.Ch(" "))
         assertEquals(0, t.tl.size)
     }
+
+    @Test fun whatWasForgottenBeforeTheSavedListCameInStaysForgotten() {          // R67
+        val old = listOf(TypingLog.Entry(1, "old", How.TAP, Kind.TAP_KNOWN, null))
+        for (forget in listOf(true, false)) {
+            var file = "old list"; val l = TypingLog(saver = { file = it }); l.awaitPreload(); assertFalse(l.isLoaded)
+            if (forget) l.clear(); l.flush(); assertEquals("nothing is written before the list is in", "old list", file)
+            l.record("new", How.TAP, Kind.TAP_KNOWN); l.preload(old); assertTrue(l.isLoaded); l.flush()
+            assertEquals(if (forget) listOf("new") else listOf("old", "new"), l.snapshot().map { it.word }); assertEquals(!forget, file.contains("old")); assertTrue(file.contains("new"))
+        }
+    }
 }

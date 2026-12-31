@@ -116,4 +116,13 @@ class TranslatorTest {
             server.stop()
         }
     }
+
+    @Test fun runningOutOfMemoryIsAnOrdinaryFailureAndTheNextQuestionIsAnswered() {          // R67: an Error on this thread ended the whole keyboard
+        var fail = true
+        val t = Translator(Gate { _, _ -> if (fail) throw OutOfMemoryError("x") else HttpReply(200, null, mm("Hola")) }, null)
+        val q = LinkedBlockingQueue<TranslateResult>()
+        t.translate("Hello") { q.add(it); throw OutOfMemoryError("the answer's own work fails too") }
+        val r = q.poll(5, TimeUnit.SECONDS)!!; assertFalse(r.ok); assertEquals(ErrorCode.UNEXPECTED, r.code)
+        fail = false; t.translate("Hello") { q.add(it) }; assertEquals("Hola", q.poll(5, TimeUnit.SECONDS)!!.text)
+    }
 }

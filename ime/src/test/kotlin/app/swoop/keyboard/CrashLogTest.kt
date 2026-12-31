@@ -66,10 +66,10 @@ class CrashLogTest {
         disk(); assertEquals(1, CrashLog.text(app).split("in glide").size - 1)
     }
 
-    @Test fun theStartsAreListedNewestFirstAndOnlyTheLastTen() {
-        for (i in 1..12) CrashLog.started(i == 12)
+    @Test fun theStartsAreListedNewestFirstAndOnlyTheLastTwenty() {
+        for (i in 1..23) CrashLog.started(i == 23)
         disk(); val line = CrashLog.text(app).lines().last { it.startsWith("keyboard starts") }
-        assertEquals(10, line.split(" process").size - 1); assertTrue(line, line.substringBefore(";").contains("safe layout"))
+        assertEquals(20, line.split(" process").size - 1); assertTrue(line, line.substringBefore(";").contains("safe layout"))
     }
 
     @Test fun aStepThatFailsWhileTheKeyboardIsShownLeavesTheKeyboardWorking() {
@@ -110,5 +110,47 @@ class CrashLogTest {
         val done = CountDownLatch(1); var saved = "?"; Engine.host(app).engine.exportText(null, null) { saved = it; done.countDown() }; assertTrue(done.await(10, TimeUnit.SECONDS))
         assertFalse(saved, Regex("\\bab\\b").containsMatchIn(saved))
         Engine.resetForTest()
+    }
+
+    // ---- R67: who switched or ended the keyboard, and callbacks that fail
+    private fun starts(): String { disk(); return CrashLog.text(app).lines().last { it.startsWith("keyboard starts") } }
+
+    @Test fun aNoteStandsBetweenTheStartsNewestFirst() {
+        CrashLog.started(false); CrashLog.note("keyboard list opened"); CrashLog.started(false)
+        val l = starts().substringAfter(": ").split("; "); assertEquals(3, l.size); assertTrue(l.toString(), l[0].contains("process") && l[1].endsWith("keyboard list opened") && l[2].contains("process"))
+    }
+
+    @Test fun theServiceWritesDownWhichKeyboardWasChosenWhenItEnds() {
+        fun end(): String { Robolectric.buildService(KeysService::class.java).create().destroy(); return starts().substringAfter(": ").substringBefore("; ") }
+        assertTrue(end().endsWith("service ended, chosen keyboard: unknown"))
+        android.provider.Settings.Secure.putString(app.contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD, "com.example.other/.Keys")
+        assertTrue(end().endsWith("service ended, chosen keyboard: com.example.other"))
+        java.io.File(app.filesDir, "crash_guard.txt").delete()
+    }
+
+    @Test fun theGlobeKeyAndTheHeldSpaceBarAreWrittenDown() {
+        val s = Robolectric.setupService(KeysService::class.java); val keys = (s.onCreateInputView() as KeyboardRoot).keys
+        keys.listener!!.onPickKeyboard(); assertTrue(starts(), starts().contains("keyboard list opened") && !starts().contains("next keyboard"))
+        keys.listener!!.onKey(Key.NextKeyboard); assertTrue(starts(), starts().contains("asked for the next keyboard"))
+        java.io.File(app.filesDir, "crash_guard.txt").delete()
+    }
+
+    /** Everything of ours behind the service fails; Android's callbacks still come back, and each failure is written down under its own name. */
+    @Test fun aCallbackThatFailsDoesNotEndTheKeyboard() {
+        val c = Robolectric.buildService(KeysService::class.java).create(); val s = c.get(); s.onCreateInputView()
+        val post = KeysService::class.java.getDeclaredField("presenter\$delegate").apply { isAccessible = true }
+        val real = (post.get(s) as Lazy<*>).value as KeyboardPresenter
+        @Suppress("UNCHECKED_CAST") val poster = KeyboardPresenter::class.java.getDeclaredField("post").apply { isAccessible = true }.get(real) as (Runnable) -> Unit
+        @Suppress("UNCHECKED_CAST") val later = KeyboardPresenter::class.java.getDeclaredField("postLater").apply { isAccessible = true }.get(real) as (Runnable, Long) -> Unit
+        poster(Runnable { throw OutOfMemoryError("x") }); later(Runnable { throw OutOfMemoryError("x") }, 10); shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50))
+        post.set(s, object : Lazy<KeyboardPresenter> { override val value: KeyboardPresenter get() = throw IllegalStateException("hunter2"); override fun isInitialized() = true })
+        s.onUpdateSelection(0, 0, 1, 1, -1, -1); s.onFinishInputView(false); s.onFinishInput(); s.onWindowShown(); s.onWindowHidden()
+        s.onStartInputView(android.view.inputmethod.EditorInfo(), false)
+        KeysService::class.java.getDeclaredField("root").apply { isAccessible = true }.let { f -> val r = f.get(s) as KeyboardRoot; r.host!!.geometryChanged(); r.keys.layout(0, 0, 300, 200) }
+        val insets = android.inputmethodservice.InputMethodService.Insets(); s.onComputeInsets(insets)
+        c.destroy(); disk(); disk()
+        val all = java.io.File(app.filesDir, "caught_log.txt").readText()
+        assertTrue(all, all.contains("in end: save") && all.contains("in keys m")); assertFalse(all, all.contains("hunter2"))
+        FreshStart.resetForTest(); java.io.File(app.filesDir, "crash_guard.txt").delete()
     }
 }

@@ -99,4 +99,11 @@ class FreshStartTest {
         assertFalse(found[0].activityInfo.exported)
         UpdatedReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED)); pass(60); assertEquals("another broadcast does nothing", 0, ends)
     }
+
+    @Test fun theRestartIsWrittenDownAlsoWhenTheKeyboardNeverRanInThisProcess() {          // R67
+        CrashLog.resetForTest(); File(app.filesDir, "start_log.txt").delete()
+        UpdatedReceiver().onReceive(app, Intent("something.else")); CrashLog.plannedRestart(); assertFalse("another broadcast does nothing", File(app.filesDir, "start_log.txt").exists())
+        UpdatedReceiver().onReceive(app, Intent(Intent.ACTION_MY_PACKAGE_REPLACED)); CrashLog.plannedRestart()
+        assertTrue(File(app.filesDir, "start_log.txt").readText().contains("restarted on purpose after an update")); CrashLog.clear(app); CrashLog.resetForTest()
+    }
 }

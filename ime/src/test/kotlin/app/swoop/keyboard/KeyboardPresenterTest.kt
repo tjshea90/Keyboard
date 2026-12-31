@@ -1371,4 +1371,32 @@ class KeyboardPresenterTest {
         r.presenter.startInput(r.info); r.glide("world"); r.tap("space"); r.presenter.finishInput()          // the keyboard opens again with the switch off
         assertNull(r.host.typingLog(false)); Thread.sleep(200); assertFalse("nothing was written again", f.exists())
     }
+
+    // ---- R67
+    @Test fun holdingTheSpaceBarAsksForTheKeyboardListAndNeverForTheNextKeyboard() {
+        val r = Rig(); r.tap("a"); var next = 0; var list = 0; r.presenter.onNextKeyboard = { next++ }; r.presenter.onShowPicker = { list++ }
+        r.presenter.onPickKeyboard(); assertEquals(1, list); assertEquals(0, next); assertEquals("a", r.text)
+    }
+
+    @Test fun aKeyThatFailsLosesOnlyItselfAndTheKeysWaitingBehindAGlideStillCome() {
+        val held = ArrayDeque<Runnable>()
+        val r = Rig(engineExec = Executor { held.addLast(it) }); while (held.isNotEmpty()) held.removeFirst().run()
+        r.glide("hello"); var asked = 0
+        r.presenter.onShowPicker = { asked++; throw IllegalStateException("x") }
+        r.presenter.onPickKeyboard(); r.tap("a"); r.tap("b"); assertEquals("they wait for the glide", "", r.text)
+        while (held.isNotEmpty()) held.removeFirst().run()
+        assertEquals(1, asked); assertTrue(r.text, r.text.startsWith("hello") && r.text.trimEnd().endsWith("ab"))
+        r.tap("c"); assertTrue(r.text, r.text.endsWith("abc"))
+    }
+
+    @Test fun anEmojiListThatRanOutOfMemoryIsAskedForAgain() {
+        fun emojiState(p: KeyboardPresenter, n: String) = KeyboardPresenter::class.java.getDeclaredField(n).apply { isAccessible = true }.get(p)
+        var fail = true
+        val ctx = object : android.content.ContextWrapper(app) { override fun getAssets(): android.content.res.AssetManager { if (fail) throw OutOfMemoryError("x"); return super.getAssets() } }
+        val p = KeyboardPresenter(ctx, { null }, { Engine.host(app) }, { it.run() })
+        val load = KeyboardPresenter::class.java.getDeclaredMethod("loadEmoji").apply { isAccessible = true }
+        fun disk() { val d = java.util.concurrent.CountDownLatch(1); Io.exec { d.countDown() }; assertTrue(d.await(10, java.util.concurrent.TimeUnit.SECONDS)) }
+        load.invoke(p); disk(); assertEquals(false, emojiState(p, "emojiLoading")); assertNull(emojiState(p, "emojiMap"))
+        fail = false; load.invoke(p); disk(); assertNotNull(emojiState(p, "emojiMap")); Engine.resetForTest()
+    }
 }

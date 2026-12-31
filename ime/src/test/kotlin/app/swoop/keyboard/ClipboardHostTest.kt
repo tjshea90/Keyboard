@@ -115,4 +115,42 @@ class ClipboardHostTest {
     }
 
     @Test fun blankCopiesAreIgnored() { val h = host(); copy("   "); h.capture(); assertNull(h.latestFresh(CLIP_CHIP_TTL_MS)) }
+
+    // ---- R67: the keyboard opens without fetching a copy it already has, and never opens a copied file
+    /** Replaces the text behind the same time stamp: whoever still sees the old text did not fetch the clip again. */
+    private fun swapBehindTheSameStamp(text: String) { stamp--; copy(text) }
+
+    @Test fun aCopyAlreadyTakenIsNotFetchedAgainAndANewStampIs() {
+        val h = host(); copy("first"); assertTrue(h.capture()); swapBehindTheSameStamp("other")
+        assertFalse(h.capture()); assertEquals("first", h.latest!!.text)
+        assertFalse("nor with the history off", h.capture(history = false)); assertEquals("first", h.latest!!.text)
+        copy("other"); assertTrue(h.capture()); assertEquals("other", h.latest!!.text)
+        h.clearSystem(); copy("again"); assertTrue(h.capture()); assertEquals("again", h.latest!!.text)
+    }
+
+    @Test fun aCopyWithoutAStampIsAlwaysFetched() {
+        val h = host(); h.stampOf = { 0L }; copy("one"); h.capture(); copy("two"); h.capture(); assertEquals("two", h.latest!!.text)
+    }
+
+    @Test fun aCopiedFileIsNeverOpenedAndEndsTheOfferOfTheTextBeforeIt() {
+        val opened = java.util.concurrent.atomic.AtomicInteger()
+        val provider = object : android.content.ContentProvider() {
+            override fun onCreate() = true
+            override fun query(u: android.net.Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?): android.database.Cursor? { opened.incrementAndGet(); return null }
+            override fun getType(u: android.net.Uri): String { opened.incrementAndGet(); return "text/plain" }
+            override fun getStreamTypes(u: android.net.Uri, f: String): Array<String> { opened.incrementAndGet(); return arrayOf("text/plain") }
+            override fun insert(u: android.net.Uri, v: android.content.ContentValues?): android.net.Uri? = null
+            override fun delete(u: android.net.Uri, s: String?, a: Array<String>?) = 0
+            override fun update(u: android.net.Uri, v: android.content.ContentValues?, s: String?, a: Array<String>?) = 0
+            override fun openFile(u: android.net.Uri, m: String): android.os.ParcelFileDescriptor? { opened.incrementAndGet(); throw java.io.FileNotFoundException() }
+        }
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("some.app", provider)
+        val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val h = host(); copy("a password", sensitive = true); h.capture(); assertNotNull(h.latest)
+        stamp++; cm.setPrimaryClip(ClipData("file", arrayOf("text/plain"), ClipData.Item(android.net.Uri.parse("content://some.app/big.txt"))))
+        assertFalse(h.capture()); assertEquals("the other app was not asked", 0, opened.get())
+        assertNull("the older copy is not the newest one any more", h.latest); assertFalse(h.latestSensitive); assertTrue(h.store.isEmpty)
+        stamp++; cm.setPrimaryClip(ClipData("link", arrayOf("text/plain"), ClipData.Item("the words", null, android.net.Uri.parse("content://some.app/x"))))
+        assertTrue("text that comes with a file is still text", h.capture()); assertEquals("the words", h.latest!!.text); assertEquals(0, opened.get())
+    }
 }

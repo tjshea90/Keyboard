@@ -37,6 +37,7 @@ class KeysViewTest {
         override fun onCursor(steps: Int) { cursor += steps }
         override fun onDeleteWord() { keys.add("<bsw>") }
         override fun onShiftLock() { keys.add("<lock>") }
+        override fun onPickKeyboard() { keys.add("<list>") }
     }
 
     private fun view(w: Int = 564, kind: FieldKind = FieldKind.TEXT, action: String = "⏎"): Pair<KeysView, Rec> {
@@ -197,14 +198,14 @@ class KeysViewTest {
 
     @Test fun holdingTheSpaceBarOpensTheKeyboardPickerAndTypesNoSpace() {
         val (v, r) = view(); val (x, y) = at(v, "space")
-        down(v, x, y); advance(KeysView.SPACE_HOLD_MS + 40); assertEquals(listOf("<next>"), r.keys); up(v, x, y); assertEquals("no space typed after the hold", listOf("<next>"), r.keys)
-        tap(v, at(v, "space")); assertEquals(listOf("<next>", " "), r.keys)
+        down(v, x, y); advance(KeysView.SPACE_HOLD_MS + 40); assertEquals("R67: the list opens, nothing switches", listOf("<list>"), r.keys); up(v, x, y); assertEquals("no space typed after the hold", listOf("<list>"), r.keys)
+        tap(v, at(v, "space")); assertEquals(listOf("<list>", " "), r.keys)
     }
 
     @Test fun slidingOnTheSpaceBarMovesTheCursorAndNeverOpensThePicker() {
         val (v, r) = view(); val (x, y) = at(v, "space")
         down(v, x, y); move(v, x + 15 * dp, y); move(v, x + 50 * dp, y); advance(KeysView.SPACE_HOLD_MS + 100); up(v, x + 50 * dp, y)
-        assertTrue(r.cursor > 0); assertTrue(r.keys.none { it == "<next>" })
+        assertTrue(r.cursor > 0); assertTrue(r.keys.none { it == "<next>" || it == "<list>" })
     }
 
     // ------------------------------------------------------------------ hold, bubble, slide
@@ -720,5 +721,13 @@ class KeysViewTest {
         val x = m.right + (b.left - m.right) * 0.8f                                                    // 80 % of the way from m to the erase key
         tap(v, x to m.centerY())
         assertEquals("the erase key's edge is nearer", listOf("<bs>"), t.keys)
+    }
+
+    @Test fun aTouchThatFailsCostsThatTouchAndTheNextKeyWorks() {          // R67
+        val (v, r) = view(); var fail = true
+        v.listener = object : KeysView.Listener { override fun onKey(key: Key) { if (fail) throw OutOfMemoryError("x"); r.onKey(key) }; override fun onCursor(steps: Int) {} }
+        val (x, y) = at(v, "a"); down(v, x, y); assertTrue("the event is taken", v.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, x, y))); assertEquals(emptyList<String>(), r.keys)
+        val (bx, by) = v.backspaceCenter(); down(v, bx, by); advance(2_000); assertEquals("a Backspace that failed does not go on repeating by itself", emptyList<String>(), r.keys); up(v, bx, by)
+        fail = false; tap(v, at(v, "b")); assertEquals(listOf("b"), r.keys)
     }
 }

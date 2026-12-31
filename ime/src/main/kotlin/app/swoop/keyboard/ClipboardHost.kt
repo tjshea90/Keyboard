@@ -1,5 +1,6 @@
 package app.swoop.keyboard
 
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import app.kestrel.core.clipboard.ClipItem
@@ -18,7 +19,7 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
     private var preloading = false
     private val pending = ArrayList<String>()
     /** The clip's own time stamp (0 when Android gives none); a variable only so a test can set it. */
-    internal var stampOf: (android.content.ClipData) -> Long = { try { it.description.timestamp } catch (_: Exception) { 0L } }
+    internal var stampOf: (ClipDescription) -> Long = { try { it.timestamp } catch (_: Exception) { 0L } }
     /**
      * R66: the stamp of the last copy that went into the history. The keyboard looks at Android's clipboard every time it opens; without this the same copy was added again each time, so a card the person deleted
      * came back and the newest one never grew old. Kept in its own small file, because the keyboard's process may end in between.
@@ -69,6 +70,8 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
      * the keyboard noticed the copy (a copy of the same text again is a new copy only when [fromCopy] says it was a real copy event).
      */
     var latest: ClipItem? = null; private set
+    /** R67: the stamp of the copy in [latest] (0: none, or Android does not say). */
+    private var latestStamp = 0L
     /** The newest copy was marked sensitive (a password manager sets that): it may be offered masked and pasted, but it is never put in the history. */
     var latestSensitive = false; private set
 
@@ -77,7 +80,7 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
      * Any app may clear the clipboard (API 28+, minSdk is 29); the clipboard listener then sees no clip and keeps nothing.
      */
     fun clearSystem() {
-        latest = null; latestSensitive = false
+        latest = null; latestSensitive = false; latestStamp = 0L
         try { (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).clearPrimaryClip() } catch (_: Exception) { }
     }
 
@@ -87,16 +90,24 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
     /**
      * Takes what the Android clipboard holds now: the newest copy ([latest]) always, the history only when [history] is on and the copy is not sensitive. The copy's time is the clip's own timestamp (API 26), so a copy made
      * while the keyboard was not running keeps its real age and the same text copied again is a new copy. True when the history list changed.
+     *
+     * R67: this runs on the UI thread every time the keyboard opens. A copy already taken is known by its stamp, and its text is then not fetched again; and a copied file or picture is never opened (Android's coerceToText asks
+     * the other app for the whole file and waits for it: the keyboard could not show meanwhile). Such a copy is no text, so nothing is offered for it, and what was copied before it is no longer the newest copy.
      */
     fun capture(history: Boolean = true): Boolean {
         return try {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val seen = stampOf(cm.primaryClipDescription ?: return false)
+            if (seen > 0L && latest != null && latestStamp == seen && (!history || latestSensitive || marks().getLong(RECORDED, 0L) == seen)) return false
             val clip = cm.primaryClip ?: return false
             if (clip.itemCount == 0) return false
             val sensitive = try { clip.description.extras?.getBoolean(SENSITIVE_EXTRA, false) == true } catch (_: Exception) { false }
-            val text = clip.getItemAt(0).coerceToText(context)?.toString() ?: return false
+            val item = clip.getItemAt(0)
+            if (item.text == null && item.uri?.scheme?.lowercase() in FILE_SCHEMES) { latest = null; latestSensitive = false; latestStamp = 0L; return false }
+            val text = (item.text ?: item.coerceToText(context))?.toString() ?: return false
             if (text.isBlank()) return false
-            val stamp = stampOf(clip)
+            val stamp = stampOf(clip.description)                                              // (the clip's own: it may have changed since the look above)
+            latestStamp = stamp
             latest = ClipItem(text, copyTime(stamp), false); latestSensitive = sensitive
             if (sensitive || !history) return false                                          // a password manager's copy is never kept in the history
             if (stamp > 0L) {                                                                   // this very copy was recorded before (0: Android does not say, so it is added as always)
@@ -109,7 +120,7 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
             val changed = store.add(text)
             if (changed) save()
             changed
-        } catch (_: Exception) { false } catch (e: Throwable) { CrashLog.caught("copied text", e); false }          // (R66: a copied file is read whole by coerceToText: out of memory costs the offer, not the keyboard.) Some Android versions refuse the read when no window has the focus: the history simply does not grow
+        } catch (_: Exception) { false } catch (e: Throwable) { CrashLog.caught("copied text", e); false }          // (R66: out of memory costs the offer, not the keyboard.) Some Android versions refuse the read when no window has the focus: the history simply does not grow
     }
 
     /**
@@ -125,7 +136,7 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
         return n
     }
 
-    companion object { const val DAY_MS = 24L * 60L * 60L * 1000L; const val SKEW_MS = 60_000L; private const val RECORDED = "recorded"; const val SENSITIVE_EXTRA = "android.content.extra.IS_SENSITIVE" }
+    companion object { const val DAY_MS = 24L * 60L * 60L * 1000L; const val SKEW_MS = 60_000L; private const val RECORDED = "recorded"; const val SENSITIVE_EXTRA = "android.content.extra.IS_SENSITIVE"; private val FILE_SCHEMES = setOf("content", "file", "android.resource") }
 }
 
 /** What the strip may offer as its first box (owner R20a): the copy, when it was made (the clip's own timestamp), and whether it is sensitive (shown as dots, still pasteable). */

@@ -31,4 +31,14 @@ class UserDictionaryTest {
     }
     @Test fun theListsHaveALimit() { val d = UserDictionary(); for (i in 0 until UserDictionary.MAX_WORDS) assertEquals(Result.OK, d.add(wordNo(i))); assertEquals(Result.FULL, d.add("overflow")) }
     private fun wordNo(i: Int): String { var n = i; val sb = StringBuilder("zz"); do { sb.append('a' + n % 26); n /= 26 } while (n > 0); return sb.toString() }
+
+    @Test fun aRemovedContractionIsTheWordWithItsApostrophe() {          // R67: "don't" was stored as "dont", so it kept being offered
+        val d = UserDictionary(); assertEquals(Result.OK, d.block("Don\u2019t"))
+        assertTrue(d.isBlocked("don't")); assertTrue(d.isBlocked("DON\u2019T")); assertFalse(d.isBlocked("dont")); assertEquals(listOf("don't"), d.blockedWords())
+        d.block("we'll"); assertTrue(d.isBlocked("we'll")); assertFalse("another word", d.isBlocked("well"))
+        val back = UserDictionary.parse(d.serialize()); assertEquals(d.blockedWords(), back.blockedWords()); assertTrue(back.unblock("don\u2019t")); assertFalse(back.isBlocked("don't"))
+        assertTrue("a file of an older version", UserDictionary.parse(UserDictionary.HEADER + "\n-dont\n").isBlocked("dont"))
+        d.add("don't"); assertFalse("adding it takes it off the list", d.isBlocked("don't")); assertTrue(d.isAdded("dont")); d.block("don't"); assertFalse(d.isAdded("dont"))
+        assertEquals(Result.NOT_A_WORD, d.block("''")); assertEquals(Result.OK, d.block("'tis'")); assertTrue(d.isBlocked("tis"))
+    }
 }
