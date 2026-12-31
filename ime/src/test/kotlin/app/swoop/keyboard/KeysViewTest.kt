@@ -727,7 +727,7 @@ class KeysViewTest {
         val (v, r) = view(); var fail = true
         v.listener = object : KeysView.Listener { override fun onKey(key: Key) { if (fail) throw OutOfMemoryError("x"); r.onKey(key) }; override fun onCursor(steps: Int) {} }
         val (x, y) = at(v, "a"); down(v, x, y); assertTrue("the event is taken", v.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, x, y))); assertEquals(emptyList<String>(), r.keys)
-        val (bx, by) = v.backspaceCenter(); down(v, bx, by); advance(2_000); assertEquals("a Backspace that failed does not go on repeating by itself", emptyList<String>(), r.keys); up(v, bx, by)
+        val (bx, by) = at(v, "\u232B"); down(v, bx, by); advance(2_000); assertEquals("a Backspace that failed does not go on repeating by itself", emptyList<String>(), r.keys); up(v, bx, by)
         fail = false; tap(v, at(v, "b")); assertEquals(listOf("b"), r.keys)
     }
 }

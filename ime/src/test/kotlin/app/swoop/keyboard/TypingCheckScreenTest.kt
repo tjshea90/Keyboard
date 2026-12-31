@@ -147,6 +147,6 @@ class TypingCheckScreenTest {
         assertNull("no wrong number meanwhile", find(a.window.decorView, "0 words")); gate.countDown()
         waitFor("the saved words") { find(a.window.decorView, "2 words saved") != null }
         waitFor("the removed word is crossed out") { find(a.window.decorView, "don't")!!.paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG != 0 }
-        assertFalse("the word list was not loaded", host.engine.ready); assertNull(app.kestrel.core.input.glide.GlideTyping::class.java.getDeclaredField("main").apply { isAccessible = true }.get(host.engine))
+        assertFalse("the word list was not loaded", host.engine.ready); assertNull(host.engine::class.java.getDeclaredField("main").apply { isAccessible = true }.get(host.engine))
     }
 }
