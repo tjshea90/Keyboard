@@ -24,7 +24,11 @@ class R65PersonLab {
     private val lex = GlideEval.loadLexicon()
 
     /** [set]: what this arm changes on a fresh engine. */
-    class Arm(val name: String, val learn: Boolean = true, val hold: Int = GlideSession.HOLD, val params: ((GlideKeys) -> GlideParams)? = null, val set: (GlideTyping) -> Unit = {})
+    class Arm(val name: String, val learn: Boolean = true, val hold: Int = GlideSession.HOLD, val params: ((GlideKeys) -> GlideParams)? = null, val revise: Boolean = false,
+        /** R69: the share of words that are typed key by key instead of glided (one typed word in ten with a neighbour's key in it); [scoreFrom]: only words that no arm of the same table types are scored, so the arms stay comparable. */
+        val typed: Float = -1f, val scoreFrom: Float = 0f,
+        /** R69: a typed word the list knows as rare counts half; a word the keyboard had fixed wrongly and that is written again takes the remembered correction with it. */
+        val rareHalf: Boolean = false, val fixBack: Boolean = false, val set: (GlideTyping) -> Unit = {})
 
     class Task(val word: String, val before: List<String>, val follows: Boolean, val draw: (Random) -> Triple<FloatArray, FloatArray, FloatArray>)
 
@@ -48,7 +52,7 @@ class R65PersonLab {
             engine.shapeModel = true; arm.set(engine)
             engine.prepare(keys, null, null); check(engine.ready)
             arm.params?.let { p -> val d = GlideDecoder(keys, p(keys)); d.personal = engine.personalForTest(); val f = GlideTyping::class.java.getDeclaredField("decoder"); f.isAccessible = true; f.set(engine, d) }
-            s.reviseBefore = false                                                       // (the owner has this switch off)
+            s.reviseBefore = arm.revise                                                       // (the owner has this switch off)
             s.ui = object : GlideSession.Ui { override fun showCandidates(words: List<String>) { strip = words }; override fun clearCandidates() { strip = emptyList() }; override fun showNoWord() {} }
         }
         fun key(k: Key) { clock += 180; s.beforeKey(k); learner.beforeKey(k); when (k) { Key.Backspace -> rig.c.backspace(); is Key.Ch -> rig.c.type(k.text); else -> {} }; rig.sync(); s.afterKey(k); learner.afterKey() }
@@ -65,6 +69,27 @@ class R65PersonLab {
             if (STARTS && s.atSentenceStart(p1)) atStart = true
             s.onDecoded(res!!, p1, p2); rig.sync()
             return if (res!!.candidates.isEmpty()) null else lastWord()
+        }
+
+        /** R69: which share of the arms types word [i]: its own dice, so the luck of the glided words is the same in every arm. */
+        fun dice(i: Int) = Random(seed * 31_000_003L + i).nextFloat()
+
+        /** R69: [word] tapped key by key, with a slip now and then, the automatic fix of the space bar as in the app, and a wrong word that is seen written again. */
+        fun tap(word: String, i: Int) {
+            val r = Random(seed * 77_000_027L + i); r.nextFloat()
+            val at = if (word.length > 2 && r.nextFloat() < 0.1f) r.nextInt(word.length) else -1
+            val near = if (at < 0 || word[at] !in 'a'..'z') null else (0 until 26).filter { it != word[at] - 'a' && Math.hypot((keys.cx[it] - keys.cx[word[at] - 'a']).toDouble(), (keys.cy[it] - keys.cy[word[at] - 'a']).toDouble()) < keys.pitch * 1.3 }.let { ('a' + it[r.nextInt(it.size)]).toString() }
+            type(if (near == null) word else word.substring(0, at) + near + word.substring(at + 1))
+            val typed = rig.c.typedWord() ?: word; val (p2, p1) = rig.c.contextBefore(typed)
+            var fix: String? = null; engine.suggest(typed, p1, p2, 3) { fix = it.autoCorrect }
+            clock += 180; s.beforeKey(Key.Ch(" ")); learner.beforeKey(Key.Ch(" "), fix); if (fix != null) rig.c.typeCorrected(fix!!, " ") else rig.c.type(" "); rig.sync(); s.afterKey(Key.Ch(" ")); learner.afterKey()
+            if (arm.rareHalf && fix == null && lex.idOf(typed.lowercase()) >= 0 && ln(typed) < Rarity.FLOOR) engine.unlearnWord(p1, typed.lowercase(), 0.5f, p2)
+            if (lastWord() != word && r.nextFloat() < 0.7f) {
+                var guard = 0; val n = rig.text.trimEnd().length - lastWord().length
+                while (guard++ < 40 && rig.text.length > n) key(Key.Backspace)
+                if (arm.fixBack && fix != null) { val f = PersonalModel::class.java.getDeclaredField("confusions"); f.isAccessible = true; @Suppress("UNCHECKED_CAST") (f.get(engine.personalForTest()) as MutableMap<String, Float>).remove("${typed.lowercase()} ${fix!!.lowercase()}") }
+                type("$word ")
+            }
         }
 
         /** Glides [t]'s word until it stands or the person gives up; false: a wrong word stands and nobody saw it. */
@@ -95,7 +120,7 @@ class R65PersonLab {
             while (i < tasks.size) {
                 val t = tasks[i]; luck(i)
                 if (!t.follows) { wrongAt = -1; lookBackAt = -1; s.settle(); learner.settle(); if (rig.c.before.isNotEmpty()) { key(Key.Ch("\n")) }; for (w in t.before) { rig.c.type(" "); for (c in w) rig.c.type(c.toString()); rig.c.type(" ") }; rig.sync() }
-                val fine = write(t, if (i >= from) sc else null)
+                val fine = if (dice(i) < arm.typed) { tap(t.word, i); true } else write(t, if (i >= from && dice(i) >= arm.scoreFrom) sc else null)
                 if (!fine && wrongAt < 0) { if (rnd.nextFloat() < LATE) { wrongAt = i; lookBackAt = i + 1 + rnd.nextInt(2) } else if (i >= from) sc.never++ }
                 i++
                 if (wrongAt >= 0 && (i > lookBackAt || i >= tasks.size || !tasks[i].follows)) {      // looks up, erases back to the wrong word and writes it and what followed again
@@ -125,6 +150,8 @@ class R65PersonLab {
             Arm("late, the search as in alpha40", params = { GlideParams.forPitchDp(it.pitchDp, r65 = false) }),
             Arm("at once, the search as in alpha40", hold = 0, params = { GlideParams.forPitchDp(it.pitchDp, r65 = false) }),
             Arm("learns nothing, the search as in alpha40", learn = false, params = { GlideParams.forPitchDp(it.pitchDp, r65 = false) }))
+        if (System.getenv("R65_ARMS") == "typed") return listOf(Arm("typed 0 %", scoreFrom = 0.6f), Arm("typed 30 %", typed = 0.3f, scoreFrom = 0.6f), Arm("typed 60 %", typed = 0.6f, scoreFrom = 0.6f), Arm("typed 60 %, rare ones count half", typed = 0.6f, scoreFrom = 0.6f, rareHalf = true), Arm("typed 60 %, a wrong fix goes whole", typed = 0.6f, scoreFrom = 0.6f, fixBack = true))
+        if (System.getenv("R65_ARMS") == "revise") return listOf(all[1], Arm("late, the word before is fixed by the next", revise = true))
         if (pick != null) return pick.map { all[it] }
         val want = System.getenv("R65_ARMS")?.split(',')?.map { it.trim().toInt() } ?: return all.take(first)
         return want.map { all[it] }
@@ -236,6 +263,6 @@ class R65PersonLab {
 
     private companion object {
         /** Of 100 wrong words: seen at once; of the rest: seen a word or two later (the others stay in the text). */
-        const val NOW = 0.5f; const val LATE = 0.6f
+        /** R69: the first word of a sentence is decoded as one, as in the app (R69_STARTS=0: as this lab did until R69). */ val STARTS = System.getenv("R69_STARTS") != "0"; const val NOW = 0.5f; const val LATE = 0.6f
     }
 }
