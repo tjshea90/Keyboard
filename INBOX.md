@@ -1168,3 +1168,8 @@ RULES
 ```
 [message of 68722 characters: over 20 KB is not copied into the repo (plan 11.6). It starts: Work order from Tj's AI Hub: Keyboard  (Keyboard), repository tjshea90/Keyboard.  Several AI reviewers audited this app and their findings were merged into the report below. Do the work in this reposi]
 ```
+
+## 2026-12-31T22:25:24Z
+```
+[this message contained a keyboard learning export (private typing data): NOT saved here on purpose, plan 11.6]
+```
