@@ -56,6 +56,8 @@ class KeysView(context: Context) : View(context) {
         fun onDeleteWord() {}
         /** R66: Shift was held down (420 ms): capitals until it is switched off, or off when they were on. */
         fun onShiftLock() {}
+        /** The space bar was pressed and held: Android's list of keyboards opens (R67: nothing switches until the person picks one there). */
+        fun onPickKeyboard() {}
         /** The first box of the strip holds what the person copied, and it was tapped: paste it (owner R20a). */
         fun onClipChip() {}
         /** The first box holds the copy and it was PRESSED AND HELD: it goes away (it is not offered again). */
@@ -242,8 +244,8 @@ class KeysView(context: Context) : View(context) {
     private val hold = Runnable { holdFired() }
     /** R66 (owner 2026-12-29: "long press the uppercase button to uppercase all letters until it is toggled off"): this press of Shift was a long one and has done its work: its lift is no tap. */
     private var shiftHeld = false
-    /** The space bar was held (and not slid): the keyboard picker opens (the globe key is gone by default). */
-    private val spaceHold = Runnable { if (spaceIsDown && !sliding) { if (lead) { lead = false; gn = 0 }; spaceHeld = true; haptic(); dyn(); listener?.onKey(Key.NextKeyboard) } }
+    /** The space bar was held (and not slid): the keyboard picker opens (the globe key is gone by default). R67: it used to send the globe key's event, which switches to the next keyboard at once and for good, so a resting thumb ended in another app's keyboard. */
+    private val spaceHold = Runnable { if (spaceIsDown && !sliding) { if (lead) { lead = false; gn = 0 }; spaceHeld = true; haptic(); dyn(); listener?.onPickKeyboard() } }
 
     init {
         contentDescription = context.getString(R.string.app_name)
@@ -878,7 +880,13 @@ class KeysView(context: Context) : View(context) {
     }
 
     @SuppressLint("ClickableViewAccessibility") // KB-305 adds TalkBack key descriptions; this view is a keyboard, not a button
-    override fun onTouchEvent(e: MotionEvent): Boolean {
+    override fun onTouchEvent(e: MotionEvent): Boolean = try { touch(e) } catch (t: Throwable) {          // R67: a touch that fails costs that touch, not the keyboard; every finger is let go, so the next touch starts clean
+        CrashLog.caught("touch", t)
+        try { reset() } catch (_: Throwable) { }
+        true
+    }
+
+    private fun touch(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { requestUnbufferedDispatch(e); stopSideErase(); waitId = -1; wtn = 0; pendingTap = null; activeId = e.getPointerId(0); noteRetouch(e.eventTime, e.getX(0), e.getY(0)); pressDown(e.getX(0), e.getY(0), at = e.eventTime) }   // unbuffered: every touch sample at once, not batched to the frame (a fast trail)
             MotionEvent.ACTION_POINTER_DOWN -> {

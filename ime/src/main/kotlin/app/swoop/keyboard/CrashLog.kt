@@ -10,12 +10,13 @@ import java.util.Locale
 
 /**
  * R66 (owner 2026-12-29: "sometimes, but rarely, the keyboard app crashes and does not appear"): what went wrong and when the keyboard started, for the Diagnostics screen. It keeps the last [KEEP] crashes, the last [KEEP]
- * failures that were caught (the keyboard went on without that one thing) and the last [STARTS] starts: many starts with no crash between them mean that Android ended the keyboard to free memory.
+ * failures that were caught (the keyboard went on without that one thing) and the last [STARTS] starts, and between them who switched or ended the keyboard ([note]). Many starts with no crash between them mean that Android
+ * ended the keyboard to free memory; a start of a new process with no "service ended" line before it means that the process was killed or force-stopped (after a force-stop Android chooses another keyboard by itself).
  * It holds the kind of error and places in the code only, NEVER an error's message: a message can contain typed text. Three small private files; nothing runs while typing. Nothing in here may ever throw.
  */
 object CrashLog {
     private const val KEEP = 3
-    private const val STARTS = 10
+    private const val STARTS = 20
     private const val FRAMES = 10
     private const val MAX_CHARS = 2_000
     private const val CRASHES = "crash_log.txt"
@@ -65,6 +66,15 @@ object CrashLog {
         try {
             val age = (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()) / 1000
             val line = stamp() + (if (age < 30) " new process" else " same process") + (if (safeMode) ", safe layout" else "")
+            Io.exec { put(STARTED, line, STARTS) }
+        } catch (_: Throwable) { }
+    }
+
+    /** R67 (owner 2026-12-31: "It automatically switches to a "linkmeter" input keyboard"): Swoop itself is about to leave the screen or was told to, in fixed words ([what] never holds anything typed). Any thread; written on the disk thread. */
+    fun note(what: String) {
+        try {
+            if (dir == null) return
+            val line = stamp() + " " + what
             Io.exec { put(STARTED, line, STARTS) }
         } catch (_: Throwable) { }
     }

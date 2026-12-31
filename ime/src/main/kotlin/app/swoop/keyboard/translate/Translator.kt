@@ -5,6 +5,7 @@ import app.kestrel.core.translate.Http
 import app.kestrel.core.translate.TranslateLog
 import app.kestrel.core.translate.Translation
 import app.kestrel.core.translate.TranslationEngine
+import app.swoop.keyboard.CrashLog
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -45,14 +46,16 @@ class Translator internal constructor(private val http: Http, log: TranslateLog?
             if (latest.get() != id) return@execute
             val result: TranslateResult = try {
                 engine.translate(text, way) { latest.get() != id }
-            } catch (e: RuntimeException) { // an escape from this thread would end the app
+            } catch (e: Throwable) { // an escape from this thread would end the app (R67: out of memory too); only the kind of error and its place in the code are written down
+                CrashLog.caught("translate", e)
                 TranslateResult.failed("The text could not be translated.", false, "", ErrorCode.UNEXPECTED)
             }
             if (latest.get() != id) return@execute // cancelled while it ran: drop the answer
             try {
                 done(result)
-            } catch (e: RuntimeException) {
-                // the caller's callback failed; never let it end the app, and never log (the result holds the words)
+            } catch (e: Throwable) {
+                CrashLog.caught("translate answer", e)
+                // the caller's callback failed; never let it end the app, and never log the result (it holds the words)
             }
         }
         return id

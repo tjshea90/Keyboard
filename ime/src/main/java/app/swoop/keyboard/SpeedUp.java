@@ -123,7 +123,7 @@ final class SpeedUp {
             boolean compiled = false;
             try {
                 compiled = run(c);
-            } catch (RuntimeException e) {
+            } catch (Throwable e) { // R67: out of memory too: an escape from this thread would end the keyboard
                 Log.w(TAG, "not compiled: " + e);
             }
             try {
@@ -149,7 +149,7 @@ final class SpeedUp {
             boolean compiled = false;
             try {
                 compiled = run(c);
-            } catch (RuntimeException e) {
+            } catch (Throwable e) { // R67: out of memory too: an escape from this thread would end the keyboard
                 Log.w(TAG, "not compiled: " + e);
             }
             if (then != null) {

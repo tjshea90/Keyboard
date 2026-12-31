@@ -20,6 +20,7 @@ class UpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val app = context.applicationContext
+        CrashLog.install(app)                                  // R67: this process may never have run the keyboard: without it the planned restart is not written down
         if (SpeedUp.needed(app)) SpeedUp.afterUpdate(app, goAsync()) { compiled -> if (compiled) FreshStart.want(app) }
     }
 }

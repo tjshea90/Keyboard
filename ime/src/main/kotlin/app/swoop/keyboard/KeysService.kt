@@ -19,7 +19,7 @@ import java.io.File
 class KeysService : InputMethodService() {
     private val main = Handler(Looper.getMainLooper())
     private val glide by lazy { Engine.host(applicationContext) }
-    private val presenter by lazy { KeyboardPresenter(this, { currentInputConnection }, { glide }, { main.post(it) }, postLater = { r, ms -> main.postDelayed(r, ms) }) }
+    private val presenter by lazy { KeyboardPresenter(this, { currentInputConnection }, { glide }, { r -> main.post { stage("posted work") { r.run() } } }, postLater = { r, ms -> main.postDelayed({ stage("delayed work") { r.run() } }, ms) }) }          // (R67: an answer that fails is lost, not the keyboard)
     /** True when the crash-loop guard switched the plain keys on. */
     var safeMode = false; private set
     private val guard by lazy { CrashGuard(FileStore(File(filesDir, "crash_guard.txt")), { SystemClock.elapsedRealtime() }) }
@@ -30,22 +30,27 @@ class KeysService : InputMethodService() {
         safeMode = try { guard.onStart() } catch (e: Exception) { false }
         CrashLog.started(safeMode)
         Engine.safeMode = safeMode
-        presenter.safeMode = safeMode
-        presenter.onNextKeyboard = { nextKeyboard() }
-        presenter.onOpenSettings = { openSettings() }
-        presenter.onTranslateMessage = { m -> root?.keys?.showNotice(m) }
-        presenter.onToggleClipboard = { toggleClipboard() }
-        presenter.clipChipSource = { clips.latestFresh(CLIP_CHIP_TTL_MS) }
+        stage("start: keys") {
+            presenter.safeMode = safeMode
+            presenter.onNextKeyboard = { nextKeyboard() }
+            presenter.onShowPicker = { showPicker() }
+            presenter.onOpenSettings = { openSettings() }
+            presenter.onTranslateMessage = { m -> root?.keys?.showNotice(m) }
+            presenter.onToggleClipboard = { stage("clipboard panel") { toggleClipboard() } }
+        }
+        stage("start: copied text") { presenter.clipChipSource = { clips.latestFresh(CLIP_CHIP_TTL_MS) } }
         try { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).addPrimaryClipChangedListener(clipListener) } catch (_: Exception) { }
         try { if (!safeMode && Settings(this).clipboardHistory) clips.preload() } catch (_: Exception) { }   // R57 (audit R3-06): the saved history is read in the background, not by the first app opened
     }
 
     private val clips by lazy { ClipboardHost(applicationContext).also { c -> c.onLoaded = { root?.clipboard?.let { if (it.isOpen) it.refresh() } } } }
     private val clipListener = android.content.ClipboardManager.OnPrimaryClipChangedListener {
-        val st = Settings(this)
-        if ((st.clipboardHistory || st.suggestCopied) && !safeMode) {
-            if (clips.capture(history = st.clipboardHistory)) root?.clipboard?.let { if (it.isOpen) it.refresh() }
-            presenter.onClipboardChanged()                         // the first box of the strip offers the new copy (owner R20a)
+        stage("copy noticed") {                                     // (R67: this runs whenever anything is copied anywhere, the keyboard on screen or not)
+            val st = Settings(this)
+            if ((st.clipboardHistory || st.suggestCopied) && !safeMode) {
+                if (clips.capture(history = st.clipboardHistory)) root?.clipboard?.let { if (it.isOpen) it.refresh() }
+                presenter.onClipboardChanged()                     // the first box of the strip offers the new copy (owner R20a)
+            }
         }
     }
 
@@ -72,7 +77,7 @@ class KeysService : InputMethodService() {
         root.host = object : KeyboardRoot.Host {
             override fun modeChanged(floating: Boolean) { applyWindow(floating) }
             override fun windowTall(tall: Boolean) { applyWindow(tall) }
-            override fun geometryChanged() { presenter.prepareGlide() }
+            override fun geometryChanged() { stage("keys moved") { presenter.prepareGlide() } }
         }
         root.clipboard.host = object : ClipboardPanel.Host {
             override fun clipPaste(text: String) { presenter.pasteText(text); root.clipboard.close() }
@@ -84,7 +89,7 @@ class KeysService : InputMethodService() {
         val v = root.keys
         presenter.view = v
         v.onFirstDraw = { try { guard.healthy() } catch (_: Exception) { } }
-        v.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (r - l != or - ol || b - t != ob - ot) presenter.prepareGlide() }
+        v.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (r - l != or - ol || b - t != ob - ot) stage("keys measured") { presenter.prepareGlide() } }
         root
     }
 
@@ -100,34 +105,47 @@ class KeysService : InputMethodService() {
 
     override fun onComputeInsets(outInsets: Insets) {
         super.onComputeInsets(outInsets)
+        stage("window size") { insets(outInsets) }
+    }
+
+    /** R67: everything is worked out before the first value is set, so a failure leaves what Android worked out itself whole. */
+    private fun insets(outInsets: Insets) {
         val r = root ?: return
         if (!r.floating && r.dockResizing && r.height > 0) {      // owner R19c: a docked height drag: the window is the whole screen, but the app stays laid out as it was and only the keyboard takes touches
             val h = maxOf(r.height, window?.window?.decorView?.height ?: 0)
-            val top = (h - r.dockCoveredHeight()).coerceIn(0, h)
+            val top = (h - r.dockCoveredHeight()).coerceIn(0, h); val region = r.touchRegion()
             outInsets.contentTopInsets = top
             outInsets.visibleTopInsets = top
             outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
-            outInsets.touchableRegion.set(r.touchRegion())
+            outInsets.touchableRegion.set(region)
             return
         }
         if (!r.floating && r.squeezed && r.height > 0) {            // a narrow docked keyboard: only it takes touches, the app shows (and takes touches) on both sides
+            val region = r.touchRegion()
             outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
-            outInsets.touchableRegion.set(r.touchRegion())
+            outInsets.touchableRegion.set(region)
             return
         }
         if (!r.floating || r.height <= 0) return
-        val h = maxOf(r.height, window?.window?.decorView?.height ?: 0)
-        if (Diag.enabled) Diag.d("onComputeInsets floating root=${r.height} decor=${window?.window?.decorView?.height} -> content/visible top=$h region=${r.touchRegion().bounds.flattenToString()}")
+        val h = maxOf(r.height, window?.window?.decorView?.height ?: 0); val region = r.touchRegion()
+        if (Diag.enabled) Diag.d("onComputeInsets floating root=${r.height} decor=${window?.window?.decorView?.height} -> content/visible top=$h region=${region.bounds.flattenToString()}")
         outInsets.contentTopInsets = h
         outInsets.visibleTopInsets = h
         outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
-        outInsets.touchableRegion.set(r.touchRegion())
+        outInsets.touchableRegion.set(region)
     }
 
     /** The globe key: the next keyboard; if Android will not switch (a single keyboard, or no permission) the picker. */
     private fun nextKeyboard() {
+        CrashLog.note("asked for the next keyboard (globe key)")
         val ok = try { switchToNextInputMethod(false) } catch (e: Exception) { false }
-        if (!ok) try { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() } catch (_: Exception) { }
+        if (!ok) showPicker()
+    }
+
+    /** Android's own list of keyboards (the space bar was held, or the globe key could not switch): nothing changes until the person picks one. */
+    private fun showPicker() {
+        CrashLog.note("keyboard list opened")
+        try { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() } catch (e: Exception) { CrashLog.caught("keyboard list", e) }
     }
 
     /**
@@ -136,8 +154,8 @@ class KeysService : InputMethodService() {
      */
     override fun onAppPrivateCommand(action: String?, data: android.os.Bundle?) {
         when (action) {
-            ACTION_FLOAT -> root?.requestFloating(true)
-            ACTION_DOCK -> root?.requestFloating(false)
+            ACTION_FLOAT -> stage("float") { root?.requestFloating(true) }
+            ACTION_DOCK -> stage("dock") { root?.requestFloating(false) }
             else -> super.onAppPrivateCommand(action, data)
         }
     }
@@ -157,18 +175,28 @@ class KeysService : InputMethodService() {
     /** R66: one step of showing the keyboard. A step that fails is written down and the others go on: a keyboard without that one thing is better than no keyboard. */
     internal inline fun stage(name: String, step: () -> Unit): Boolean = try { step(); true } catch (e: Throwable) { CrashLog.caught(name, e); false }
 
-    override fun onFinishInput() { presenter.finishInput(); super.onFinishInput() }
+    // R67: each step of our own is contained by itself and Android's part always runs, in the order it always had
+    override fun onFinishInput() { stage("box left") { presenter.finishInput() }; super.onFinishInput() }
 
     /** The keyboard goes away (Back, another app): what was learned is handed to the disk thread now (R55: written there within moments, not between glides), so a later kill of the process loses nothing. */
-    override fun onFinishInputView(finishingInput: Boolean) { presenter.saveLearned(); presenter.inputViewFinished(); super.onFinishInputView(finishingInput) }
-    override fun onWindowShown() { super.onWindowShown(); FreshStart.keyboardShown(true) }
-    override fun onWindowHidden() { presenter.saveLearned(); presenter.inputViewFinished(); super.onWindowHidden(); FreshStart.keyboardShown(false) }
-    override fun onDestroy() { presenter.saveLearned(); main.removeCallbacksAndMessages(null); try { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).removePrimaryClipChangedListener(clipListener) } catch (_: Exception) { }; super.onDestroy() }
+    override fun onFinishInputView(finishingInput: Boolean) { stage("hide: save") { presenter.saveLearned() }; stage("hide: box") { presenter.inputViewFinished() }; super.onFinishInputView(finishingInput) }
+    override fun onWindowShown() { super.onWindowShown(); stage("window shown") { FreshStart.keyboardShown(true) } }
+    override fun onWindowHidden() { stage("hidden: save") { presenter.saveLearned() }; stage("hidden: box") { presenter.inputViewFinished() }; super.onWindowHidden(); stage("window hidden") { FreshStart.keyboardShown(false) } }
+    override fun onDestroy() {
+        stage("end: record") {                                      // R67: Android ends the service when another keyboard was chosen (then that one's package stands here) or to free memory (then ours); a killed process writes nothing
+            val chosen = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
+            CrashLog.note("service ended, chosen keyboard: ${if (chosen.isNullOrEmpty()) "unknown" else chosen}")
+        }
+        stage("end: save") { presenter.saveLearned() }
+        main.removeCallbacksAndMessages(null)
+        try { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).removePrimaryClipChangedListener(clipListener) } catch (_: Exception) { }
+        super.onDestroy()
+    }
 
     /** Android tells us every selection change, ours and everybody else's; the controller tells them apart (plan 6.4). */
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        presenter.onUpdateSelection(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        stage("cursor moved") { presenter.onUpdateSelection(newSelStart, newSelEnd, candidatesStart, candidatesEnd) }
     }
 }
 

@@ -31,6 +31,7 @@ class DiagnosticsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(settingsTheme(Settings(this).theme))
         super.onCreate(savedInstanceState)
+        CrashLog.install(applicationContext)                     // R67: this screen can be the first thing its process runs
         title = getString(R.string.diag_title)
         val d = resources.displayMetrics.density
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; val p = (16 * d).toInt(); setPadding(p, p, p, p) }
@@ -83,12 +84,12 @@ class DiagnosticsActivity : Activity() {
                     if (debug) android.util.Log.d("SwoopProbe", st.line())
                     lines.add(st.line())
                     val shown = lines.joinToString("\n")
-                    runOnUiThread { probeBody.text = shown }
+                    runOnUiThread { if (!gone) probeBody.text = shown }
                 }
-            } catch (e: RuntimeException) { emptyList() }
-            val text = if (steps.isEmpty()) getString(R.string.diag_probe_failed) else ConnectionProbe.format(steps)
+            } catch (e: Throwable) { CrashLog.caught("connection test", e); emptyList() }
+            val text = try { if (steps.isEmpty()) getString(R.string.diag_probe_failed) else ConnectionProbe.format(steps) } catch (e: Throwable) { CrashLog.caught("connection test", e); getString(R.string.diag_probe_failed) }
             if (debug) android.util.Log.d("SwoopProbe", "done: " + text.substringAfterLast("\n"))
-            runOnUiThread { probeText = text; probeBody.text = text; probing = false }
+            runOnUiThread { probing = false; if (!gone) { probeText = text; probeBody.text = text } }
         }, "swoop-probe").also { it.isDaemon = true }.start()
     }
 

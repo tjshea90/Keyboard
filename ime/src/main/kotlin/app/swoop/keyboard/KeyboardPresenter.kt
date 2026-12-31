@@ -48,7 +48,19 @@ class KeyboardPresenter(
     private class Step(var action: () -> Unit, var ready: Boolean, val at: Long) { var cancelled = false }
     private val lane = ArrayDeque<Step>()
 
-    private fun inOrder(run: () -> Unit) { if (lane.isEmpty()) run() else lane.addLast(Step(run, true, clock())) }
+    private fun inOrder(run: () -> Unit) { if (lane.isEmpty()) contained(run) else lane.addLast(Step(run, true, clock())) }
+
+    /**
+     * R67: one event of the person's (a key, a strip tap, a glide's word). When it fails, it is written down and only that event is lost: the ones waiting behind it in [lane] still run (a queue nobody empties would swallow
+     * every later key), and the controller forgets what it believed about the text, closes an edit left open in the app and reads the box again.
+     */
+    private inline fun contained(run: () -> Unit) {
+        try { run() } catch (e: Throwable) {
+            CrashLog.caught("key", e)
+            latest = null; literalShown = null; suggestSeq++
+            try { controller.recover() } catch (_: Throwable) { }
+        }
+    }
 
     /** Runs the steps at the front of the queue that are ready (a waiting glide stops the line). */
     private fun pump() {
@@ -56,7 +68,7 @@ class KeyboardPresenter(
             val s = lane.firstOrNull() ?: return
             if (!s.ready) return
             lane.removeFirst()
-            if (!s.cancelled) s.action()
+            if (!s.cancelled) contained(s.action)
         }
     }
 
@@ -131,6 +143,9 @@ class KeyboardPresenter(
     var safeMode = false
     /** The globe key: the service switches to the next keyboard. */
     var onNextKeyboard: () -> Unit = {}
+    /** The space bar was held: the service opens Android's list of keyboards. */
+    var onShowPicker: () -> Unit = {}
+    override fun onPickKeyboard() = inOrder { onShowPicker() }
     // ------------------------------------------------------------------ emoji among the guesses (M11) and removing a guess for good (M15)
 
     private var emojiMap: EmojiMap? = null
@@ -142,7 +157,7 @@ class KeyboardPresenter(
     private fun loadEmoji() {
         if (emojiMap != null || emojiLoading) return
         emojiLoading = true
-        Io.exec { val m = try { EmojiMap(context.assets.open("emoji/en.tsv").use { String(it.readBytes(), Charsets.UTF_8) }) } catch (e: Exception) { null }; post(Runnable { emojiMap = m; emojiLoading = false }) }
+        Io.exec { val m = try { EmojiMap(context.assets.open("emoji/en.tsv").use { String(it.readBytes(), Charsets.UTF_8) }) } catch (e: Throwable) { CrashLog.caught("emoji list", e); null }; post(Runnable { emojiMap = m; emojiLoading = false }) }
     }
     /** The emoji for [word] when the person has the option on and this phone's font can draw it (an emoji the font lacks would show as an empty box). */
     private fun emojiFor(word: String?): String? {
