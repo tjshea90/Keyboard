@@ -34,6 +34,20 @@ class UpdateSafetyTest {
         assertTrue(host().learnedSummary().contains("your words"))
     }
 
+    @Test fun theLearnedSummaryIsReadAgainOnlyWhenItsFilesChange() {          // R67
+        val f = File(app.filesDir, "glide_personal.txt"); File(app.filesDir, "glide_personal.txt.bak").delete()
+        val old = System.currentTimeMillis() - 60_000
+        f.writeText(v030); f.setLastModified(old)
+        val h = host(); val first = h.learnedSummary()
+        assertEquals(first, h.learnedSummary()); assertEquals(1, h.summaryReads)
+        f.writeText(v030.replace("w kestrel", "x kestrel")); f.setLastModified(old)          // same time, same length: nothing to see
+        assertEquals(first, h.learnedSummary()); assertEquals(1, h.summaryReads)
+        f.writeText(v030 + "w zelda 2.00\n")
+        val second = h.learnedSummary(); assertTrue(second, second != first); assertEquals(2, h.summaryReads)
+        h.learnedSummary(); assertEquals("a file written just now is not kept", 3, h.summaryReads)
+        f.delete(); assertTrue(h.learnedSummary().startsWith("Nothing"))
+    }
+
     @Test fun aCutOffWriteLeavesTheOldCopyAsBak() {
         val h = host(); File(app.filesDir, "glide_personal.txt").delete(); File(app.filesDir, "glide_personal.txt.bak").delete()
         h.saveHabit(floatArrayOf(0.1f, 0.2f)); h.saveHabit(floatArrayOf(0.3f, 0.4f))
