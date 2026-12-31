@@ -1,23 +1,23 @@
-# CHECKPOINT 2446 — read me first, then TASKS.md
+# CHECKPOINT 2447 — read me first, then TASKS.md
 
-**Written:** 2026-12-31T19:27:05Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/swoop-copies-erase` · **builds on:** `c82b93fc` (this checkpoint is the commit after it)
+**Written:** 2026-12-31T19:38:14Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/swoop-copies-erase` · **builds on:** `888b0927` (this checkpoint is the commit after it)
 
 ## Just done
-R68-4: fresh review done (tjshea90/Optimizer branch claude/clipboard-review, docs/REVIEW_1.2.md): no serious finding; fixed here: a stranger's or a disk Error can no longer end the process or leave an order unanswered (CopiesReceiver, ClipboardHost), and an app that empties the clipboard with an empty text also takes the last copy off the strip
+R68-4 done: unit suites, lint and both emulator smoke runs green on 888b0927; version raised to 0.7.0-alpha44 (55)
 
 ## Do this next
-unit run and both emulator smoke runs on this commit; the api 36 run 53021446494 was red (keyboard never shown), repeat it
+wait for the lab's cost comparison (Optimizer lab run 33, part swoopcost), then R68-5: fast-forward claude/speed-profile, dispatch android.yml full_build there, record-release
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
 ## Uncommitted right now
-     M ime/src/main/kotlin/app/swoop/keyboard/ClipboardHost.kt
-     M ime/src/main/kotlin/app/swoop/keyboard/CopiesReceiver.kt
-     M ime/src/test/kotlin/app/swoop/keyboard/ClipboardHostTest.kt
+     M ime/build.gradle.kts
+     M research/R68-erase-copies.md
 
 ## Last ten checkpoints
 ```
+  888b0927 ckpt 2446: R68-4: fresh review done (tjshea90/Optimizer branch claude/clipboard-review,
   c82b93fc ckpt 2445: R68-2 and R68-3 proven in the lab (run 30); notes
   54bddfaa ckpt 2444: R68: first unit run (run 53019873394): 517 of 519 green, 2 red were the test
   dd2b950e ckpt 2443: R68 tests written (CopiesReceiverTest, ClipboardHostTest, KeysServiceTest, K
@@ -27,5 +27,4 @@ unit run and both emulator smoke runs on this commit; the api 36 run 53021446494
   838fc247 ckpt 1977: gated swoop-v0.7.0-alpha43 (ime code 54) and pushed it: handoff self-test, u
   4e716ce6 ckpt 1976: R67 checked: both emulator runs green, boxes ticked, release check written i
   2c1d2040 ckpt 1975: R67: all 18 fixes written with tests, core and app suites + lint green, vers
-  b8755206 ckpt 1974: R67 started: work order recorded in research/R67-audit.md and TASKS.md R67, 
 ```
