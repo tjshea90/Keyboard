@@ -111,6 +111,10 @@ class R69Lab {
                 R65HandLab.Row(FloatArray(cs.size) { cs[it].score }, FloatArray(cs.size) { cs[it].prior }, decs.get().lastLm, IntArray(cs.size) { w[it].size }, FloatArray(cs.size) { k -> if (em == null || w[k].isEmpty()) -300f else Ctc.logP(em, 26, w[k], 32) }, BooleanArray(cs.size) { k -> hit(cs[k], it) }, lex.logProb(it.lexId) > -8.5f, lex.logProb(it.lexId), FloatArray(cs.size) { k -> val id = lex.idOf(cs[k].text.lowercase()); if (id < 0) -25f else lex.logProb(id) })
             }) }.map { it.get() }
             println("R60 ${h.name} | n ${rows.size}, meant word among the first " + intArrayOf(5, 12, 40, 80, 120, 200, 400).joinToString("  ") { k -> "%d: %.2f".format(k, 100.0 * rows.count { r -> (0 until minOf(k, r.hit.size)).any { r.hit[it] } } / rows.size) })
+            val cm = lex.context; val fids = IntArray(24); val flns = FloatArray(24)
+            if (cm != null) println("R60 ${h.name} |   arm B at the very best: the word is not among the 200 but among the 24 likeliest next words: %.2f".format(100.0 * rows.indices.count { i -> val r = rows[i]; !(0 until minOf(200, r.hit.size)).any { r.hit[it] } && its[i].prev != null &&
+                its[i].prev?.let { p -> val c1 = lex.idOf(p); val c2 = its[i].prev2?.let { lex.idOf(it) } ?: cm.start; val k = cm.topFollowers(if (c2 >= 0 && (c2 == cm.start || cm.known(c2))) c2 else -1, if (c1 >= 0 && cm.known(c1)) c1 else -1, 24, fids, flns); (0 until k).any { String(GlideLetters.keyOf(lex.text(fids[it]))) == its[i].key } } == true } / rows.size))
+            if (System.getenv("R69_B") == "1") continue
             for (k in intArrayOf(40, 80, 120)) println("R60 ${h.name} |   pool %3d gate 3.5  %s".format(k, lab.evalPool(rows, k, 2f, 3.5f)))
             for (g in floatArrayOf(2.5f, 3f, 4f, 4.5f, 5f)) println("R60 ${h.name} |   pool  40 gate %.1f  %s".format(g, lab.evalPool(rows, 40, 2f, g)))
         }

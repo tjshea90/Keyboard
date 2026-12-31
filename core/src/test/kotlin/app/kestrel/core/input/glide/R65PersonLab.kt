@@ -151,6 +151,7 @@ class R65PersonLab {
             Arm("at once, the search as in alpha40", hold = 0, params = { GlideParams.forPitchDp(it.pitchDp, r65 = false) }),
             Arm("learns nothing, the search as in alpha40", learn = false, params = { GlideParams.forPitchDp(it.pitchDp, r65 = false) }))
         if (System.getenv("R65_ARMS") == "typed") return listOf(Arm("typed 0 %", scoreFrom = 0.6f), Arm("typed 30 %", typed = 0.3f, scoreFrom = 0.6f), Arm("typed 60 %", typed = 0.6f, scoreFrom = 0.6f), Arm("typed 60 %, rare ones count half", typed = 0.6f, scoreFrom = 0.6f, rareHalf = true), Arm("typed 60 %, a wrong fix goes whole", typed = 0.6f, scoreFrom = 0.6f, fixBack = true))
+        if (System.getenv("R65_ARMS") == "fixback") return listOf(Arm("typed 60 %", typed = 0.6f, scoreFrom = 0.6f), Arm("typed 60 %, a wrong fix goes whole", typed = 0.6f, scoreFrom = 0.6f, fixBack = true))
         if (System.getenv("R65_ARMS") == "revise") return listOf(all[1], Arm("late, the word before is fixed by the next", revise = true))
         if (pick != null) return pick.map { all[it] }
         val want = System.getenv("R65_ARMS")?.split(',')?.map { it.trim().toInt() } ?: return all.take(first)
@@ -173,7 +174,8 @@ class R65PersonLab {
         val base = GlideEval.keysFor()
         for (h in listOf(R65HandLab.Hand("simulated, his keys and scatter", 37.5f, 39.5f, 0.42f, 0.18f))) {
             val keys = R65HandLab.keysOf(base, h)
-            val streams = (0 until people).map { u ->
+            val u0 = System.getenv("R65_FROM")?.toIntOrNull() ?: 0                         // (R69: other people than the first ones: what was tuned on some is tried on the rest)
+            val streams = (u0 until u0 + people).map { u ->
                 val sim = GestureSim(base, Random(31L * u + 5)); val mix = Random(77L + u)
                 val sents = (0 until passes).flatMap { EvalCorpus.sentences.shuffled(java.util.Random(1000L * u + it)) }
                 sents.flatMap { se ->
