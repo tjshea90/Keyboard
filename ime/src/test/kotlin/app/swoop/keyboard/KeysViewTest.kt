@@ -609,6 +609,14 @@ class KeysViewTest {
         v.confirmWord = "tui"; val (kx, ky) = v.chipCenterForTest(1)!!; tap(v, kx to ky); assertEquals("tui" to false, t.removes.last())
     }
 
+    @Test fun aSecondFingerOnTheStripGetsItsOwnFullHold() {          // R69: the first finger's timer asked about the second finger's word too soon
+        val (v, t) = glideView(); v.showCandidates(listOf("hello", "tui", "help"))
+        val (ax, ay) = v.chipCenterForTest(0)!!; val (bx, by) = v.chipCenterForTest(1)!!
+        down(v, ax, ay); advance(300); two(v, MotionEvent.ACTION_POINTER_DOWN, 1, ax, ay, bx, by)
+        advance(KeysView.STRIP_HOLD_MS - 300 + 40); assertTrue("not on the first finger's time", t.longs.isEmpty())
+        advance(300); assertEquals(listOf("tui"), t.longs)
+    }
+
     @Test fun aFirstDrawStillWaitingWhenTheKeyboardClosesStillReachesTheCrashGuard() {
         // R55 (audit N2): the detach purge used to drop the posted first-draw message, so a start closed in that moment looked like a crash (three in a minute = safe mode)
         val act = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()

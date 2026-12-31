@@ -1046,7 +1046,7 @@ class KeysView(context: Context) : View(context) {
     }
 
     private fun pressDown(x: Float, y: Float, quiet: Boolean = false, at: Long = SystemClock.uptimeMillis(), noTap: Boolean = false) {
-        handler.removeCallbacks(repeat); clearHold()
+        handler.removeCallbacks(repeat); handler.removeCallbacks(stripHold); handler.removeCallbacks(spaceHold); clearHold()   // R69: the first finger's strip and space timers would fire early for the second
         armed = false; gliding = false; lead = false; stripDown = -1; toolDown = -1; shiftHeld = false; pendingTap = null; this.noTap = noTap          // (R66: toolDown: a finger resting on a toolbar icon swallowed the next letter)
         val reachLive = eraseReachUntil != 0L && SystemClock.uptimeMillis() < eraseReachUntil; eraseReachUntil = 0L; reachTap = false     // R58: only the first touch after a glide
         if (inStrip(y)) {                                             // the strip was touched: a toolbar icon or a guess
