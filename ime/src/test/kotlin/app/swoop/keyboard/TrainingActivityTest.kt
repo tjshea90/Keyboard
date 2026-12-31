@@ -66,6 +66,31 @@ class TrainingActivityTest {
         val a = start(); repeat(9) { glideRight(a) }; clickRow(a, "Stop and show the result"); clickRow(a, "Start again"); assertNull(a.trainingForTest)
     }
 
+    /** A stand-in for Android's Downloads: [works] false = it will not create the file. */
+    class FakeDownloads : android.content.ContentProvider() {
+        var works = true
+        override fun onCreate() = true
+        override fun insert(uri: android.net.Uri, values: android.content.ContentValues?): android.net.Uri? = if (works) android.net.Uri.withAppendedPath(uri, "1") else null
+        override fun openFile(uri: android.net.Uri, mode: String) = android.os.ParcelFileDescriptor.open(java.io.File(context!!.cacheDir, "download.txt"), android.os.ParcelFileDescriptor.MODE_WRITE_ONLY or android.os.ParcelFileDescriptor.MODE_CREATE or android.os.ParcelFileDescriptor.MODE_TRUNCATE)
+        override fun update(uri: android.net.Uri, values: android.content.ContentValues?, selection: String?, args: Array<String>?) = 1
+        override fun delete(uri: android.net.Uri, selection: String?, args: Array<String>?) = 1
+        override fun query(uri: android.net.Uri, projection: Array<String>?, selection: String?, args: Array<String>?, sort: String?): android.database.Cursor? = null
+        override fun getType(uri: android.net.Uri): String? = null
+    }
+
+    private fun saveAndLeave(works: Boolean): TrainingActivity {
+        Robolectric.buildContentProvider(FakeDownloads::class.java).create(android.provider.MediaStore.AUTHORITY).get().works = works
+        val a = start(); repeat(10) { glideRight(a) }
+        a.onBackPressed()
+        org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()!!.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        val done = java.util.concurrent.CountDownLatch(1); Io.exec { done.countDown() }; assertTrue(done.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        return a
+    }
+    @Test fun saveAndLeaveClosesOnceTheFileIsWritten() { assertTrue(saveAndLeave(works = true).isFinishing) }
+    @Test fun saveAndLeaveStaysWhenTheFileCouldNotBeWritten() { assertFalse(saveAndLeave(works = false).isFinishing) }          // R67: the screen closed and the glides were gone
+
     @Test fun startingAsksForTheFirstWordOfTheFirstParagraphInAnEmptyBoxThatCarriesThePrivateOption() {
         val a = start()
         val tr = a.trainingForTest!!
