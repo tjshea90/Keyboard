@@ -188,7 +188,7 @@ class KeysService : InputMethodService() {
     /** The keyboard goes away (Back, another app): what was learned is handed to the disk thread now (R55: written there within moments, not between glides), so a later kill of the process loses nothing. */
     override fun onFinishInputView(finishingInput: Boolean) { stage("hide: save") { presenter.saveLearned() }; stage("hide: box") { presenter.inputViewFinished() }; super.onFinishInputView(finishingInput) }
     override fun onWindowShown() { super.onWindowShown(); stage("window shown") { FreshStart.keyboardShown(true) } }
-    override fun onWindowHidden() { stage("hidden: save") { presenter.saveLearned() }; stage("hidden: box") { presenter.inputViewFinished() }; super.onWindowHidden(); stage("window hidden") { FreshStart.keyboardShown(false) } }
+    override fun onWindowHidden() { stage("hidden: save") { presenter.saveLearned() }; stage("hidden: copied text") { clips.tidy() }; stage("hidden: box") { presenter.inputViewFinished() }; super.onWindowHidden(); stage("window hidden") { FreshStart.keyboardShown(false) } }
     override fun onDestroy() {
         stage("end: record") {                                      // R67: Android ends the service when another keyboard was chosen (then that one's package stands here) or to free memory (then ours); a killed process writes nothing
             val chosen = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')

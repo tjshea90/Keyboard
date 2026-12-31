@@ -203,7 +203,7 @@ class KeyboardPresenter(
 
     /** A clipboard card was tapped: its text goes in at the cursor. */
     /** R53: a paste (clipboard panel or the copied-text chip) keeps its place behind a glide whose word is still being read, like a key does. */
-    fun pasteText(text: String) = inOrder { userMoved = false; session.settle(); learner.settle(); controller.paste(text); view?.setShift(controller.shift); refreshSuggestions() }
+    fun pasteText(text: String) = inOrder { userMoved = false; session.settle(); learner.settle(); controller.paste(text); view?.setShift(controller.shift); refreshSuggestions(); translateTyped() }
 
     // ------------------------------------------------------------------ translate (M7): Enter translates the box to Mexican Spanish, Enter again sends
 
@@ -249,6 +249,8 @@ class KeyboardPresenter(
         translator?.cancel()
         view?.translateOn = false
     }
+    /** R69: what he types keeps translating on (only the app's own changes and Enter used to); after the quiet minutes it still goes off, and he is told. */
+    private fun translateTyped() { if (flow.isOn() && flow.typed(clock())) { translator?.cancel(); view?.translateOn = false; onTranslateMessage(context.getString(R.string.translate_off)) } }
     private var translateAllowed = true
     /** R34e: the box translating was switched on in (its app and its own facts), whether the keyboard has been off the screen since, and whether the person is told that translating switched itself off. */
     private var translateBox: String? = null
@@ -365,8 +367,8 @@ class KeyboardPresenter(
     fun inputViewFinished() { translateLeft(); viewLeft = true }
     private fun translateLeft() { if (flow.isOn()) { turnTranslateOff(); autoOffNotice = true } }
 
-    /** Writes what was learned (cheap when nothing changed). */
-    fun saveLearned() { if (!safeMode) try { session.learnWaiting(); typingLog?.flush(); glide.engine.saveLearned() } catch (_: Exception) { } }
+    /** The keyboard goes off the screen: writes what was learned (cheap when nothing changed), the newest glide too (R69: it waited for a next word, and was lost when Android ended the process meanwhile). */
+    fun saveLearned() { if (!safeMode) try { session.finish(); typingLog?.flush(); glide.engine.saveLearned() } catch (_: Exception) { } }
 
     fun onUpdateSelection(newSelStart: Int, newSelEnd: Int, candStart: Int, candEnd: Int) {
         val ours = controller.onSelectionUpdate(newSelStart, newSelEnd, candStart, candEnd)
@@ -394,15 +396,15 @@ class KeyboardPresenter(
     private var deleteWordPending = false
     /** R66: Shift was held: capitals until it is switched off (a tap, or holding it again). In its place in the line and with everything a Shift tap does around it, like every key. */
     private var shiftHold = false
-    override fun onShiftLock() = inOrder { shiftHold = true; try { handleKey(Key.Shift) } finally { shiftHold = false } }
+    override fun onShiftLock() { val at = clock(); inOrder { shiftHold = true; try { handleKey(Key.Shift, at) } finally { shiftHold = false } } }
     override fun onDeleteWord() { deleteWordPending = true; try { onKey(Key.Backspace) } finally { deleteWordPending = false } }
 
     override fun onKey(key: Key) {
-        val wholeWord = deleteWordPending
-        inOrder { val before = deleteWordPending; deleteWordPending = wholeWord; try { handleKey(key) } finally { deleteWordPending = before } }
+        val wholeWord = deleteWordPending; val at = clock()                 // (R69: when it was pressed: a key may wait here behind a glide that is still being read)
+        inOrder { val before = deleteWordPending; deleteWordPending = wholeWord; try { handleKey(key, at) } finally { deleteWordPending = before } }
     }
 
-    private fun handleKey(key: Key) {
+    private fun handleKey(key: Key, at: Long) {
         userMoved = false
         if (key != Key.Shift) lastShiftTap = NEVER                          // R66: a double tap is two taps with nothing between them (Shift, a letter, Shift typed fast locked the capitals)
         if (key is Key.Ch || key == Key.Backspace) dismissClip()
@@ -413,19 +415,19 @@ class KeyboardPresenter(
         learner.beforeKey(key, fix)
         emailLearner.beforeKey(key)
         when (key) {
-            is Key.Ch -> if (fix != null) controller.typeCorrected(fix, key.text) else if (key.text == " " && doubleSpaceOn && clock() - lastSpaceAt < DOUBLE_SPACE_MS && controller.doubleSpace()) { /* ". " is in */ } else controller.type(key.text)
+            is Key.Ch -> if (fix != null) controller.typeCorrected(fix, key.text) else if (key.text == " " && doubleSpaceOn && at - lastSpaceAt < DOUBLE_SPACE_MS && controller.doubleSpace()) { /* ". " is in */ } else controller.type(key.text)
             Key.Backspace -> if (deleteWordPending) controller.deleteWord() else controller.backspace()
             Key.Go -> if (!translateEnter()) controller.enter()
             Key.NextKeyboard -> onNextKeyboard()
             Key.Shift -> {
-                val now = clock(); val locked = controller.shift == ShiftState.LOCK
+                val now = at; val locked = controller.shift == ShiftState.LOCK
                 if (shiftHold) { if (locked) controller.tapShift() else controller.lockShift(); lastShiftTap = NEVER }
                 else if (!locked && now - lastShiftTap < DOUBLE_TAP_MS) { controller.lockShift(); lastShiftTap = NEVER }
                 else { controller.tapShift(); lastShiftTap = if (locked) NEVER else now }          // (R66: the tap that switches the lock off is no first half of a double tap)
             }
             else -> Unit
         }
-        if (key is Key.Ch && key.text == " ") lastSpaceAt = clock()
+        if (key is Key.Ch && key.text == " ") lastSpaceAt = at
         if (Diag.enabled && key is Key.Ch) traceKey(key, fix != null, "after")
         session.afterKey(key)
         learner.afterKey()
@@ -437,6 +439,7 @@ class KeyboardPresenter(
         if (key == Key.Backspace && controller.strayUndone) view?.armEraseReach()          // R58: the stray letter is gone and the glided word is back: the next tap may reach for erase again
         view?.setShift(controller.shift)
         refreshSuggestions()
+        if (key is Key.Ch || key == Key.Backspace) translateTyped()
     }
 
     /** R53: a cursor move keeps its place behind a glide whose word is still being read (it used to move first, and the word then landed at the new place). */
@@ -602,7 +605,7 @@ class KeyboardPresenter(
             literalShown = lit
         }
         for (w in res.words) if (strip.size < 3 && strip.none { it.equals(w, ignoreCase = true) }) strip.add(w)
-        if (res.typed.isEmpty() && controller.shift == app.kestrel.core.input.editor.ShiftState.ONCE) for (i in strip.indices) strip[i] = strip[i].replaceFirstChar { it.uppercase() }       // the next word starts a sentence: it will be written with its capital
+        if (res.typed.isEmpty() && controller.shift == app.kestrel.core.input.editor.ShiftState.ONCE) for (i in strip.indices) strip[i] = InputController.withCapital(strip[i])       // the next word starts a sentence: it will be written with its capital
         // R59-5 (owner 2026-12-16): right after an automatic fix the first box offers the word as it was typed; one tap puts it back (a fix that only added a capital is not offered: Backspace still takes it back)
         val fix = if (res.typed.isEmpty()) controller.undoableFix?.takeIf { !it.typed.equals(it.word, ignoreCase = true) } else null
         if (fix != null) {
@@ -751,7 +754,7 @@ class KeyboardPresenter(
         }) }
     }
 
-    override fun onCandidate(word: String) { if (word.isNotEmpty()) inOrder { handleCandidate(word) } }
+    override fun onCandidate(word: String) { if (word.isNotEmpty()) inOrder { handleCandidate(word); translateTyped() } }
 
     private fun handleCandidate(word: String) {
         if (word.isEmpty()) return

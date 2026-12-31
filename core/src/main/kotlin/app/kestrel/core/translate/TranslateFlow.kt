@@ -88,6 +88,14 @@ class TranslateFlow(var autoOffMs: Long = 0L, private val editsEndCheck: Boolean
         return false
     }
 
+    /** R69: the person typed (a letter, Backspace, a paste, a strip word, a glide): the inactivity timer starts again. True when it had already run out: the toggle is off now (the caller updates the button). */
+    fun typed(now: Long): Boolean {
+        if (!on) return false
+        if (tick(now)) return true
+        lastActive = now
+        return false
+    }
+
     /** Enter was pressed with [field] in the field (the whole text, before and after the cursor). */
     fun enter(field: String, now: Long): Do {
         if (tick(now) || !on) return Do.SEND

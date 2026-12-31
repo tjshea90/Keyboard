@@ -169,7 +169,7 @@ class UserWords(private val cap: Int = 800) {
     @Synchronized fun add(word: String, times: Int = 1) {
         val w = word.lowercase()
         if (!glideable(w) || times <= 0) return
-        counts[w] = (counts[w] ?: 0) + times
+        counts[w] = minOf((counts[w] ?: 0).toLong() + times, MAX_COUNT.toLong()).toInt()
         while (counts.size > cap) { // drop the least used (the oldest of those)
             var victim: String? = null; var low = Int.MAX_VALUE
             for ((k, v) in counts) if (v < low) { low = v; victim = k }
@@ -178,6 +178,10 @@ class UserWords(private val cap: Int = 800) {
     }
 
     @Synchronized fun contains(word: String) = counts.containsKey(word.lowercase())
+    /** R69: how often [word] was used, 0 when it is no own word. */
+    @Synchronized fun count(word: String): Int = counts[word.lowercase()] ?: 0
+    /** R69: [n] uses of [word] are taken back; at none it is gone. */
+    @Synchronized fun sub(word: String, n: Int) { val w = word.lowercase(); val c = counts[w] ?: return; if (c <= n) counts.remove(w) else counts[w] = c - n }
 
     /** Forgets every word (Settings > Forget what the keyboard learned). */
     @Synchronized fun clear() { counts.clear() }
@@ -189,7 +193,7 @@ class UserWords(private val cap: Int = 800) {
     /** As above, and the words of the person's dictionary join at the level of a word used a dozen times: they are meant to be found. */
     @Synchronized fun lexicon(total: Double, extra: Collection<String>): ArrayLexicon {
         val m = LinkedHashMap<String, Long>()
-        for ((w, n) in counts) m[w] = 30_000_000L + 25_000_000L * minOf(n, 12)
+        for ((w, n) in counts) m[w] = 30_000_000L + 25_000_000L * minOf(n, FULL)
         for (w in extra) m[w] = maxOf(m[w] ?: 0L, DICTIONARY_COUNT)
         return ArrayLexicon(m.map { (w, c) -> w to c }, total)
     }
@@ -199,6 +203,10 @@ class UserWords(private val cap: Int = 800) {
     companion object {
         /** What a word of the person's dictionary counts for (the level of a word used twelve times). */
         const val DICTIONARY_COUNT = 30_000_000L + 25_000_000L * 12
+        /** A word used this often weighs all it can in the glide list. */
+        const val FULL = 12
+        /** No count grows beyond this. */
+        const val MAX_COUNT = 1000
         /** A word a finger can draw: lowercase letters, three to 24, with at least two different letters in a row, none of them three times in a row ("awwww" is noise). */
         fun glideable(w: String): Boolean {
             if (w.length !in 3..24 || !w.all { it in 'a'..'z' } || PersonalModel.stretched(w)) return false
@@ -544,7 +552,7 @@ class GlideTyping(
                         if (o.ran) { if (o.millis > SHAPE_BUDGET_MS) shapeSlowStreak++ else shapeSlowStreak = 0; if (shapeSlowStreak >= 3) { shapeAutoOff = true; stats.onShapeAutoOff(o.millis) } }
                         val (l, j) = tr.judge(o.candidates, if (o.ran) o.terms else null, net.shippedWeight); judged = j
                         cleaned(l, 5)
-                    } catch (e: Exception) { shapeFailed(e); cleaned(cands, 5) } catch (e: OutOfMemoryError) { shapeFailed(e); cleaned(cands, 5) }
+                    } catch (e: Exception) { shapeFailed(e); val (l, j) = tr.judge(cands, null, 0f); judged = j; cleaned(l, 5) } catch (e: OutOfMemoryError) { shapeFailed(e); val (l, j) = tr.judge(cands, null, 0f); judged = j; cleaned(l, 5) }       // (R69: judged as a glide without the network is, above)
                 }
             } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() }
             val lifted = CorrectionLift.apply(personal, five)
@@ -744,14 +752,22 @@ class GlideTyping(
             if (guessed != null) personal.addConfusion(guessed, word, guessedWeight)
             val n = PersonalModel.norm(word)
             val m = main; val o = ownRef
-            if (n != null && m != null && o != null && personal.weightOf(n) >= Suggester.OWN_WORD_USES && !o.contains(n) && m.idOf(n).let { it < 0 || m.text(it).lowercase() != n } && UserWords.glideable(n)) {
-                o.add(n); setOwn(o); try { saveOwn(o.serialize()) } catch (e: Exception) { /* a full disk must never break typing */ }
+            if (n != null && m != null && o != null) {
+                val had = o.count(n)
+                if (had > 0) { o.add(n); ownChanged(o, had, o.count(n)) }                       // R69: an own word grows with use (it stayed at one for ever)
+                else if (personal.weightOf(n) >= Suggester.OWN_WORD_USES && m.idOf(n).let { it < 0 || m.text(it).lowercase() != n } && UserWords.glideable(n)) { o.add(n, personal.weightOf(n).toInt().coerceIn(1, UserWords.FULL)); ownChanged(o, 0, o.count(n)) }
             }
             stats.onTypedLearned()
             personalDirty = true
             stats.onLearned(personal.wordCount, personal.pairCount, personal.confusionCount, personal.tripleCount, personal.patterns.patternCount, personal.patterns.wordCount)
             if (System.nanoTime() / 1_000_000 - lastSaveAt > SAVE_EVERY_MS) saveNow()
         }
+    }
+
+    /** R69: the count of one own word went from [was] to [now]: the glide list is built again, and the words saved, only when that changes what a glide sees (a word that joined or left, or a count below [UserWords.FULL]). */
+    private fun ownChanged(o: UserWords, was: Int, now: Int) {
+        if (minOf(was, UserWords.FULL) == minOf(now, UserWords.FULL)) return
+        setOwn(o); try { saveOwn(o.serialize()) } catch (e: Exception) { /* a full disk must never break typing */ }
     }
 
     /** R18d: [word] began a sentence (the first word of the box, or the first after . ! ? or a new line): the strip learns what this person starts with. */
@@ -790,11 +806,16 @@ class GlideTyping(
         }
     }
 
-    /** A word the person deleted after it was learned: what it earned is taken back (a slip that was typed once and erased must not become a favourite). */
-    fun unlearnWord(prev: String?, word: String, weight: Float, prev2: String? = null) {
+    /**
+     * A word the person deleted after it was learned: what it earned is taken back (a slip that was typed once and erased must not become a favourite). R69: [typed]: it was a word typed by taps, so an own word's count goes
+     * down by the one its typing added; the word leaves the own words only when nothing it earned is left (a word a glide got wrong never loses its place that way).
+     */
+    fun unlearnWord(prev: String?, word: String, weight: Float, prev2: String? = null, typed: Boolean = false) {
         executor.execute {
             ensurePersonal()
             personal.unlearn(prev, word, weight, prev2)
+            val n = if (typed) PersonalModel.norm(word) else null; val o = ownRef
+            if (n != null && o != null) { val had = o.count(n); if (had > 1 || (had == 1 && personal.weightOf(n) < Suggester.OWN_WORD_USES)) { o.sub(n, 1); ownChanged(o, had, o.count(n)) } }
             personalDirty = true
             stats.onLearned(personal.wordCount, personal.pairCount, personal.confusionCount, personal.tripleCount, personal.patterns.patternCount, personal.patterns.wordCount)
             if (System.nanoTime() / 1_000_000 - lastSaveAt > SAVE_EVERY_MS) saveNow()
@@ -910,22 +931,28 @@ class GlideTyping(
      */
     fun importText(text: String, replace: Boolean, own: UserWords, habit: (FloatArray) -> Unit, done: (LearnedExport.Summary?) -> Unit) {
         executor.execute {
-            val parsed = LearnedExport.read(text)
-            if (parsed == null) { done(null); return@execute }
-            ensurePersonal()
-            if (replace) personal.clear()
-            personal.mergeFrom(parsed.model)
-            for ((w, n) in parsed.ownWords) if (!own.contains(w)) own.add(w, n)
-            // the thumb habit of a file is taken only while this keyboard has not learned one of its own (what it learned here is newer than any file)
-            if (parsed.touch != null && touchSaved == null) { touchSaved = parsed.touch; decoder?.field?.fromArray(parsed.touch); habit(floatArrayOf(bx, by) + parsed.touch) }
-            if (parsed.habit != null && Math.abs(bx) + Math.abs(by) < 0.01f) { bx = parsed.habit[0]; by = parsed.habit[1]; habitX = bx; habitY = by; decoder?.let { it.biasX = bx; it.biasY = by }; habit(floatArrayOf(bx, by) + (touchSaved ?: FloatArray(0))); keys?.let { stats.onHabit(bx * it.pitchDp, by * it.pitchDp) } }
-            decoder?.let { publishHabit(it) }
-            setOwn(own)
-            personalDirty = true
-            stats.onLearned(personal.wordCount, personal.pairCount, personal.confusionCount, personal.tripleCount, personal.patterns.patternCount, personal.patterns.wordCount)
-            saveNow()
-            done(parsed.summary)
+            var failure: Throwable? = null
+            val sum = try { importNow(text, replace, own, habit) } catch (e: Throwable) { failure = e; null }
+            done(sum)                                          // (R69: always, once: the screen that asked waits for it)
+            failure?.let { throw it }
         }
+    }
+
+    private fun importNow(text: String, replace: Boolean, own: UserWords, habit: (FloatArray) -> Unit): LearnedExport.Summary? {
+        val parsed = LearnedExport.read(text) ?: return null
+        ensurePersonal()
+        if (replace) personal.clear()
+        personal.mergeFrom(parsed.model)
+        for ((w, n) in parsed.ownWords) { val had = own.count(w); if (n > had) own.add(w, n - had) }          // (R69: the larger count wins, as in the other tables)
+        // the thumb habit of a file is taken only while this keyboard has not learned one of its own (what it learned here is newer than any file)
+        if (parsed.touch != null && touchSaved == null) { touchSaved = parsed.touch; decoder?.field?.fromArray(parsed.touch); habit(floatArrayOf(bx, by) + parsed.touch) }
+        if (parsed.habit != null && Math.abs(bx) + Math.abs(by) < 0.01f) { bx = parsed.habit[0]; by = parsed.habit[1]; habitX = bx; habitY = by; decoder?.let { it.biasX = bx; it.biasY = by }; habit(floatArrayOf(bx, by) + (touchSaved ?: FloatArray(0))); keys?.let { stats.onHabit(bx * it.pitchDp, by * it.pitchDp) } }
+        decoder?.let { publishHabit(it) }
+        setOwn(own)
+        personalDirty = true
+        stats.onLearned(personal.wordCount, personal.pairCount, personal.confusionCount, personal.tripleCount, personal.patterns.patternCount, personal.patterns.wordCount)
+        saveNow()
+        return parsed.summary
     }
 
     /** Writes the learned table if anything changed (the keyboard closing, the browser stopping). */
@@ -938,16 +965,21 @@ class GlideTyping(
         try { savePersonal(personal.serialize()) } catch (e: Throwable) { personalDirty = true; note("learned words not saved: ${e.javaClass.simpleName}") }       // (R66: out of memory too: the next lesson, or the keyboard closing, tries again)
     }
 
+    /** R69: the file handed out by the last save could not be written (a full disk): the lessons count as unsaved again, so the next one, or the keyboard closing, tries again. Any thread. */
+    fun personalSaveFailed() { executor.execute { personalDirty = true; note("learned words not written: tried again later") } }
+
     /** Settings > "Forget what the keyboard learned": the own words, the pairs and the thumb habit are gone. */
     fun forgetAll(done: () -> Unit = {}) {
         executor.execute {
             personalLoaded = true; personal.clear(); personalDirty = false; lastPrint = null; deletedPrint = null; deletedGuess = null; stats.onLearned(0, 0, 0, 0)
+            deletedJudged = null; past.clear(); shadows = emptyList()                                  // (R69: a lesson that comes late has no glide of before to learn from)
             userLex = null; bx = 0f; by = 0f; habitX = 0f; habitY = 0f
             decoder?.let { it.biasX = 0f; it.biasY = 0f; it.field.clear(); publishHabit(it) }
             touchSaved = null
             stats.onHabit(0f, 0f)
             try { savePersonal("") } catch (e: Exception) { /* nothing left to save */ }
             done()
+            ensureDictionary(); rebuildUserLexicon()                        // R69: the words of My dictionary stay glideable (the own words are gone by now: [done] cleared them)
         }
     }
 
@@ -1044,7 +1076,8 @@ class GlideTyping(
         const val KEEP_LOW = -11.5f
         const val KEEP_HIGH = -8.5f
         const val KEEP_MIN = 0.1f
-        private const val SAVE_EVERY_MS = 10_000L
+        /** While typing, the learned words are written at most this often (R69: was 10 s; the whole table is made into text each time, and the keyboard closing or a box being left saves at once). */
+        private const val SAVE_EVERY_MS = 60_000L
         /** R48: how many recent glides keep their path and shape for a late lesson (R65-2: a word is learned [GlideSession.HOLD] glides later, and glides that gave no word or were deleted count here too). */
         private const val PAST_KEPT = 12
         /** R53: how many times the language model is tried when too little memory was free (each try is one look at the heap; the read itself only when there is room). */

@@ -36,7 +36,7 @@ class GlideHost(
         loadMain = loadMain ?: { try { context.assets.open("glide/en.klx").use { it.readBytes() } } catch (e: Exception) { null } },
         executor = engineExecutor,
         loadPersonal = { readWithBackup(personalFile) },
-        savePersonal = { text -> io.execute { writeAtomically(personalFile, text) } },      // R54: the file is written on the disk thread (in order), not on the engine thread between glides
+        savePersonal = { text -> io.execute { if (!writeAtomically(personalFile, text)) personalFailed() } },      // R54: the file is written on the disk thread (in order), not on the engine thread between glides
         previewExecutor = previewExecutor,
         saveOwn = { text -> saveOwn(text) },
         loadDictionary = { readWithBackup(dictFile) },
@@ -46,6 +46,8 @@ class GlideHost(
         loadContext = { try { context.assets.open("glide/en.klm") } catch (e: Exception) { null } },        // R42-5: the language model (a big file, streamed: the heap never holds it twice)
         note = { Diag.d(it) },
     )
+
+    private fun personalFailed() = engine.personalSaveFailed()          // (R69; a function of its own: the engine is still being made where it is named above)
 
     private var preparedFor = ""
     private var prepareRetries = 0
@@ -139,7 +141,7 @@ class GlideHost(
     fun forgetThumb(done: () -> Unit = {}) { engine.forgetThumb({ h -> saveHabit(h) }) { done() } }
 
     /** Words the person uses that the shipped list lacks (KB-204 fills it from typing; an import brings the ones in the file). Loaded once, on first use. */
-    val own: UserWords by lazy { try { readWithBackup(ownFile)?.let { UserWords.parse(it, 1400) } ?: UserWords(1400) } catch (e: Exception) { UserWords(1400) } }   // R54: the backup when the file was cut off
+    val own: UserWords by lazy { try { readWithBackup(ownFile)?.let { UserWords.parse(it, OWN_MAX) } ?: UserWords(OWN_MAX) } catch (e: Exception) { UserWords(OWN_MAX) } }   // R54: the backup when the file was cut off
     fun saveOwn(text: String) { io.execute { writeAtomically(ownFile, text) } }
 
     /** The decoder needs the real key positions: known once the keys view has a size (and again when it changes). Cheap when nothing changed. */
@@ -172,14 +174,15 @@ class GlideHost(
      * Owner (M14): "ensure that any keyboard learning or data is saved and doesn't get removed or deleted by an app update". An update keeps the app's private files (same signing key, same package); on top of that
      * every write is atomic (temp file, then rename) and the file it replaces is kept as a ".bak" next to it, so a write cut off by a dying process or a bad future format change can never take the only copy.
      */
-    private fun writeAtomically(f: File, text: String) {
+    private fun writeAtomically(f: File, text: String): Boolean {          // R69: false = not written
+        val tmp = File(f.parentFile, f.name + ".tmp")
         try {
-            if (text.isEmpty()) { deleteAll(f); return }
-            val tmp = File(f.parentFile, f.name + ".tmp")
+            if (text.isEmpty()) { deleteAll(f); return true }
             tmp.writeText(text)
             if (f.isFile && f.length() > 0) { val bak = File(f.parentFile, f.name + ".bak"); bak.delete(); f.renameTo(bak) }
-            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
-        } catch (e: Exception) { /* the memory is only a convenience: a full disk must never break typing */ }
+            if (tmp.renameTo(f)) return true
+            f.delete(); return tmp.renameTo(f)
+        } catch (e: Exception) { try { tmp.delete() } catch (_: Exception) { }; return false }          // the memory is only a convenience: a full disk must never break typing (and a half-written copy must not fill it further)
     }
 
     /** [f] and its ".bak" and ".tmp" next to it (forgetting must leave no copy). */
@@ -195,6 +198,7 @@ class GlideHost(
     companion object {
         /** R53: how many more times one keyboard size is set up after a set-up that failed. */
         private const val PREPARE_RETRIES = 3
+        private const val OWN_MAX = app.kestrel.core.input.glide.LearnedExport.MAX_OWN
         /** One worker thread that exits after 20 s without work (core size 0: the queue starts it on demand). R66: a task that fails (out of memory too) costs its own answer, never the whole keyboard. */
         fun idleThread(name: String): Executor {
             val pool = ThreadPoolExecutor(0, 1, 20, TimeUnit.SECONDS, LinkedBlockingQueue()) { r -> Thread(r, name).also { it.isDaemon = true } }

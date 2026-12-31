@@ -60,13 +60,13 @@ class ClipboardStore(private val now: () -> Long, val maxItems: Int = 30, val tt
         return sb.toString()
     }
 
-    /** Replaces the history by the one in [text] (what [serialize] wrote). Anything unreadable is skipped; a file that is not ours leaves the history empty. */
-    fun load(text: String?) {
+    /** Replaces the history by the one in [text] (what [serialize] wrote). Anything unreadable is skipped; a file that is not ours leaves the history empty. Returns how many entries were too old or too many and left out (R69: they still stand in the file). */
+    fun load(text: String?): Int {
         changes++
         list.clear()
-        if (text == null) return
+        if (text == null) return 0
         val lines = text.split('\n')
-        if (lines.firstOrNull() != HEADER) return
+        if (lines.firstOrNull() != HEADER) return 0
         for (line in lines.drop(1)) {
             if (line.length < 5) continue
             val pinned = line[0] == 'P'
@@ -77,7 +77,9 @@ class ClipboardStore(private val now: () -> Long, val maxItems: Int = 30, val tt
             if (t.isNotBlank() && t.length <= MAX_CHARS) list.add(ClipItem(t, at, pinned))
         }
         list.sortByDescending { it.at }
+        val read = list.size
         expire(); trim()
+        return read - list.size
     }
 
     override fun toString() = "ClipboardStore(${list.size} items)"

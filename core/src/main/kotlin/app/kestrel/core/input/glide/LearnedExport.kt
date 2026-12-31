@@ -30,7 +30,8 @@ object LearnedExport {
     const val VERSION = 1
     /** A file bigger than this is not one of ours (the largest the tables can hold is under 1 MB). */
     const val MAX_CHARS = 3_000_000
-    const val MAX_OWN = 800
+    /** R69: as many own words as the keyboard keeps (it was 800, so a full export came back cut off). */
+    const val MAX_OWN = 1400
     const val MAX_BIAS = GlideDecoder.MAX_BIAS
 
     /** What a file holds, for the dialog that asks whether to import it. */
@@ -90,7 +91,7 @@ object LearnedExport {
             when (f[0]) {
                 "habit" -> if (f.size == 3) { val x = f[1].toFloatOrNull(); val y = f[2].toFloatOrNull(); if (x != null && y != null && x.isFinite() && y.isFinite()) { habit = floatArrayOf(x.coerceIn(-MAX_BIAS, MAX_BIAS), y.coerceIn(-MAX_BIAS, MAX_BIAS)); entries++ } }
                 "touch" -> { val a = FloatArray(f.size - 1) { f[it + 1].toFloatOrNull() ?: Float.NaN }; if (a.size == TouchField.SIZE && a.all { it.isFinite() }) { touch = a; entries++ } }
-                "own" -> if (f.size == 3 && own.size < MAX_OWN) { val n = f[2].toIntOrNull(); val word = f[1].lowercase(); if (n != null && n in 1..1000 && UserWords.glideable(word)) { own.add(word to n); entries++ } }
+                "own" -> if (f.size == 3 && own.size < MAX_OWN) { val n = f[2].toIntOrNull(); val word = f[1].lowercase(); if (n != null && n >= 1 && UserWords.glideable(word)) { own.add(word to minOf(n, UserWords.MAX_COUNT)); entries++ } }
                 "w", "p", "t", "c", "r", "k", "b", "f", "j" -> { body.append(line).append('\n'); entries++; when (f[0]) { "w" -> w++; "p" -> p++; "t" -> t++; "c" -> c++ } }
                 "s" -> { body.append(line).append('\n'); entries++; s++; if (f.size > 1) shapeWords.add(f[1]) }
                 "end" -> { declared = f.getOrNull(1)?.toIntOrNull() ?: -1 }

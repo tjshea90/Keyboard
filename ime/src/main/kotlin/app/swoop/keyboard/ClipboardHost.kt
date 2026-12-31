@@ -25,6 +25,12 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
      * came back and the newest one never grew old. Kept in its own small file, because the keyboard's process may end in between.
      */
     private fun marks() = context.getSharedPreferences("swoop_clip", Context.MODE_PRIVATE)
+    /** R69: that stamp as this process knows it (-1: not read yet). The file learns it only once the list it belongs to is written ([save]): a copy whose save failed is taken again after a restart instead of being lost. */
+    private var recorded = -1L
+    private fun recorded(): Long { if (recorded < 0L) recorded = try { marks().getLong(RECORDED, 0L) } catch (_: Exception) { 0L }; return recorded }
+    /** R69: the [ClipboardStore.version] the file holds (or is about to), and whether the last write failed: see [tidy]. */
+    private var savedVersion = -1
+    @Volatile private var saveFailed = false
     /** Called on the UI thread when a [preload] brought the history in (the open panel shows it). */
     var onLoaded: (() -> Unit)? = null
 
@@ -39,31 +45,38 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
         if (loaded || preloading) return
         preloading = true
         Io.exec {
-            try { marks().getLong(RECORDED, 0L) } catch (_: Exception) { }                         // (read here once, so the UI thread finds it in memory)
+            val mark = try { marks().getLong(RECORDED, 0L) } catch (_: Exception) { 0L }            // (read here once, so the UI thread finds it in memory)
             val text = try { if (file.isFile) file.readText() else null } catch (_: Exception) { null } catch (e: OutOfMemoryError) { post(Runnable { preloading = false }); throw e }
-            post(Runnable { preloading = false; if (!loaded) { applyLoad(text); onLoaded?.invoke() } })
+            post(Runnable { preloading = false; if (recorded < 0L) recorded = mark; if (!loaded) { applyLoad(text); onLoaded?.invoke() } })
         }
     }
 
     private fun applyLoad(text: String?) {
         loaded = true
-        try { store.load(text) } catch (_: Exception) { } catch (e: OutOfMemoryError) { loaded = false; throw e }       // (R66: not read is not empty: the next save would write over the history)
+        var dropped = 0
+        try { dropped = store.load(text) } catch (_: Exception) { } catch (e: OutOfMemoryError) { loaded = false; throw e }       // (R66: not read is not empty: the next save would write over the history)
         var changed = false
         for (t in pending) if (store.add(t)) changed = true                                    // the copies made while the file was being read, oldest first
         pending.clear()
-        if (changed) save()
+        if (changed || dropped > 0) save() else savedVersion = store.version       // (R69: copies past their hour leave the file too, not only the list)
     }
 
-    /** Writes the history in the background. */
+    /** Writes the history in the background, and once it is written the stamp of the newest copy in it. */
     fun save() {
-        val text = store.serialize()
+        savedVersion = store.version
+        val text = store.serialize(); val stamp = recorded()
         Io.exec {
-            try {
-                val tmp = File(file.parentFile, file.name + ".tmp"); tmp.writeText(text)
-                if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
-            } catch (_: Exception) { }
+            val tmp = File(file.parentFile, file.name + ".tmp")
+            val ok = try { tmp.writeText(text); tmp.renameTo(file) || run { file.delete(); tmp.renameTo(file) } } catch (_: Exception) { false }
+            saveFailed = !ok
+            if (ok) mark(stamp) else try { tmp.delete() } catch (_: Exception) { }
         }
     }
+
+    private fun mark(stamp: Long) { if (stamp > 0L) try { marks().edit().putLong(RECORDED, stamp).apply() } catch (_: Exception) { } }
+
+    /** R69: the keyboard went off the screen: copies whose hour is over since the last write (or a write that failed) leave the file now, not at the next copy. Nothing to do: nothing is written. */
+    fun tidy() { if (loaded && (saveFailed || store.version != savedVersion)) save() }
 
     /**
      * The newest thing copied (owner R20a: the first box of the strip offers it), kept in memory only, whether or not the history is on; null before anything was copied or when the copy was marked sensitive. [ClipItem.at] is when
@@ -91,8 +104,11 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
      * [done] runs on the UI thread when the file is gone, with false when it is not. A save still in line writes before the file goes (one Io thread, in order); a read still on its way is dropped ([preload]).
      */
     fun eraseAll(done: (Boolean) -> Unit) {
-        forgetNewest(); pending.clear(); loaded = true; store.clearAll()
+        if (latestStamp > 0L) recorded = latestStamp                                          // (R69: the erased copy may still stand in Android's clipboard: it is known, so it does not come back)
+        val stamp = recorded()
+        forgetNewest(); pending.clear(); loaded = true; store.clearAll(); savedVersion = store.version
         Io.exec {
+            mark(stamp); saveFailed = false
             val gone = try { listOf(File(file.parentFile, file.name + ".tmp"), file).map { it.delete() || !it.exists() }.all { it } } catch (_: Throwable) { false }
             Io.ui { done(gone) }
         }
@@ -124,7 +140,7 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
             val about = cm.primaryClipDescription
             if (about == null) { forgetNewest(); return false }                                // R68: Android's clipboard was emptied (or cannot be read now, then the next look brings the same copy back): what is gone there is not offered here
             val seen = stampOf(about)
-            if (seen > 0L && latest != null && latestStamp == seen && (!history || latestSensitive || marks().getLong(RECORDED, 0L) == seen)) return false
+            if (seen > 0L && latest != null && latestStamp == seen && (!history || latestSensitive || recorded() == seen)) return false
             val clip = cm.primaryClip ?: return false
             if (clip.itemCount == 0) return false
             val sensitive = try { clip.description.extras?.getBoolean(SENSITIVE_EXTRA, false) == true } catch (_: Exception) { false }
@@ -137,9 +153,8 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
             latest = ClipItem(text, copyTime(stamp), false); latestSensitive = sensitive
             if (sensitive || !history) return false                                          // a password manager's copy is never kept in the history
             if (stamp > 0L) {                                                                   // this very copy was recorded before (0: Android does not say, so it is added as always)
-                val m = marks()
-                if (m.getLong(RECORDED, 0L) == stamp) return false
-                m.edit().putLong(RECORDED, stamp).apply()
+                if (recorded() == stamp) return false
+                recorded = stamp
             }
             if (!loaded && preloading) { pending.add(text); return false }                      // R57: the history is on its way from the Io thread: this copy joins it when it lands
             ensureLoaded()                                                                      // R54: the saved history is read only when it is needed (never with the history off)
@@ -159,10 +174,11 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
         if (stamp in (n - DAY_MS)..(n + SKEW_MS)) return minOf(stamp, n)
         val up = android.os.SystemClock.elapsedRealtime()
         if (stamp in 1L..(up + SKEW_MS) && up - stamp <= DAY_MS) return n - maxOf(0L, up - stamp)
+        if (stamp in EPOCH_MS..n) return stamp                                                    // (R69: a date long past is a date, not "just now": no time since boot is ever that large)
         return n
     }
 
-    companion object { const val DAY_MS = 24L * 60L * 60L * 1000L; const val SKEW_MS = 60_000L; private const val RECORDED = "recorded"; const val SENSITIVE_EXTRA = "android.content.extra.IS_SENSITIVE"; private val FILE_SCHEMES = setOf("content", "file", "android.resource") }
+    companion object { const val DAY_MS = 24L * 60L * 60L * 1000L; const val SKEW_MS = 60_000L; private const val EPOCH_MS = 1_500_000_000_000L; private const val RECORDED = "recorded"; const val SENSITIVE_EXTRA = "android.content.extra.IS_SENSITIVE"; private val FILE_SCHEMES = setOf("content", "file", "android.resource") }
 }
 
 /** What the strip may offer as its first box (owner R20a): the copy, when it was made (the clip's own timestamp), and whether it is sensitive (shown as dots, still pasteable). */

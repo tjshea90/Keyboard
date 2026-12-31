@@ -103,16 +103,16 @@ class KeyboardFlow(private val a: Activity, private val glide: GlideHost, privat
 
     private fun confirm(text: String, s: LearnedExport.Summary, done: () -> Unit = {}) {
         host.ask(a.getString(R.string.flow_import_title), a.getString(R.string.flow_import_message, s.describe()), a.getString(R.string.flow_import_yes), a.getString(R.string.flow_import_no)) { ok ->
-            if (ok) Io.exec { importNow(text) }
-            done()
+            if (ok) Io.exec { importNow(text, done) } else done()          // R69: after a yes [done] waits for the words to be on the disk (the hand-over screen used to close first, and the import could end with it)
         }
     }
 
-    /** Adds an export's contents to what the keyboard learned (any thread). */
-    fun importNow(text: String) {
+    /** Adds an export's contents to what the keyboard learned (any thread). [done] runs once, on the UI thread, behind the writes of what was added (or after a file that could not be read). */
+    fun importNow(text: String, done: () -> Unit = {}) {
         glide.engine.importText(text, false, glide.own, { h -> glide.saveHabit(h) }) { sum ->
             if (sum != null) glide.saveOwn(glide.own.serialize())
             Io.ui { host.say(if (sum == null) a.getString(R.string.flow_import_failed) else a.getString(R.string.flow_imported, sum.describe())); if (sum != null) onLearnedChanged?.invoke() }
+            Io.exec { Io.ui { done() } }
         }
     }
 
