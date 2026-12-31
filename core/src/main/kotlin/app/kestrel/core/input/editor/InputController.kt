@@ -184,6 +184,8 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     private var autoCapAt = -1
     /** R62: the last glided word got its capital from this keyboard's own Shift (the start of a sentence, or an automatic Shift that was still on), not from the person's Shift key. */
     var lastGlideAutoCapital = false; private set
+    /** R69: the last glide was written where a capital was asked for (Shift once). Its word may still begin small ("iPhone"), and a word picked over it must get the capital. */
+    private var glideCapital = false
     /** R62: true when [word], which ends at the cursor, got its first capital from this keyboard's automatic Shift (not from the person's Shift key): it is not the person's way of writing the word. */
     fun capitalWasAutomatic(word: String): Boolean = autoCapAt >= 0 && selStart >= 0 && word.isNotEmpty() && selStart - word.length == autoCapAt
 
@@ -485,13 +487,13 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         }
         val g = lastGlide
         if (g != null && selStart == selEnd && verifyBefore(g.text)) {
-            ed.beginBatch()
+            val s0 = selStart; val e0 = selEnd
+            beginBatch()                                // (R69: counted like every other batch, so [recover] can close it after an error)
             val ok = ed.deleteSurrounding(g.text.length, 0)
-            ed.endBatch()
+            if (ok) { before = before.dropLast(g.text.length); moveSel(-g.text.length) }
+            endBatch(s0, e0)
             lastGlide = null
             if (!ok) { resync(); return }
-            before = before.dropLast(g.text.length)
-            moveSel(-g.text.length)
             ensureWindow()
             return
         }
@@ -578,7 +580,8 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         val lead = leadForNewWord()
         val sw = shiftWithLead(lead)
         lastGlideAutoCapital = sw == ShiftState.ONCE && (shift == ShiftState.OFF || autoShift)
-        val w = written(if (wholeCaps()) word.uppercase() else when (sw) { ShiftState.LOCK -> word.uppercase(); ShiftState.ONCE -> if (form != null && form.first().isUpperCase()) form else (form ?: word).replaceFirstChar { it.uppercase() }; ShiftState.OFF -> form ?: word })
+        val w = written(if (wholeCaps()) word.uppercase() else when (sw) { ShiftState.LOCK -> word.uppercase(); ShiftState.ONCE -> withCapital(form ?: word); ShiftState.OFF -> form ?: word })
+        glideCapital = sw == ShiftState.ONCE
         val tail = lead + w + " "
         typedTail = ""
         if (!commit(tail)) return false
@@ -601,7 +604,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         val lead = if (g.text.startsWith(" ")) " " else ""
         val shown = g.word
         val form = caseForm(word.lowercase(), wordEndingAt(before.dropLast(g.text.length)))
-        val w = written(if (inCapitals(shown)) word.uppercase() else if (shown.firstOrNull()?.isUpperCase() == true) (if (form != null && form.first().isUpperCase()) form else word.replaceFirstChar { it.uppercase() }) else form ?: word)
+        val w = written(if (inCapitals(shown)) word.uppercase() else if (glideCapital || shown.firstOrNull()?.isUpperCase() == true) withCapital(form ?: word) else form ?: word)
         val newTail = lead + w + " "
         val s0 = selStart; val e0 = selEnd
         beginBatch()
@@ -635,7 +638,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         var w = word
         val lead = if (c == null && stem.isEmpty()) leadForNewWord() else ""
         if (wholeCaps()) w = w.uppercase()                                  // R66: also when letters of it are typed already ("HE" + hello = "HELLO", it came out as "hello")
-        else if (stem.isEmpty()) w = when (shiftWithLead(lead)) { ShiftState.LOCK -> w.uppercase(); ShiftState.ONCE -> w.replaceFirstChar { it.uppercase() }; ShiftState.OFF -> w }
+        else if (stem.isEmpty()) w = when (shiftWithLead(lead)) { ShiftState.LOCK -> w.uppercase(); ShiftState.ONCE -> withCapital(w); ShiftState.OFF -> w }
         w = written(w)
         val s0 = selStart; val e0 = selEnd
         beginBatch()
@@ -684,7 +687,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         lastGlide = null                                                    // (also clears lastCorrection)
         typedTail = ""; strayOver = null; swapAt = -1
         if (!ok) { resync(); return false }
-        revertedCorrection = fix
+        revertedCorrection = fix; keepAsTyped = fix.typed                     // (R69: as a Backspace that takes the fix back does)
         stats.swaps++
         ensureWindow()
         autoCaps()
@@ -692,10 +695,10 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     }
 
     fun typeCorrected(fix: String, boundary: String) {
+        settle()                                                // (R69: first, a report still waiting may end the word being tapped)
         val typed = composing
         if (typed == null || fix.isEmpty() || (selStart >= 0 && selStart != selEnd)) { type(boundary); return }
-        settle()
-        val shown = if (typed.length > 1 && typed.all { it.isUpperCase() }) fix.uppercase() else if (typed.first().isUpperCase()) fix.replaceFirstChar { it.uppercase() } else fix
+        val shown = if (typed.length > 1 && typed.all { it.isUpperCase() }) fix.uppercase() else if (typed.first().isUpperCase()) withCapital(fix) else fix
         if (!ed.setComposingText(shown)) { resync(); type(boundary); return }
         before = (before.dropLast(typed.length) + shown).takeLast(WINDOW_BEFORE)
         moveSel(shown.length - typed.length)    // (the editor reports the changed composing text even when the selection did not move: expect that report)
@@ -720,7 +723,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         val shown = core.takeLast(old.length)
         val n = old.length + k
         if (!verifyBefore(before.takeLast(n))) return false
-        val w = written(if (inCapitals(shown)) word.uppercase() else if (shown.first().isUpperCase()) word.replaceFirstChar { it.uppercase() } else word)
+        val w = written(if (inCapitals(shown)) word.uppercase() else if (shown.first().isUpperCase()) withCapital(word) else word)
         val tail = w + " ".repeat(k)
         val s0 = selStart; val e0 = selEnd
         beginBatch()
@@ -729,7 +732,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         endBatch(s0, e0)
         lastGlide = null
         if (!ok) { resync(); return false }
-        lastGlide = GlideTail(tail, w)
+        lastGlide = GlideTail(tail, w); glideCapital = false
         stats.swaps++
         ensureWindow()
         return true
@@ -854,9 +857,27 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
 
     /** The plain word that [text] ends with (a trailing space is skipped), lowercase; null when it ends in something else. */
     fun wordEndingAt(text: String): String? {
-        val tok = afterPaste(text).trimEnd().substringAfterLast(' ').trimStart { it in OPENING_MARKS }       // (R21: a word just inside a quote or a bracket is still a word: "hello and (hello)
-        if (tok.isEmpty() || tok.length > 24 || !tok.all { it.isLetter() || it == '\'' }) return null
-        return tok.lowercase()
+        val t = afterPaste(text); val end = pieceEnd(t, t.length)
+        return if (end <= 0) null else plainPiece(t, pieceStart(t, end), end)
+    }
+
+    // R69: what counts as "the words before" ([wordEndingAt] and [twoBefore] must agree: [app.kestrel.core.input.glide.GlideSession] compares their answers). Pieces are split at any white space, and a new line ends the context:
+    // the line above is another message, list entry or paragraph, so what stands first on a line has no word before it.
+
+    /** The end of the last piece of [t] before [from] (the white space behind it skipped); 0 when a new line, or the start of the text, comes first. */
+    private fun pieceEnd(t: String, from: Int): Int { var i = from; while (i > 0 && t[i - 1].isWhitespace()) { if (t[i - 1] == '\n') return 0; i-- }; return i }
+
+    private fun pieceStart(t: String, end: Int): Int { var i = end; while (i > 0 && !t[i - 1].isWhitespace()) i--; return i }
+
+    /** The piece [from] until [to] of [t] as a plain word (letters and apostrophes, 24 at most, at least one letter), lowercase, or null. (R21: a word just inside a quote or a bracket is still a word: "hello and (hello.) */
+    private fun plainPiece(t: String, from: Int, to: Int): String? {
+        var a = from; var b = to
+        while (a < b && t[a] in OPENING_MARKS) a++
+        while (b > a && t[b - 1] in CONTEXT_GOES_ON) b--
+        if (b <= a || b - a > 24) return null
+        var letter = false
+        for (i in a until b) { if (t[i].isLetter()) letter = true else if (t[i] != '\'') return null }
+        return if (letter) t.substring(a, b).lowercase() else null
     }
 
     /** (the second last word, the last word) before the cursor, lowercase: the language's context for the next glide. Both null when the last thing is not a plain word; the first null when only one word precedes. */
@@ -936,11 +957,12 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     fun wasPasted(word: String): Boolean = word.isNotEmpty() && pastedTails.any { it.contains(word, ignoreCase = true) }
 
     private fun twoBefore(text: String): Pair<String?, String?> {
-        val toks = afterPaste(text).trimEnd().split(' ')
-        fun plain(raw: String): String? { val t = raw.trimStart { it in OPENING_MARKS }; return if (t.isNotEmpty() && t.length <= 24 && t.all { it.isLetter() || it == '\'' }) t.lowercase() else null }       // (R21: skip an opening quote or bracket)
-        val last = toks.lastOrNull()?.let { plain(it) } ?: return null to null
-        val second = if (toks.size >= 2) plain(toks[toks.size - 2]) else null
-        return second to last
+        val t = afterPaste(text)
+        val end = pieceEnd(t, t.length); if (end <= 0) return null to null
+        val start = pieceStart(t, end)
+        val last = plainPiece(t, start, end) ?: return null to null
+        val end2 = pieceEnd(t, start)
+        return (if (end2 <= 0) null else plainPiece(t, pieceStart(t, end2), end2)) to last
     }
 
     // ------------------------------------------------------------------------------------------------------------ the space before a new word, and the capital after it (R19a, R19b)
@@ -1241,12 +1263,15 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         }
 
         /** Marks that open a quotation or a bracket: a word right after one is still a word for the language's context. */
+        private const val CONTEXT_GOES_ON = ""
         private const val OPENING_MARKS = "\"\u201C\u2018([{"
         private val PRONOUN_ENDINGS = setOf("m", "ll", "ve", "d")
         /** The marks that may stand right before a pronoun i ("(i think", "\"i said"). */
         private const val PRONOUN_OPENERS = "([{\"\u201C\u2018\u00AB\u00A1"
         /** The punctuation that ends a word the way a space does (R20c). */
         const val PRONOUN_BOUNDARY = ".,!?;:"
+        /** R69: [w] with a capital first letter, unless it has capitals of its own ("iPhone", "eBay": never "IPhone"). */
+        fun withCapital(w: String): String = if (w.any { it.isUpperCase() }) w else w.replaceFirstChar { it.uppercase() }
         /** i, i'm, i'll, i've, i'd: the words that are always written with a capital I (R20c). */
         fun isPronounI(w: String): Boolean = w == "i" || (w.length in 3..4 && w[0] == 'i' && (w[1] == '\'' || w[1] == '\u2019') && w.substring(2) in PRONOUN_ENDINGS)
         fun pronounI(w: String): String = if (isPronounI(w)) "I" + w.substring(1) else w
