@@ -468,3 +468,10 @@ Owner (via Claude Duet), his words: "The keyboard app swoop is significantly les
 - [x] R66-F18 setup card refresh | [x] R66-F19 confirm "Clear this list" | [x] R66-F20 confirm "Start again" | [x] R66-F21 clipboard title overlap
 - [x] R66-F25 two glide accuracy changes, only if the labs show a gain (W6): the sentence-start one ships at a quarter, the learning one was dropped (research/R66-glide-lab.md) | [x] R66-F26 dead code, tests, release alpha42 from claude/speed-profile
   Released: swoop-v0.7.0-alpha42, run 52593112884. Proof: 982 core tests and 484 app tests green, lint and build green, emulator smoke green on Android 10 (run 52590313385) and Android 16 (run 52591203282); new tests CapitalsTest, CrashLogTest and the R66 cases in the existing classes. Not tried on a device: see HANDOFF.md R66.
+
+## R67 - work order from Tj's AI Hub 2026-12-31 (the report is in research/R67-audit.md; base = claude/speed-profile 2fb2cf14, release alpha42)
+- NOTE the owner's words: "Sometimes this keyboard app crashes and when I press a field to type in, it doesn't show up. It automatically switches to a "linkmeter" input keyboard which is another one of my apps. I'm not sure if it is crashing or for some reason switching to the other keyboard in the background. Inspect the code for any possible crash or keyboard switching bugs."
+- [ ] R67-F1 space hold opens the keyboard list (W2) | [ ] R67-F16 Diagnostics records who switched or ended the keyboard (W1, W2)
+- [ ] R67-F2 callbacks contained | [ ] R67-F3 failed start clears all flags | [ ] R67-F4 clipboard not re-read | [ ] R67-F5 Errors on worker threads contained (W1)
+- [ ] R67-F6 cut-off drags | [ ] R67-F7 forgotten history stays forgotten | [ ] R67-F8 reset deletes the typing list | [ ] R67-F9 removing "don't" | [ ] R67-F10 adjective before the noun
+- [ ] R67-F11 don't in no-suggestion boxes | [ ] R67-F12 save and leave | [ ] R67-F13 clipboard title bar | [ ] R67-F14 typing check numbers | [ ] R67-F15 learned line parsed once | [ ] R67-F17 dead counter | [ ] R67-F18 key texts
