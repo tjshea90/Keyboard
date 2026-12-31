@@ -832,6 +832,16 @@ class KeyboardPresenterTest {
         assertTrue("the pasted copy is not offered a second time: ${r.view.candidatesForTest()}", r.view.candidatesForTest().none { it.startsWith("https://") })
     }
 
+    @Test fun anErasedCopyLeavesTheStripAtOnce() {          // R68
+        val r = Rig(suggest = true, words = pairedList); r.copied("my copied note")
+        assertEquals("my copied note", r.view.candidatesForTest().firstOrNull())
+        r.presenter.clipChipSource = { null }; r.presenter.copiesErased()
+        assertTrue("${r.view.candidatesForTest()}", r.view.candidatesForTest().none { it == "my copied note" })
+        r.presenter.onClipChip(); assertEquals("a tap that was on its way pastes nothing", "", r.text)
+        val off = Rig(suggest = false, words = pairedList); off.copied("my copied note"); off.presenter.clipChipSource = { null }; off.presenter.copiesErased()
+        assertTrue("with suggestions off too: ${off.view.candidatesForTest()}", off.view.candidatesForTest().isEmpty())
+    }
+
     @Test fun duringAGlideTheStripKeepsTheGlideGuessesAndTheCopyWaitsForTheNextWord() {
         val r = Rig(suggest = true, words = pairedList); r.glide("hello"); r.copied("my copied note")
         assertTrue("the glide's strip stays: ${r.view.candidatesForTest()}", r.view.candidatesForTest().none { it == "my copied note" })

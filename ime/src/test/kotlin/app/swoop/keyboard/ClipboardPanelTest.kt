@@ -44,6 +44,11 @@ class ClipboardPanelTest {
         assertEquals(2, p.cardCountForTest()); tap(p, p.cardCenterForTest(0)!!); assertEquals(listOf("second"), c.pasted)
     }
     @Test fun clearAllAsksTheHostToEmptyAndroidsClipboard() { val (p, _, c) = panel("a", "b"); tap(p, p.clearCenterForTest()); assertEquals(1, c.cleared); assertEquals(0, p.cardCountForTest()) }
+    @Test fun erasedCopiesLeaveTheOpenPanelAtOnce() {          // R68: also the card whose menu is open or that a finger is on
+        val (p, s, c) = panel("a", "b", "c"); s.pin("a", true); val at = p.cardCenterForTest(0)!!
+        hold(p, at); touch(p, MotionEvent.ACTION_DOWN, at.first, at.second); s.clearAll(); p.forget(); touch(p, MotionEvent.ACTION_UP, at.first, at.second)
+        assertEquals(0, p.cardCountForTest()); assertEquals(emptyList<String>(), c.pasted); tap(p, at); assertEquals(emptyList<String>(), c.pasted)
+    }
     @Test fun theBackButtonLeaves() { val (p, _, c) = panel("x"); tap(p, p.backCenterForTest()); assertEquals(1, c.closed) }
     @Test fun thePinKeepsAnItemAndSortsItFirstAndSurvivesClearAll() {
         val (p, s, c) = panel("a", "b", "c")

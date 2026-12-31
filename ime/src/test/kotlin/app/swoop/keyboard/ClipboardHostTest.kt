@@ -64,6 +64,67 @@ class ClipboardHostTest {
         assertFalse("a capture after the clear keeps nothing", h.capture()); assertNull(h.latest)
     }
 
+    // ---- R68: Optimized erases every copy, and what is gone from Android's clipboard is not offered here
+    private val saved get() = File(app.filesDir, "clipboard.txt")
+    private fun until(what: String, ok: () -> Boolean) {
+        val end = System.currentTimeMillis() + 5_000
+        while (!ok() && System.currentTimeMillis() < end) { Thread.sleep(5); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle() }
+        assertTrue(what, ok())
+    }
+    private fun ClipboardHost.erased(): Boolean { var r: Boolean? = null; eraseAll { r = it }; until("an answer") { r != null }; return r!! }
+    private fun ClipboardHost.any(): Boolean { var r: Boolean? = null; holdsAny { r = it }; until("an answer") { r != null }; return r!! }
+
+    @Test fun erasingTakesEverythingThePinnedOnesAndTheFileToo() {
+        val h = host(); copy("pinned"); h.capture(); h.store.pin("pinned", true); copy("p4ss", sensitive = true); h.capture(); copy("last"); h.capture(); h.save()
+        until("saved") { saved.isFile && saved.readText().contains("last") }
+        assertTrue(h.any())
+        assertTrue("the answer says that all is gone", h.erased())
+        assertTrue(h.store.isEmpty); assertNull(h.latest); assertFalse(h.latestSensitive); assertFalse(saved.exists()); assertFalse(File(app.filesDir, "clipboard.txt.tmp").exists()); assertFalse(h.any())
+        val again = reopened(); again.ensureLoaded(); assertTrue("nor does a new start of the keyboard bring one back", again.store.isEmpty)
+        (app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).clearPrimaryClip(); assertFalse(again.capture()); assertNull(again.latest)
+        copy("afterwards"); assertTrue("the next copy is kept as ever", h.capture()); assertEquals(1, h.store.size); assertEquals("afterwards", h.latestFresh(CLIP_CHIP_TTL_MS)!!.text)
+    }
+
+    @Test fun aSaveStillInLineDoesNotBringTheFileBack() {
+        val h = host(); copy("one"); h.capture(); repeat(20) { h.save() }
+        assertTrue(h.erased()); val done = java.util.concurrent.CountDownLatch(1); Io.exec { done.countDown() }; done.await(5, java.util.concurrent.TimeUnit.SECONDS)
+        assertFalse(saved.exists())
+    }
+
+    @Test fun erasingWhileTheSavedCopiesAreStillBeingRead() {
+        val first = host(); copy("saved before"); first.capture(); until("saved") { saved.isFile }
+        val h = reopened(); val posted = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+        h.preload { posted.add(it) }; copy("meanwhile"); assertFalse("it waits for the saved ones", h.capture())
+        assertTrue(h.any())
+        assertTrue(h.erased())
+        posted.poll(5, java.util.concurrent.TimeUnit.SECONDS)!!.run()                     // the late read lands now
+        assertTrue("neither the saved copy nor the one that waited", h.store.isEmpty); assertNull(h.latest); assertFalse(saved.exists())
+    }
+
+    @Test fun withoutARunningKeyboardTheFileGoes() {
+        val h = host(); copy("saved"); h.capture(); h.store.pin("saved", true); h.save(); until("saved") { saved.isFile && saved.readText().contains("P ") }
+        val fresh = reopened(); assertTrue("read, and nothing kept of it", fresh.any()); assertTrue(fresh.erased()); assertFalse(saved.exists()); assertFalse(reopened().any())
+    }
+
+    @Test fun aCopyThatIsGoneFromAndroidsClipboardIsNotOfferedButTheHistoryStays() {
+        // a password manager empties the clipboard after half a minute: its copy must go from the strip, and the history must not suffer
+        val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val h = host(); copy("a note"); h.capture(); copy("p4ss", sensitive = true); h.capture(); assertNotNull(h.latestFresh(CLIP_CHIP_TTL_MS))
+        cm.clearPrimaryClip(); assertFalse(h.capture())
+        assertNull(h.latestFresh(CLIP_CHIP_TTL_MS)); assertFalse(h.latestSensitive); assertEquals(1, h.store.size)
+        // another app only puts something else there: the history stays as well
+        copy("other"); h.capture(); assertEquals(2, h.store.size)
+    }
+
+    @Test fun aLookThatAndroidRefusesOnlyHidesTheOfferUntilTheNextOne() {
+        // with the screen locked Android shows nobody the clipboard; the same copy is back afterwards, with its own age, and is no second card
+        val h = host(); copy("a street"); assertTrue(h.capture()); val at = h.latest!!.at
+        val clip = (app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip!!
+        (app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).clearPrimaryClip(); h.capture(); assertNull(h.latest)
+        (app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
+        assertFalse(h.capture()); assertEquals("a street", h.latest!!.text); assertTrue(h.latest!!.at >= at); assertEquals(1, h.store.size)
+    }
+
     @Test fun aNewCopyOfTheSameTextIsANewCopyWithANewTime() {
         val h = host(); copy("same"); h.capture(); val first = h.latest!!.at
         Thread.sleep(5); copy("same"); h.capture()

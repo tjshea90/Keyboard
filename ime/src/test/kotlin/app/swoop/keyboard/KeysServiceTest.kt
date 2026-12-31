@@ -46,7 +46,9 @@ class KeysServiceTest {
         pi.receivers?.filter { it.exported }?.forEach { exported.add(it.name) }
         pi.providers?.filter { it.exported }?.forEach { exported.add(it.name) }
         // ReceiveLearnedActivity: owner request 17, started with an EXPLICIT intent (no intent filter) by the Kestrel browser to hand over what its own keyboard learned; it only shows a question and adds nothing without a tap
-        assertEquals(setOf("app.swoop.keyboard.SetupActivity", "app.swoop.keyboard.KeysService", "app.swoop.keyboard.ReceiveLearnedActivity"), exported)
+        // CopiesReceiver: owner request R68, the order to erase the copies; it hears nobody but the owner's app Optimized (CopiesReceiverTest)
+        assertEquals(setOf("app.swoop.keyboard.SetupActivity", "app.swoop.keyboard.KeysService", "app.swoop.keyboard.ReceiveLearnedActivity", "app.swoop.keyboard.CopiesReceiver"), exported)
+        assertEquals("an explicit order only: no filter leads to it", emptyList<String>(), listOf(CopiesReceiver.ERASE, CopiesReceiver.LOOK).flatMap { a -> app.packageManager.queryBroadcastReceivers(android.content.Intent(a), 0).map { it.activityInfo.name } })
     }
 
     @Test fun noPermissionsAreRequested() {
