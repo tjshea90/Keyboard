@@ -353,6 +353,9 @@ class KeyboardPresenter(
     fun startFailed() {
         learnOn = false; session.learnEnabled = false; typingLog = null; session.log = null; emailOn = false
         glideOn = false; suggestOn = false; autoFixOn = false; practiceBox = false; translateAllowed = false; latest = null; suggestSeq++
+        // R67: nothing of the box before stays switched on either (a copied secret could be offered undotted in a password box): no copy chip, no correcting, capitalising or spacing
+        properOn = false; emojiOn = false; clipOn = false; clipShown = null; doubleSpaceOn = false; capitalizeI = false; session.reviseBefore = false
+        controller.capitalizeI = false; controller.autoSpace = false; controller.caseForm = { _, _ -> null }
         view?.let { it.reset(); it.setGlideEnabled(false); it.setSuggestionsEnabled(false) }
     }
 
