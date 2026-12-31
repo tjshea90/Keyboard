@@ -651,11 +651,12 @@ def scene_private(rep):
             rep.row("field %s page loaded" % label, "FAIL", "the page never reported")
             continue
         time.sleep(1.5)
-        before = adb("logcat", "-d", "-s", "SwoopDiag:D", check=False).count("startInput")
+        before = [l for l in adb("logcat", "-d", "-s", "SwoopDiag:D", check=False).splitlines() if "startInput" in l]
         drive.tap(w // 2, int(h * 0.30))
         time.sleep(2.5)
         lines = [l for l in adb("logcat", "-d", "-s", "SwoopDiag:D", check=False).splitlines() if "startInput" in l]
-        last = lines[-1] if lines and len(lines) > before else (lines[-1] if lines else "")
+        # R69: only a line written by THIS tap counts (an old one used to pass the check). Compared by the line itself (it is timed): a full log buffer drops old lines, so a count can stand still.
+        last = lines[-1] if lines and lines[-1:] != before[-1:] else ""
         m = re.search(r"noLearn=(\w+)", last)
         got = m.group(1) if m else None
         want = "true" if private else "false"

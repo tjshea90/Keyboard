@@ -370,7 +370,12 @@ def backspaces(count, gap=0.06):
     """[count] taps on Backspace (the key map of the page the keyboard shows now)."""
     km = read_keymap()
     if km is not None and "back" in km.keys and count > 0:
-        inject_taps([km.keys["back"]] * count, hold=0.03, gap=gap)
+        if STATS.get("raw_dead"):     # R69: raw injection is dead: `input tap`, as every other tap. (Not through _taps: its first-batch proof counts "key after" lines, which Backspace never writes.)
+            for _ in range(count):
+                tap(*km.keys["back"])
+                time.sleep(gap)
+        else:
+            inject_taps([km.keys["back"]] * count, hold=0.03, gap=gap)
 
 
 def path_points(word, km, step_px=6.0, jitter=None):

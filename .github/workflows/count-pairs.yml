@@ -95,7 +95,7 @@ jobs:
       - name: Find the large word model (by its size)
         id: pick
         env:
-          WANT: ${{ inputs.filename }}
+          WANT: auto
         run: |
           BASE='https://digitalcommons.mtu.edu/cgi/viewcontent.cgi?article=1001&context=mobiletext&type=additional&filename='
           pick=""
