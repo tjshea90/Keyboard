@@ -18,6 +18,6 @@ Open the Swoop app > Diagnostics > Copy, and paste what it copies into the chat.
 Swoop app > Forget everything the keyboard learned (arrives with KB-206; until then, clear the app's storage in Android's Settings > Apps > Swoop > Storage). Your exported backup files in Downloads are not touched.
 
 ## I want my learning back after reinstalling
-Before uninstalling, use Export in the Swoop app (it writes a file to Downloads). After installing again, use Import and pick that file. An update installed from a Release link keeps everything; only a different signing key forces an uninstall, which is why Swoop's key is created once and protected.
+Before uninstalling, use Export in the Swoop app (it writes a file to Downloads). After installing again, use Import and pick that file. An update installed from a Release link keeps everything; only a different signing key forces an uninstall. Swoop's key is created once and never changed; it is public, so it does not prove who built an APK: install Swoop only from this repo's Releases.
 
 (Written at KB-004, updated at KB-106: the safe layout, the globe key on the bottom row and the "Go back to my previous keyboard" button on the Swoop screen now exist. The globe key switches to the next keyboard; if Android will not, it shows the keyboard picker. Importing the browser's file is KB-205.)
