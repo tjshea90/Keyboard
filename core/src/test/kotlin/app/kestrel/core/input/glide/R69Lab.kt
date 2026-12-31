@@ -64,7 +64,7 @@ class R69Lab {
                 fun live(n: Int): GlideResult? { var r: GlideResult? = null; e.preview(xs, ys, n, it.prev, it.prev2) { r = it }; return r }
                 val p97 = live(Math.max(3, xs.size * 97 / 100)); val p100 = live(xs.size); var r: GlideResult? = null; e.decode(xs, ys, xs.size, it.prev, it.prev2, it.ts) { r = it }
                 val f = r!!.candidates.firstOrNull()?.text
-                arrayOf(p97?.candidates?.firstOrNull()?.text == f, p100?.candidates?.firstOrNull()?.text == f, hit(p100?.candidates?.firstOrNull(), it), hit(r!!.candidates.firstOrNull(), it), r!!.candidates.joinToString { it.text }.hashCode()) }
+                arrayOf<Any>(p97?.candidates?.firstOrNull()?.text == f, p100?.candidates?.firstOrNull()?.text == f, hit(p100?.candidates?.firstOrNull(), it), hit(r!!.candidates.firstOrNull(), it), r!!.candidates.joinToString { it.text }.hashCode()) }
             fun pc(k: Int) = 100.0 * rs.count { it[k] == true } / rs.size
             println("R60 ${h.name} | n ${rs.size}  live guess at 97 %% = the final word %.2f  whole path %.2f | live guess right %.2f  final right %.2f | digest %d".format(pc(0), pc(1), pc(2), pc(3), rs.fold(17) { a, x -> 31 * a + (x[4] as Int) }))
         }
