@@ -1,22 +1,24 @@
-# CHECKPOINT 1974 — read me first, then TASKS.md
+# CHECKPOINT 1975 — read me first, then TASKS.md
 
-**Written:** 2026-12-31T00:29:57Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/aihub-keyboard-audit-piip0d` · **builds on:** `48204c11` (this checkpoint is the commit after it)
+**Written:** 2026-12-31T00:43:46Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/aihub-keyboard-audit-piip0d` · **builds on:** `347657cc` (this checkpoint is the commit after it)
 
 ## Just done
-R67 started: work order recorded in research/R67-audit.md and TASKS.md R67, no code yet; files: research/R67-audit.md, TASKS.md
+R67: all 18 fixes written with tests, core and app suites + lint green, version 0.7.0-alpha43 code 54; files: KeysService, KeysView, KeyboardPresenter, ClipboardHost, CrashLog, GlideHost, InputController, Translation, UserDictionary, TypingLog, TypingLearner, HANDOFF.md, research/R67-audit.md
 
 ## Do this next
-build R67 in the order F1 F16 F2 F3 F4 F5 then the rest (research/R67-audit.md); then ./gradlew :core:test :ime:testDebugUnitTest :ime:lintDebug, release alpha43 from claude/speed-profile
+check emulator smoke runs 52872608203 (Android 10) and 52872610717 (Android 16); then fast-forward claude/speed-profile to this branch, bash ship.sh there, dispatch android.yml full_build on claude/speed-profile, record-release
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
 ## Uncommitted right now
-     M TASKS.md
-    ?? research/R67-audit.md
+     M HANDOFF.md
+     M ime/build.gradle.kts
+     M research/R67-audit.md
 
 ## Last ten checkpoints
 ```
+  b8755206 ckpt 1974: R67 started: work order recorded in research/R67-audit.md and TASKS.md R67, 
   56be7fd2 ckpt 1973: R66 done: swoop-v0.7.0-alpha42 released from claude/speed-profile (run 52593
   b4b569d4 ckpt 1972: gated swoop-v0.7.0-alpha42 (ime code 53) and pushed it: handoff self-test, u
   0aa148d8 ckpt 1971: R66: F25 decided (sentence start at a quarter ships, judge change dropped), 
@@ -27,5 +29,5 @@ build R67 in the order F1 F16 F2 F3 F4 F5 then the rest (research/R67-audit.md);
   56c0800e ckpt 275: suggester restores apostrophes (dont -> don't, im -> I'm, ill -> I'll only wh
 ```
 
-(2 automatic checkpoint(s) since the last deliberate one — the
+(23 automatic checkpoint(s) since the last deliberate one — the
 session was still mid-step. `git diff` against it shows what changed.)

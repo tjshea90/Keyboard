@@ -45,6 +45,15 @@ docs/ research/ TASKS.md CHECKPOINT.md BUILDLOG.md INBOX.md OUTBOX.md .checkpoin
 ## 6. Status
 See `CHECKPOINT.md` (latest card) and `TASKS.md` (done boxes with proof). `BUILDLOG.md` lists the published releases (newest: Swoop 0.5.x, the photo layout; its layout facts and the choices made are in `docs/LAYOUT.md`, the Kestrel browser link in `docs/KESTREL-LINK.md`). The emulator smoke test (`.github/workflows/emu-smoke.yml`, api 29 and 36) is the proof of what really runs on Android: read its screenshots (artifact `emu-smoke-<api>`, fetch with `python3 -I /home/user/Browser/tools/emu/fetch_artifact.py <url> <empty folder>`).
 
+<!-- R67 -->
+### R67 (AI Hub work order 2026-12-31): swoop-v0.7.0-alpha43 (code 54), built on `claude/aihub-keyboard-audit-piip0d`, released from `claude/speed-profile`
+- **The owner's report:** the keyboard sometimes crashes or does not show, and another keyboard ("linkmeter") comes up by itself. The order, the reasons and what was left out: `research/R67-audit.md`; boxes: TASKS.md R67.
+- **Found:** holding the space bar 0.6 s switched to the next keyboard at once and for good (`KeysView.spaceHold`). It now opens Android's list (`onPickKeyboard` -> `onShowPicker` -> `KeysService.showPicker`); only the globe key switches directly.
+- **Changed besides:** every service callback, posted answer and touch is contained (`KeysService.stage`, `KeyboardPresenter.contained`, `InputController.recover`, `KeysView.touch`); Errors on worker threads too; a failed start clears everything of the box before; the clipboard is not fetched again at every opening and a copied file is never opened; Diagnostics > "keyboard starts" also says who switched or ended the keyboard (`CrashLog.note`); smaller fixes F6 to F15, F17, F18.
+- **How to read the record when it happens again (ask the owner for the Diagnostics text BEFORE "clear"):** "asked for the next keyboard" = the globe key was used; "keyboard list opened" = the space bar was held; "service ended, chosen keyboard: X" = Android ended Swoop and X was chosen; a "new process" start with no "service ended" before it = the process was killed or force-stopped. After a force-stop Android 10 chooses another keyboard by itself: no app can prevent that.
+- **Not tested on a device (the owner's tablet):** all of it: the space hold under his thumb, a real crash or memory shortage, a big copied file, a real translation failure.
+- **The next release builds on `claude/speed-profile`.** The default branch does not hold it (the owner's call).
+<!-- /R67 -->
 <!-- R66 -->
 ### R66 DONE, released (run 52593112884, 2026-12-29): swoop-v0.7.0-alpha42 (code 53), built on `claude/aihub-keyboard-review-05gnur`, merged into and released from `claude/speed-profile`
 - **Base:** `claude/speed-profile` 880eb05 (alpha41 + 8 commits). The next release builds on `claude/speed-profile`. The default branch does not hold it (the owner's call).

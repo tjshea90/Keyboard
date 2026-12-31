@@ -35,4 +35,11 @@ Known from the report's emulator run: a FORCE-STOP of Swoop makes Android 10 cho
 ## Second check (another agent): AGREE. F2, F4, F15 "real but need changes" - its notes on them were lost in the hand-over, so they were worked out again here (see Results).
 
 ## Results
-(filled in as the work goes)
+All 18 built, none skipped; each claim was checked in the code first. What differs from the report, and why:
+- F2: catching alone was not enough. `KeyboardPresenter.pump()` took a failed step out of the queue and left the keys behind it waiting for ever, and an edit that failed half way left `beginBatchEdit` open in the app (nothing typed after it would show). So every event runs in `contained()`: the queue goes on, and `InputController.recover()` closes the open batch and reads the box again. A key held by a timer (Backspace repeat) goes the same way.
+- F4: a copied file or picture also ends the offer of the text copied BEFORE it (it is no longer the newest copy; a password would have stayed on offer).
+- F9: the dictionary screen finds a removed "don't" again, and its "dont" row removes the word the list really shows.
+- F14: when the list is already in memory (the keyboard runs) the screen draws at once, as before.
+- F15: its own lock (the UI thread takes GlideHost's lock at every show), and a file written less than 2 s ago is not kept (Android 10 file times are whole seconds).
+- F16: the smoke test (tools/emu/smoke.sh) now FAILS when holding the space bar changes the chosen keyboard. It used to say in a comment that Android 16 switches, and chose Swoop again: the owner's bug had been seen and worked around there.
+Not built: nothing. Not tested on the owner's tablet: everything here; see HANDOFF.md R67.
