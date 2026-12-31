@@ -131,6 +131,19 @@ class SetupActivityTest {
         Settings(app).reset(); assertFalse("the number row is off at install, like the photo", Settings(app).numberRow); assertEquals(1, Settings(app).keyHeight)
     }
 
+    @Test fun resetSettingsDeletesTheTypingCheckList() {          // R67: the switch went back to off and the list stayed on the device
+        Engine.resetForTest()
+        prefs().edit().clear().putBoolean(Prefs.TYPING_CHECK, true).commit()
+        val a = Robolectric.buildActivity(SetupActivity::class.java).setup().get()
+        val f = File(app.filesDir, "typing_log.txt"); f.writeText("x")
+        tapText(a, "Reset settings")
+        org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()!!.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        val done = java.util.concurrent.CountDownLatch(1); Io.exec { done.countDown() }; assertTrue(done.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        assertFalse(Settings(app).typingCheck); assertFalse("the list is gone", f.exists())
+        Engine.resetForTest()
+    }
+
     @Test fun aTabletKeepsTheColumnNarrow() {
         val a = launch(); draw(a, "settings-tablet", widthDp = 600)
     }
