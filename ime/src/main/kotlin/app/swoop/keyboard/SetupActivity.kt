@@ -180,7 +180,8 @@ class SetupActivity : Activity() {
             help.row(actionRow("Diagnostics", "Numbers only, nothing you typed. Copy them into the chat when something is wrong.") { startActivity(Intent(this@SetupActivity, DiagnosticsActivity::class.java)) })
             help.row(actionRow("Reset settings", "Puts every switch on this screen back as it was at install. What the keyboard learned stays.", danger = true) {
                 AlertDialog.Builder(this@SetupActivity).setTitle("Reset settings?").setMessage("Every switch goes back to its install setting. Learned words are kept.")
-                    .setPositiveButton("Reset") { _, _ -> st.reset(); build() }.setNegativeButton("Cancel", null).show()
+                    // R67: the typing check is off again after a reset, so its saved list is deleted, as the switch itself would
+                    .setPositiveButton("Reset") { _, _ -> st.reset(); Engine.host(this@SetupActivity).typingLog(st.typingCheck); build() }.setNegativeButton("Cancel", null).show()
             })
             help.row(note("If the buttons at the top do not open the right screen: Settings > System > Languages and input > On-screen keyboard > Manage keyboards, switch Swoop on; then tap in any text box and use the keyboard icon at the bottom right to pick Swoop."))
             help.row(note("Swoop ${versionName()}. No accounts, no ads, no tracking. The only internet use is the translate icon, when you switch translating on: it sends the text you asked to translate, and nothing else. What you type never leaves this device otherwise unless you export it yourself."))
