@@ -195,6 +195,26 @@ git add -A >/dev/null 2>&1
 check "secretscan blocks a pasted glide practice file" '! bash tools/secretscan.sh'
 git reset -q; rm -f pasted-practice.txt
 
+# R69: the five gaps closed in the scan
+printf '\xef\xbb\xbfKESTREL-KEYBOARD-LEARNING 1\nw hello 5\nend 1\n' > bom.txt; git add -A >/dev/null 2>&1
+check "secretscan blocks a learning export that starts with the invisible mark" '! bash tools/secretscan.sh'
+printf '\xef\xbb\xbfSWOOP-GLIDE-PRACTICE 1\n' > bom.txt; git add -A >/dev/null 2>&1
+check "secretscan blocks a practice file that starts with the invisible mark" '! bash tools/secretscan.sh'
+A40="$(printf 'a%.0s' $(seq 1 40))"
+for TOK in "ghp_$A40 # an example" "ghs_$A40" "ghu_$A40" "glpat-$A40" "sk_""live_$A40" "rk_""live_$A40" "-----BEGIN ""PRIVATE KEY----- example"; do
+  printf '%s\n' "$TOK" > bom.txt; git add -A >/dev/null 2>&1
+  check "secretscan blocks ${TOK:0:8}" '! bash tools/secretscan.sh'
+done
+printf '%s\n' "ghp_EXAMPLE$A40" > bom.txt; git add -A >/dev/null 2>&1
+check "secretscan lets a key pass that says in itself that it is an example" 'bash tools/secretscan.sh'
+git reset -q; rm -f bom.txt
+echo priv > "clé.jks"; git add -A >/dev/null 2>&1; bash tools/secretscan.sh >/dev/null 2>&1
+check "path guard sees a keystore whose name has an accent" '[ -z "$(git -c core.quotepath=false diff --cached --name-only | grep jks)" ]'
+git reset -q; rm -f "clé.jks"
+echo a=1 > .env; git add -f .env; git commit -q -m "a tracked .env"; git rm -q --cached .env; bash tools/secretscan.sh >/dev/null 2>&1
+check "path guard leaves the deletion of a tracked .env alone" 'git diff --cached --name-status | grep -q "^D.*\.env$"'
+git commit -q -m "without it"; rm -f .env
+
 # ---------------------------------------------------------------- autosave + push
 echo hi > a.txt
 check "autosave commits and pushes"  'bash tools/autosave.sh --text >/dev/null; git log -1 --format=%s | grep -q "^auto-checkpoint:" && [ "$(bash tools/unpushed.sh)" = 0 ]'
@@ -329,6 +349,10 @@ check "outbox: a tool-call hook keeps substantial text, so a chat that dies mid-
 # ---------------------------------------------------------------- release recording + the ship gate (one app, one BUILDLOG)
 check "record-release refuses a tag that is not Swoop's"              '! bash tools/record-release.sh v0.1.0 "x"'
 check "record-release refuses a tag whose version is not the Gradle one" '! bash tools/record-release.sh swoop-v9.9.9 "x"'
+HK="$(git rev-parse --git-path hooks)"; mkdir -p "$HK"; [ -f "$HK/pre-commit" ] && mv "$HK/pre-commit" "$T/pre-commit.old"; printf '#!/bin/sh\necho no; exit 1\n' > "$HK/pre-commit"; chmod +x "$HK/pre-commit"
+SUM0="$(cksum < BUILDLOG.md)"
+check "record-release: a commit that fails leaves BUILDLOG.md as it was and says so" 'if bash tools/record-release.sh swoop-v0.1.0 "first release"; then false; else [ "$(cksum < BUILDLOG.md)" = "$SUM0" ] && [ -z "$(git diff --cached --name-only)" ]; fi'
+rm -f "$HK/pre-commit"; [ -f "$T/pre-commit.old" ] && mv "$T/pre-commit.old" "$HK/pre-commit"
 check "record-release writes the line and pushes it"                  'bash tools/record-release.sh swoop-v0.1.0 "first release" && grep -q "^| swoop-v0.1.0 | code 1 | " BUILDLOG.md && [ "$(bash tools/unpushed.sh)" = 0 ]'
 check "record-release is idempotent"                                  'bash tools/record-release.sh swoop-v0.1.0 "again" | grep -q "already in BUILDLOG" && [ "$(grep -c "^| swoop-v0.1.0 |" BUILDLOG.md)" = 1 ]'
 check "the gates read the recorded code (1)"                           '. tools/appinfo.sh; [ "$(app_last_code)" = 1 ]'
@@ -336,6 +360,15 @@ SHIPOUT="$(bash ship.sh "x" 2>&1)"
 check "ship refuses a non-increased versionCode" 'printf "%s" "$SHIPOUT" | grep -q "not higher" && ! printf "%s" "$SHIPOUT" | grep -q "ready for GitHub"'
 OUT="$(bash tools/resume.sh --text 2>&1)"
 check "resume shows the recorded code" 'printf "%s" "$OUT" | grep -q "last recorded release code 1"'
+
+# R69: with more than 20 tags the newest ones are the ones looked at; a recorded release is a deliberate step
+for i in $(seq 1 25); do git tag "swoop-v0.0.$i"; [ "$i" = 25 ] || printf '| swoop-v0.0.%s | code 1 | x | x\n' "$i" >> BUILDLOG.md; done
+OUT="$(bash tools/resume.sh --text 2>&1)"
+check "resume warns about the newest unrecorded tag of 25" 'printf "%s" "$OUT" | grep -q "swoop-v0.0.25 WAS RELEASED BUT NEVER RECORDED"'
+git tag -l "swoop-v0.0.*" | xargs git tag -d >/dev/null 2>&1; git checkout -q -- BUILDLOG.md
+printf '%s\n' "x=ghp_$A40" > leak.txt
+check "toobig says when a file is not saved" 'bash tools/toobig.sh --text | grep -q "1 file(s) are NOT saved"'
+rm -f leak.txt
 
 echo "handoff self-test: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
