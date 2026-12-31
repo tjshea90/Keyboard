@@ -114,8 +114,6 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
     private var composingUnknown = false
     /** Inside a batch the editor reports only the FINAL selection (and none at all when it did not change): intermediate states must not be expected. */
     private var batchDepth = 0
-    /** After Enter (or a failed move) the next few reports are taken as the truth instead of being compared: the result of Enter is unknown (newline, action, nothing). */
-    private var adopt = 0
     /** > 0 while one of this keyboard's own calls into the editor is running. */
     private var inCall = 0
     /**
