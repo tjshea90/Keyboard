@@ -43,3 +43,9 @@ All 18 built, none skipped; each claim was checked in the code first. What diffe
 - F15: its own lock (the UI thread takes GlideHost's lock at every show), and a file written less than 2 s ago is not kept (Android 10 file times are whole seconds).
 - F16: the smoke test (tools/emu/smoke.sh) now FAILS when holding the space bar changes the chosen keyboard. It used to say in a comment that Android 16 switches, and chose Swoop again: the owner's bug had been seen and worked around there.
 Not built: nothing. Not tested on the owner's tablet: everything here; see HANDOFF.md R67.
+
+### Release check against swoop-v0.7.0-alpha42 (code 53)
+- Tested: core 987 and app 506 tests (0 failed), lint; smoke runs 52872608203 (API 29) and 52872610717 (API 36): typing, glide, model load, the space hold keeps Swoop chosen and opens the list, the list is written in the record, floating, night mode, no crash in logcat.
+- Speed, battery, memory by reading the diff: no new timer, wake-up, thread, permission or network call. Typing gains only a try block per event; opening gets lighter (a copy already taken is not fetched again); at most a few short lines on the disk thread per switch.
+- Changed on purpose: a held space bar opens Android's list instead of switching at once.
+- Not tested: the owner's tablet and phone, a real crash or memory shortage, a big copied file from a real app, a live translation. No timing was measured on a device.

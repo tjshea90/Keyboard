@@ -471,7 +471,8 @@ Owner (via Claude Duet), his words: "The keyboard app swoop is significantly les
 
 ## R67 - work order from Tj's AI Hub 2026-12-31 (the report is in research/R67-audit.md; base = claude/speed-profile 2fb2cf14, release alpha42)
 - NOTE the owner's words: "Sometimes this keyboard app crashes and when I press a field to type in, it doesn't show up. It automatically switches to a "linkmeter" input keyboard which is another one of my apps. I'm not sure if it is crashing or for some reason switching to the other keyboard in the background. Inspect the code for any possible crash or keyboard switching bugs."
-- [ ] R67-F1 space hold opens the keyboard list (W2) | [ ] R67-F16 Diagnostics records who switched or ended the keyboard (W1, W2)
-- [ ] R67-F2 callbacks contained | [ ] R67-F3 failed start clears all flags | [ ] R67-F4 clipboard not re-read | [ ] R67-F5 Errors on worker threads contained (W1)
-- [ ] R67-F6 cut-off drags | [ ] R67-F7 forgotten history stays forgotten | [ ] R67-F8 reset deletes the typing list | [ ] R67-F9 removing "don't" | [ ] R67-F10 adjective before the noun
-- [ ] R67-F11 don't in no-suggestion boxes | [ ] R67-F12 save and leave | [ ] R67-F13 clipboard title bar | [ ] R67-F14 typing check numbers | [ ] R67-F15 learned line parsed once | [ ] R67-F17 dead counter | [ ] R67-F18 key texts
+- [x] R67-F1 space hold opens the keyboard list (W2) | [x] R67-F16 Diagnostics records who switched or ended the keyboard (W1, W2)
+- [x] R67-F2 callbacks contained | [x] R67-F3 failed start clears all flags | [x] R67-F4 clipboard not re-read | [x] R67-F5 Errors on worker threads contained (W1)
+- [x] R67-F6 cut-off drags | [x] R67-F7 forgotten history stays forgotten | [x] R67-F8 reset deletes the typing list | [x] R67-F9 removing "don't" | [x] R67-F10 adjective before the noun
+- [x] R67-F11 don't in no-suggestion boxes | [x] R67-F12 save and leave | [x] R67-F13 clipboard title bar | [x] R67-F14 typing check numbers | [x] R67-F15 learned line parsed once | [x] R67-F17 dead counter | [x] R67-F18 key texts
+- proof: core 987 and app 506 tests, 0 failed, lint green; emulator smoke runs 52872608203 (Android 10) and 52872610717 (Android 16) green, with the new space-hold and switch-record checks. Not run on the owner's tablet.
