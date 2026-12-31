@@ -628,6 +628,7 @@ class KeyboardRoot(context: Context) : FrameLayout(context), GripBar.Host {
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             marginTouch = false
+            resizeCorner = -1                                      // R67: a corner drag cut off by the keyboard closing never got its lift: it must not swallow this touch
             val c = cornerAt(ev.x, ev.y)
             if (c >= 0) { startResize(c, ev); return true }
             if (inKeyMargin(ev.x, ev.y)) { marginTouch = true; keys.listener?.onTouchNote(KeysView.NOTE_MARGIN); marginDx = (panel.left + pane.left + keys.left).toFloat(); marginDy = (panel.top + pane.top + keys.top).toFloat() }
