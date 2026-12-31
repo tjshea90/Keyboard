@@ -489,38 +489,38 @@ Owner (via Claude Duet), his words: "The keyboard app swoop is significantly les
 
 ## R69 - work order from Tj's AI Hub 2026-12-31 (report: research/R69-audit.md; base = claude/speed-profile 79099a3d, release alpha44; work branch claude/aihub-keyboard-audit-j7e0ea; release from claude/speed-profile; results: research/R69-build.md)
 > His wishes: W1 "Investigate if the keyboard glide typing word prediction can be improved" | W2 "Investigate if the keyboard glide typing word prediction learning from actual typed words by the user can be improved" | "If they can be improved, detail the plan and why it would work" (the order says: build it). Screens and settings must not change in look or words.
-- [ ] R69-F1 A fix taken back in the strip stays taken back
-- [ ] R69-F2 Erasing a glided word uses the guarded edit batch
-- [ ] R69-F3 The automatic fix reads the word after settling, not before
-- [ ] R69-F4 "iPhone" is no longer written "IPhone"
-- [ ] R69-F5 A new line ends the context of the words before it
-- [ ] R69-F6 A failed save of the learned words is tried again
-- [ ] R69-F7 An import counts as done only when it is saved
-- [ ] R69-F8 "Forget what I learned" keeps the dictionary and drops the rest
-- [ ] R69-F9 Copied text: nothing lost, nothing kept too long, no false "just copied"
-- [ ] R69-F10 The clipboard panel pastes the card that was pressed, at the right text size
-- [ ] R69-F11 Double space and double Shift use the time of the touch
-- [ ] R69-F12 Translation no longer switches itself off while he types
-- [ ] R69-F13 The newest glide is saved when the keyboard hides
-- [ ] R69-F14 A pinch on the bar is not undone by the second finger
-- [ ] R69-F15 The margin beside a squeezed keyboard really takes touches
-- [ ] R69-F16 A second finger no longer triggers the first finger's hold on the strip
-- [ ] R69-F17 Boxes that ask for plain keys get letters at once
-- [ ] R69-F18 Four small guards for odd input
-- [ ] R69-F19 The connection test closes its socket and has one rule for limits
-- [ ] R69-F20 The learned words are written once a minute while typing, not every ten seconds
-- [ ] R69-F21 Saving a Glide training file no longer formats numbers the slow way
-- [ ] R69-F22 (W1, W2) A comma no longer wipes the word before it
-- [ ] R69-F23 (W1) The glide search knows the words he starts sentences with
-- [ ] R69-F24 (W1) The live guess follows the same rule as the final word
-- [ ] R69-F25 (W1) Measure where the right word gets lost, then try four changes
-- [ ] R69-F26 (W2) A tapped word that is followed by a glide is learned
-- [ ] R69-F27 (W2) The last typed word is learned when Send empties the box
-- [ ] R69-F28 (W2) A learned fix is not blocked by an older offer of the same word
-- [ ] R69-F29 (W2) His own words grow with use, and survive an export
-- [ ] R69-F30 (W2) Learn typed searches, not pieces of addresses
-- [ ] R69-F31 (W2) Lab arms for typed words
-- [ ] R69-F32 The secret scan closes five gaps
-- [ ] R69-F33 Release and resume scripts tell the truth
-- [ ] R69-F34 Two checks that pass without checking
-- [ ] R69-F35 Test tools that give a false answer
+- [x] R69-F1 A fix taken back in the strip stays taken back - BUILT 0740e618; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F2 Erasing a glided word uses the guarded edit batch - BUILT 0740e618; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F3 The automatic fix reads the word after settling, not before - BUILT 0740e618; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F4 "iPhone" is no longer written "IPhone" - BUILT 0740e618; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F5 A new line ends the context of the words before it - BUILT 0740e618; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F6 A failed save of the learned words is tried again - BUILT e0d081fa; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F7 An import counts as done only when it is saved - BUILT e0d081fa; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F8 "Forget what I learned" keeps the dictionary and drops the rest - BUILT e0d081fa; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F9 Copied text: nothing lost, nothing kept too long, no false "just copied" - BUILT e0d081fa; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F10 The clipboard panel pastes the card that was pressed, at the right text size - BUILT 0a164451; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F11 Double space and double Shift use the time of the touch - BUILT e0d081fa; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F12 Translation no longer switches itself off while he types - BUILT e0d081fa; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F13 The newest glide is saved when the keyboard hides - BUILT e0d081fa; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F14 A pinch on the bar is not undone by the second finger - BUILT 233d3ed8; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F15 The margin beside a squeezed keyboard really takes touches - BUILT 41432069; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F16 A second finger no longer triggers the first finger's hold on the strip - BUILT 66c05665; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F17 Boxes that ask for plain keys get letters at once - BUILT 19e3af47; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F18 Four small guards for odd input - BUILT 355a28ec; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F19 The connection test closes its socket and has one rule for limits - BUILT f7ea4a37; no unit test for the closed socket (needs a failing network), compiled and read
+- [x] R69-F20 The learned words are written once a minute while typing, not every ten seconds - BUILT e0d081fa; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F21 Saving a Glide training file no longer formats numbers the slow way - BUILT 355a28ec; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F22 (W1, W2) A comma no longer wipes the word before it - BUILT fe5aa4f2; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F23 (W1) The glide search knows the words he starts sentences with - BUILT fe5aa4f2; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F24 (W1) The live guess follows the same rule as the final word - SKIPPED: built, measured, taken out: the live guess became the final word less often (his scatter 83.15 -> 81.42, corpus 89.56 -> 87.94; research/R69-build.md)
+- [x] R69-F25 (W1) Measure where the right word gets lost, then try four changes - measured with core R69Lab (cf5b6e7f), all arms A-E below the bar of +0.30: nothing of it ships (research/R69-build.md)
+- [x] R69-F26 (W2) A tapped word that is followed by a glide is learned - BUILT 67f61ac0; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F27 (W2) The last typed word is learned when Send empties the box - BUILT 67f61ac0; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F28 (W2) A learned fix is not blocked by an older offer of the same word - BUILT fe5aa4f2; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F29 (W2) His own words grow with use, and survive an export - BUILT e0d081fa; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F30 (W2) Learn typed searches, not pieces of addresses - BUILT 67f61ac0; :core:test 1018 and :ime:testDebugUnitTest 532, 0 failed
+- [x] R69-F31 (W2) Lab arms for typed words - arms built and run (830d3973), none passes: nothing of it ships (research/R69-build.md)
+- [x] R69-F32 The secret scan closes five gaps - BUILT adfbdb2c; tools/test_handoff.sh green
+- [x] R69-F33 Release and resume scripts tell the truth - BUILT adfbdb2c; tools/test_handoff.sh green
+- [x] R69-F34 Two checks that pass without checking - BUILT 555e85a2; tools/test_handoff.sh green
+- [x] R69-F35 Test tools that give a false answer - BUILT 135c4e20; scripts for the emulator jobs, checked by reading and test_handoff.sh; daily-sim run: see HANDOFF R69

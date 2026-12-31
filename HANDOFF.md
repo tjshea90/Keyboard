@@ -47,6 +47,14 @@ docs/ research/ TASKS.md CHECKPOINT.md BUILDLOG.md INBOX.md OUTBOX.md .checkpoin
 ## 6. Status
 See `CHECKPOINT.md` (latest card) and `TASKS.md` (done boxes with proof). `BUILDLOG.md` lists the published releases (newest: Swoop 0.5.x, the photo layout; its layout facts and the choices made are in `docs/LAYOUT.md`, the Kestrel browser link in `docs/KESTREL-LINK.md`). The emulator smoke test (`.github/workflows/emu-smoke.yml`, api 29 and 36) is the proof of what really runs on Android: read its screenshots (artifact `emu-smoke-<api>`, fetch with `python3 -I /home/user/Browser/tools/emu/fetch_artifact.py <url> <empty folder>`).
 
+<!-- R69 -->
+### R69 (AI Hub work order 2026-12-31): swoop-v0.7.0-alpha45 (code 56), built on `claude/aihub-keyboard-audit-j7e0ea`, released from `claude/speed-profile`
+- **The order:** the whole fix list of `research/R69-audit.md` (F1 to F35) and the owner's two wishes: can the prediction of glided words, and its learning from typed words, be improved? Answer, plan and every number: `research/R69-build.md`. Boxes with commits: TASKS.md R69.
+- **Left out, measured:** F24 (the live guess got worse), all arms of F25 and F31 (within chance). No screen or settings screen was changed; no new permission, library or asset. The one new sentence: translating says that it was turned off after its quiet minutes (an existing text).
+- **Release check against alpha44:** all tests of both modules pass (core 1018, ime 532; 55 skipped ones are labs that need an env variable or data), lint clean, `tools/test_handoff.sh` green. With nothing learned the final words of 4 197 real swipes are the same to the letter. Glide search 2.5 ms before and after (also at a sentence start); reading the two words before the cursor 180-280 ns before, 70 ns after (server, not the tablet). Less disk work: the learned words are written once a minute while typing, not every 10 s. No new timer, thread or start-up work.
+- **Not tested on a device (the owner's tablet or phone):** all of it. Look first at: the margins beside a squeezed keyboard (they now take touches), the pinch on the bar, a tapped word followed by a glide, the message box emptied by the app's own Send button.
+- **The next release builds on `claude/speed-profile`.** The default branch does not hold it (the owner's call).
+<!-- /R69 -->
 <!-- R68 -->
 ### R68 DONE, released (run 53027748498, 2026-12-31): swoop-v0.7.0-alpha44 (code 55), built on `claude/swoop-copies-erase`, released from `claude/speed-profile`
 - **The owner's words:** "make it delete and clear swoop clipboard also ... Delete all the clipboard, even the last item so nothing can paste" (TASKS.md R68). One press in his app Optimized (1.2 or newer) now erases every copy here, the pinned ones too. The keyboard's own "Clear all" keeps pinned ones, as before.
