@@ -668,6 +668,9 @@ class KeyboardPresenter(
     /** The Android clipboard changed (the service noticed a copy): the strip offers it at once when a word starts here. */
     fun onClipboardChanged() { refreshSuggestions() }
 
+    /** R68: every copy was erased: the one on the strip goes at once, not when the next words arrive. */
+    fun copiesErased() { if (clipShown != null) { clipShown = null; view?.clearCandidates() }; refreshSuggestions() }
+
     override fun onClipChip() {
         val c = clipShown ?: return
         clipUsedAt = c.at; clipShown = null

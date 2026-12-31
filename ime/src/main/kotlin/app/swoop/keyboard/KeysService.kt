@@ -27,6 +27,7 @@ class KeysService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(applicationContext)                       // R66: before anything of ours can fail
+        running = this
         safeMode = try { guard.onStart() } catch (e: Exception) { false }
         CrashLog.started(safeMode)
         Engine.safeMode = safeMode
@@ -68,6 +69,12 @@ class KeysService : InputMethodService() {
         if (on) { clips.ensureLoaded(); clips.capture() }          // what was copied before the keyboard was open (R55: with the history off the panel shows nothing, so the file is not read; turning it on reads it)
         r.clipboard.store = clips.store
         r.clipboard.open()
+    }
+
+    /** R68: every copy goes, also the one the strip offers at this moment and the cards of an open clipboard. */
+    private fun eraseCopies(done: (Boolean) -> Unit) {
+        clips.eraseAll(done)
+        stage("copies erased") { root?.clipboard?.forget(); presenter.copiesErased() }
     }
 
     private var root: KeyboardRoot? = null
@@ -188,6 +195,7 @@ class KeysService : InputMethodService() {
             CrashLog.note("service ended, chosen keyboard: ${if (chosen.isNullOrEmpty()) "unknown" else chosen}")
         }
         stage("end: save") { presenter.saveLearned() }
+        if (running === this) running = null
         main.removeCallbacksAndMessages(null)
         try { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).removePrimaryClipChangedListener(clipListener) } catch (_: Exception) { }
         super.onDestroy()
@@ -197,6 +205,13 @@ class KeysService : InputMethodService() {
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         stage("cursor moved") { presenter.onUpdateSelection(newSelStart, newSelEnd, candidatesStart, candidatesEnd) }
+    }
+
+    /** R68: for [CopiesReceiver]. The keyboard that runs holds the copies in memory; without one there is only the file. UI thread, like everything here. */
+    companion object {
+        private var running: KeysService? = null
+        fun eraseCopies(c: android.content.Context, done: (Boolean) -> Unit) { running?.eraseCopies(done) ?: ClipboardHost(c.applicationContext).eraseAll(done) }
+        fun holdsCopies(c: android.content.Context, answer: (Boolean) -> Unit) = (running?.clips ?: ClipboardHost(c.applicationContext)).holdsAny(answer)
     }
 }
 

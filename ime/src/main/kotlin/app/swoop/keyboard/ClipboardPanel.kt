@@ -71,6 +71,8 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
     val isOpen: Boolean get() = visibility == VISIBLE
     /** The list changed behind the panel's back (something was copied while it is open). */
     fun refresh() { laidW = -1; invalidate() }
+    /** R68: the copies were erased: no card stays, not even until the next frame. */
+    fun forget() { cards = emptyList(); menuFor = null; pressedCard = -1; refresh() }
 
     // ---- geometry
     private fun headerH() = dp(44f)

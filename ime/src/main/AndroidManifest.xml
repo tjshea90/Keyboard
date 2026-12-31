@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Swoop keyboard. PERMISSIONS: INTERNET only (translate toolbar button, plan 9.2: only code in app.swoop.keyboard.translate may use the network, two hosts,
      HTTPS only); tools/expected-permissions.txt is the list CI compares the built APK against. No network-state permission. Exported components: the IME service (the system binds it, protected by BIND_INPUT_METHOD)
-     and the setup activity (launcher + the keyboard's settings screen). Also exported, by owner request 17: ReceiveLearnedActivity, started with an EXPLICIT intent (no intent filter) by the Kestrel browser to hand over what its own keyboard learned; it only shows a question and adds nothing without a tap. Nothing else may be exported without a plan-9.2 reason. -->
+     and the setup activity (launcher + the keyboard's settings screen). Also exported, by owner request 17: ReceiveLearnedActivity, started with an EXPLICIT intent (no intent filter) by the Kestrel browser to hand over what its own keyboard learned; it only shows a question and adds nothing without a tap; and, by owner request R68, CopiesReceiver, which erases the copied texts when the owner's app Optimized orders it. Nothing else may be exported without a plan-9.2 reason. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -77,6 +77,11 @@
             android:excludeFromRecents="true"
             android:label="@string/receive_label"
             android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
+
+        <!-- R68: the owner's cleaning app Optimized orders every copy erased, or asks whether there is any. An explicit broadcast only (NO intent filter); the class hears nobody but Optimized, and no copied text ever goes out. -->
+        <receiver
+            android:name=".CopiesReceiver"
+            android:exported="true" />
 
         <!-- Android tells the updated app itself, and only it, that it was replaced: the new version is compiled at once (SpeedUp). NOT exported. -->
         <receiver

@@ -80,8 +80,32 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
      * Any app may clear the clipboard (API 28+, minSdk is 29); the clipboard listener then sees no clip and keeps nothing.
      */
     fun clearSystem() {
-        latest = null; latestSensitive = false; latestStamp = 0L
+        forgetNewest()
         try { (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).clearPrimaryClip() } catch (_: Exception) { }
+    }
+
+    private fun forgetNewest() { latest = null; latestSensitive = false; latestStamp = 0L }
+
+    /**
+     * R68 (owner 2026-12-31: "I want the clipboard completely erased"): every copy this keyboard holds goes for good, the pinned ones too: the list, the copies that wait for the saved list, the newest copy and the file.
+     * [done] runs on the UI thread when the file is gone, with false when it is not. A save still in line writes before the file goes (one Io thread, in order); a read still on its way is dropped ([preload]).
+     */
+    fun eraseAll(done: (Boolean) -> Unit) {
+        forgetNewest(); pending.clear(); loaded = true; store.clearAll()
+        Io.exec {
+            val gone = try { listOf(File(file.parentFile, file.name + ".tmp"), file).map { it.delete() || !it.exists() }.all { it } } catch (_: Exception) { false }
+            Io.ui { done(gone) }
+        }
+    }
+
+    /** R68: does this keyboard hold any copy now? [answer] runs on the UI thread; a history that was not read yet is read on the Io thread, and nothing is kept of it. */
+    fun holdsAny(answer: (Boolean) -> Unit) {
+        if (latest != null || pending.isNotEmpty() || (loaded && !store.isEmpty)) { answer(true); return }
+        if (loaded) { answer(false); return }
+        Io.exec {
+            val any = try { ClipboardStore(now).run { load(if (file.isFile) file.readText() else null); !isEmpty } } catch (_: Exception) { true }
+            Io.ui { answer(any) }
+        }
     }
 
     /** The newest copy if it is no older than [ttlMs], with whether it is sensitive; null when there is none or it is too old. */
@@ -97,13 +121,15 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
     fun capture(history: Boolean = true): Boolean {
         return try {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val seen = stampOf(cm.primaryClipDescription ?: return false)
+            val about = cm.primaryClipDescription
+            if (about == null) { forgetNewest(); return false }                                // R68: Android's clipboard was emptied (or cannot be read now, then the next look brings the same copy back): what is gone there is not offered here
+            val seen = stampOf(about)
             if (seen > 0L && latest != null && latestStamp == seen && (!history || latestSensitive || marks().getLong(RECORDED, 0L) == seen)) return false
             val clip = cm.primaryClip ?: return false
             if (clip.itemCount == 0) return false
             val sensitive = try { clip.description.extras?.getBoolean(SENSITIVE_EXTRA, false) == true } catch (_: Exception) { false }
             val item = clip.getItemAt(0)
-            if (item.text == null && item.uri?.scheme?.lowercase() in FILE_SCHEMES) { latest = null; latestSensitive = false; latestStamp = 0L; return false }
+            if (item.text == null && item.uri?.scheme?.lowercase() in FILE_SCHEMES) { forgetNewest(); return false }
             val text = (item.text ?: item.coerceToText(context))?.toString() ?: return false
             if (text.isBlank()) return false
             val stamp = stampOf(clip.description)                                              // (the clip's own: it may have changed since the look above)
