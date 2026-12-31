@@ -1,7 +1,7 @@
-# CHECKPOINT 2439 — read me first, then TASKS.md
+# CHECKPOINT 2441 — read me first, then TASKS.md
 
-**Written:** 2026-12-31T18:39:33Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/swoop-copies-erase` · **builds on:** `b77ae161` (this checkpoint is the commit after it)
+**Written:** 2026-12-31T18:40:23Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/swoop-copies-erase` · **builds on:** `4fd43480` (this checkpoint is the commit after it)
 
 ## Just done
 R68 started: branch claude/swoop-copies-erase from claude/speed-profile b77ae161; TABLET_SPEC.md merged in; order, places of every copy and plan written in TASKS.md R68, research/R68-erase-copies.md, HANDOFF.md
@@ -12,15 +12,7 @@ R68-1: the emulator lab in tjshea90/Optimizer (branch claude/clipboard-swoop, la
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
 ## Uncommitted right now
-    AA AGENTS.md
-    M  BRIEF.md
-    M  CLAUDE.md
-    MM HANDOFF.md
-    A  TABLET_SPEC.md
-    MM TASKS.md
-    M  docs/HARDWARE.md
-    M  research/KEYBOARD-APP-PLAN.md
-    ?? research/R68-erase-copies.md
+    (nothing — the tree is clean as of this checkpoint)
 
 ## Last ten checkpoints
 ```
