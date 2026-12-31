@@ -86,6 +86,19 @@ class CrashLogTest {
         java.io.File(app.filesDir, "crash_guard.txt").delete()
     }
 
+    @Test fun afterAFailedStartNothingOfTheLastBoxStaysSwitchedOn() {          // R67: no copy chip, no spacing or capitalising left over
+        Engine.resetForTest()
+        val et = android.widget.EditText(app); val ei = android.view.inputmethod.EditorInfo(); et.inputType = android.text.InputType.TYPE_CLASS_TEXT
+        val ic = et.onCreateInputConnection(ei)!!
+        val p = KeyboardPresenter(app, { ic }, { Engine.host(app) }, { it.run() }); val v = KeysView(app); p.view = v
+        p.clipChipSource = { ClipOffer("secret", 1_000L, false) }
+        p.startInput(ei); p.startFailed()
+        for (c in "i  hello.x") p.onKey(Key.Ch(c.toString()))
+        assertEquals("i  hello.x", et.text.toString().replaceFirstChar { it.lowercaseChar() })          // (the first letter may have the automatic capital)
+        assertTrue(v.currentCandidates().toString(), v.currentCandidates().isEmpty())
+        Engine.resetForTest()
+    }
+
     @Test fun afterAFailedStartNothingIsLearnedAndTheKeysStillType() {
         val et = android.widget.EditText(app); val ei = android.view.inputmethod.EditorInfo(); et.inputType = android.text.InputType.TYPE_CLASS_TEXT
         val ic = et.onCreateInputConnection(ei)!!
