@@ -79,11 +79,11 @@ class SuggesterLearningTest {
         assertTrue("stables first: ${r.words}", r.words.first() == "stables")
     }
 
-    // R69 (F28): "thei" is the beginning of "their" AND a slip of it: the offer that carries the learned correction came second and lost its mark
+    // R69 (F28): "stil" is the beginning of "still" AND a slip of it: the offer that carries the learned correction came second and lost its mark
     @Test fun aLearnedFixIsMadeAlsoWhenTheWordIsOfferedAsACompletionFirst() {
-        val lx = LexiconFile.read(LexiconFile.build(listOf("their" to 900_000_000L, "the" to 9_000_000_000L, "there" to 800_000_000L, "zzfiller" to 100_000_000_000L).map { LexiconFile.Entry(it.first, it.second) }, emptyList()))
-        val pm = PersonalModel(); assertTrue("nothing learned: left alone", Suggester.suggest(lx, pm, keys, "thei", null, null, 3).autoCorrect == null)
-        repeat(4) { pm.add(null, "their", 1f, null); pm.addConfusion("thei", "their", 2f) }
-        org.junit.Assert.assertEquals("their", Suggester.suggest(lx, pm, keys, "thei", null, null, 3).autoCorrect)
+        val lx = LexiconFile.read(LexiconFile.build(listOf("still" to 900_000_000L, "the" to 9_000_000_000L, "stile" to 800_000L, "zzfiller" to 100_000_000_000L).map { LexiconFile.Entry(it.first, it.second) }, emptyList()))
+        val pm = PersonalModel(); assertTrue("nothing learned: left alone", Suggester.suggest(lx, pm, keys, "stil", null, null, 3).autoCorrect == null)
+        repeat(4) { pm.add(null, "still", 1f, null); pm.addConfusion("stil", "still", 2f) }
+        org.junit.Assert.assertEquals("still", Suggester.suggest(lx, pm, keys, "stil", null, null, 3).autoCorrect)
     }
 }

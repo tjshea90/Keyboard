@@ -245,7 +245,8 @@ class WordAroundTest {
         val r = at("i went to teh store today", 12); val span = r.c.wordAround()!!
         assertEquals("teh", span.text); assertEquals(Triple<String?, String?, String?>("went", "to", "store"), r.c.contextAround(span))
         val s = at("teh store", 2).c; assertEquals(Triple<String?, String?, String?>(null, null, "store"), s.contextAround(s.wordAround()!!))
-        val p = at("go, teh. store", 5).c; assertEquals("punctuation is not a neighbour", Triple<String?, String?, String?>(null, null, null), p.contextAround(p.wordAround()!!))
+        val k = at("go, teh. store", 5).c; assertEquals("a comma does not end what comes before (R69)", Triple<String?, String?, String?>(null, "go", null), k.contextAround(k.wordAround()!!))
+        val p = at("go. teh. store", 5).c; assertEquals("punctuation is not a neighbour", Triple<String?, String?, String?>(null, null, null), p.contextAround(p.wordAround()!!))
     }
 
     @Test fun replacingTheWordPutsTheNewOneWhereItStoodAndTheCursorAfterIt() {
