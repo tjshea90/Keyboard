@@ -363,6 +363,8 @@ object Translation {
     private val TO_FEMININE = HashMap<String, String>()
     private val ADJECTIVES = HashSet<String>()
     private val LINKS = HashSet<String>()
+    /** Before a noun of either gender, unchanged by it. */
+    private val OWNERS = hashSetOf("mi", "tu", "su", "mis", "tus", "sus")
     private val BETWEEN = HashSet<String>()
     private val VOSOTROS = HashMap<String, String>()
 
@@ -511,7 +513,13 @@ object Translation {
     /** A noun changed its gender: its article before it and its adjective after it (or after "esta", "son"...) follow. */
     private fun agree(t: List<Tok>, i: Int, wasFeminine: Boolean) {
         val det = if (wasFeminine) TO_MASCULINE else TO_FEMININE
-        val p = prevWord(t, i)
+        var p = prevWord(t, i)
+        // R67: an adjective between the article and the noun ("una nueva nevera") turns with the noun, and the article before it is the one that follows
+        if (p >= 0) {
+            val q = prevWord(t, p)
+            val lq = if (q >= 0) low(t[q].text) else ""
+            if ((det.containsKey(lq) || (!wasFeminine && (lq == "del" || lq == "al")) || lq in OWNERS) && turnAdjectiveBefore(t[p], wasFeminine)) p = q
+        }
         if (p >= 0) {
             val lp = low(t[p].text)
             val pp = prevWord(t, p)
@@ -533,6 +541,17 @@ object Translation {
             if (a >= 0 && BETWEEN.contains(low(t[a].text))) a = nextWord(t, a)
             if (a >= 0) swapAdjective(t[a], wasFeminine)
         }
+    }
+
+    /** [swapAdjective] for an adjective that stands before its noun, where "bueno" and "malo" are short: un buen pastel, una buena computadora. */
+    private fun turnAdjectiveBefore(k: Tok, toMasculine: Boolean): Boolean {
+        if (!toMasculine) {
+            val long = when (low(k.text)) { "buen" -> "buena"; "mal" -> "mala"; else -> null }
+            if (long != null) { k.text = like(k.text, long); return true }
+        }
+        if (!swapAdjective(k, toMasculine)) return false
+        if (toMasculine) when (low(k.text)) { "bueno" -> k.text = like(k.text, "buen"); "malo" -> k.text = like(k.text, "mal") }
+        return true
     }
 
     /** Turns a known adjective to the other gender; false if the word is not one. */

@@ -16,7 +16,7 @@ class UserDictionary {
     val blockedCount: Int @Synchronized get() = blocked.size
     val addedCount: Int @Synchronized get() = added.size
 
-    @Synchronized fun isBlocked(word: String): Boolean = blocked.isNotEmpty() && blocked.contains(word.lowercase())
+    @Synchronized fun isBlocked(word: String): Boolean = blocked.isNotEmpty() && blocked.contains(word.lowercase().replace('’', '\''))
     @Synchronized fun isAdded(word: String): Boolean = added.contains(word.lowercase())
 
     /** Adds [word]; [Result.OK] or why not. A blocked word is taken off the blocked list by adding it. */
@@ -25,23 +25,23 @@ class UserDictionary {
         if (w.length < 2) return Result.TOO_SHORT
         if (w.length > MAX_LEN) return Result.TOO_LONG
         if (added.size >= MAX_WORDS) return Result.FULL
-        blocked.remove(w)
+        blocked.remove(w); blockKey(word)?.let { blocked.remove(it) }
         added.add(w)
         return Result.OK
     }
 
     @Synchronized fun removeAdded(word: String): Boolean = added.remove(word.lowercase())
 
-    /** Never offer [word] again (it is also taken off the added list). */
+    /** Never offer [word] again (it is also taken off the added list). R67: kept with its apostrophe ([blockKey]): "don't" used to be stored as "dont", which nothing ever offers, so it kept coming. */
     @Synchronized fun block(word: String): Result {
-        val w = norm(word) ?: return Result.NOT_A_WORD
+        val w = blockKey(word) ?: return Result.NOT_A_WORD
         if (blocked.size >= MAX_WORDS) return Result.FULL
-        added.remove(w)
+        added.remove(w); norm(word)?.let { added.remove(it) }
         blocked.add(w)
         return Result.OK
     }
 
-    @Synchronized fun unblock(word: String): Boolean = blocked.remove(word.lowercase())
+    @Synchronized fun unblock(word: String): Boolean = blockKey(word)?.let { blocked.remove(it) } == true
 
     @Synchronized fun clear() { added.clear(); blocked.clear() }
 
@@ -66,6 +66,14 @@ class UserDictionary {
             return if (w.isNotEmpty() && w.all { it in 'a'..'z' }) w else null
         }
 
+        /**
+         * A removed word as stored: like [norm], but an apostrophe inside stays, because that is how the shipped list spells the word that has to go; "we'll" and "well" are two words. Null when nothing usable is left.
+         */
+        fun blockKey(word: String): String? {
+            val w = word.trim().lowercase().replace('’', '\'').trim('\'')
+            return if (w.any { it in 'a'..'z' } && w.all { it in 'a'..'z' || it == '\'' }) w else null
+        }
+
         fun parse(text: String?): UserDictionary {
             val d = UserDictionary()
             if (text == null) return d
@@ -73,8 +81,7 @@ class UserDictionary {
             if (lines.firstOrNull() != HEADER) return d
             for (l in lines.drop(1)) {
                 if (l.length < 2) continue
-                val w = norm(l.substring(1)) ?: continue
-                if (l[0] == '+') d.added.add(w) else if (l[0] == '-') d.blocked.add(w)
+                if (l[0] == '+') norm(l.substring(1))?.let { d.added.add(it) } else if (l[0] == '-') blockKey(l.substring(1))?.let { d.blocked.add(it) }
             }
             d.added.removeAll(d.blocked)
             return d

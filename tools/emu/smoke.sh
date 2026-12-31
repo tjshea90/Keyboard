@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # smoke.sh - run by .github/workflows/emu-smoke.yml INSIDE a booted Android emulator (adb works). The first proof that Swoop works on a real Android:
 #   1 it registers as a keyboard, can be enabled and chosen   2 tapping a text field shows it   3 real touches on its keys type letters
-#   4 a swipe over the letters glides a word in   5 Backspace removes   6 holding the space bar (keyboard picker) does not crash   7 no crash anywhere (logcat).
+#   4 a swipe over the letters glides a word in   5 Backspace removes   6 holding the space bar opens the keyboard list and does NOT switch the keyboard   7 no crash anywhere (logcat).
 # Typed text is never logged here beyond the fixed test words. Artifacts (logcat, screenshots) go to $OUT.
 set -uo pipefail
 PKG="${SWOOP_PKG:-app.swoop.keyboard.debug}"
@@ -177,11 +177,15 @@ if [ -n "$GEOM" ]; then
   # holding the space bar opens the keyboard picker (there is no globe key any more); it must not crash and must not type a space
   SX=$(key space | cut -d' ' -f1); SY=$(key space | cut -d' ' -f2)
   adb shell input swipe $SX $SY $SX $SY 1000; sleep 2; shot picker
+  # R67 (owner: "It automatically switches to a "linkmeter" input keyboard"): nothing may switch by itself. Until 0.7.0-alpha42 the hold sent the globe key's event and Android went to the next keyboard at once.
+  NOW="$(adb shell settings get secure default_input_method | tr -d '\r')"
+  echo "  info  keyboards switched on: $(adb shell ime list -s | tr -d '\r' | tr '\n' ' ')"
+  [ "$NOW" = "$COMP" ] && ok "holding the space bar did not switch the keyboard" || bad "holding the space bar switched the keyboard to $NOW"
+  adb shell uiautomator dump /sdcard/picker.xml >/dev/null 2>&1; adb pull /sdcard/picker.xml "$OUT/picker.xml" >/dev/null 2>&1
+  grep -q 'package="android"' "$OUT/picker.xml" 2>/dev/null && grep -q 'text="Swoop' "$OUT/picker.xml" && ok "the keyboard list is open" || bad "the keyboard list is not on the screen after the hold"
   T2="$(field_text)"; [ "$T2" = "$T" ] && ok "holding the space bar typed no space" || echo "  info  field before '$T' after the hold '$T2'"
   adb shell input keyevent KEYCODE_BACK; sleep 1                 # (closes the keyboard picker if Android showed one)
-  # Android 16 does not show a picker when there is a next keyboard: it switches to it (the stock keyboard here), exactly what a globe key does. Choose Swoop again before the floating stage.
-  adb shell ime set "$COMP" >/dev/null 2>&1; sleep 2
-  if [ "$(adb shell settings get secure default_input_method | tr -d '\r')" = "$COMP" ]; then ok "Swoop is the chosen keyboard again after the hold on the space bar"; else bad "Swoop could not be chosen again after the space bar hold"; fi
+  if [ "$(adb shell settings get secure default_input_method | tr -d '\r')" = "$COMP" ]; then ok "Swoop is still the chosen keyboard after the list was closed"; else bad "Swoop is not the chosen keyboard after the list was closed"; adb shell ime set "$COMP" >/dev/null 2>&1; sleep 2; fi
 
   # ---- 8 floating (N3): long press the neon bar; the window becomes the whole screen, only the panel takes touches, the app behind is not resized
   # the DARK look (the photo is the dark theme): night mode on, the keyboard shown, a screenshot; then back to day mode
@@ -209,6 +213,17 @@ if [ -n "$GEOM" ]; then
   adb shell dumpsys input_method > "$OUT/dumpsys-ime-float.txt"
   grep -q "mInputShown=true" "$OUT/dumpsys-ime-float.txt" && ok "the floating keyboard stays up while the field behind it is tapped" || bad "the keyboard went away when the field behind it was tapped"
 fi
+
+# ---- 10 (R67) the record of who switched or ended the keyboard: another keyboard is chosen from outside, Swoop's service ends and writes it down; then a force-stop, after which Android itself chooses another keyboard (information only)
+OTHER="$(adb shell ime list -s | tr -d '\r' | grep -v "^$PKG/" | head -1)"
+if [ -n "$OTHER" ]; then
+  adb shell ime set "$OTHER" >/dev/null 2>&1; sleep 3
+  adb shell run-as "$PKG" cat files/start_log.txt > "$OUT/start-log.txt" 2>&1; sed 's/^/    /' "$OUT/start-log.txt"
+  grep -q "keyboard list opened" "$OUT/start-log.txt" && ok "the opened keyboard list is written down" || bad "the opened keyboard list is not in the record"
+  grep -q "service ended, chosen keyboard: ${OTHER%%/*}" "$OUT/start-log.txt" && ok "the record names the keyboard that was chosen instead" || bad "the record does not say which keyboard was chosen instead"
+  adb shell ime set "$COMP" >/dev/null 2>&1; sleep 2; adb shell am force-stop "$PKG"; sleep 3
+  echo "  info  chosen keyboard after a force-stop of Swoop: $(adb shell settings get secure default_input_method | tr -d '\r')"
+else echo "  info  no other keyboard is switched on: the switch record is not tested"; fi
 
 # ---- 7 no crash
 adb logcat -d > "$OUT/logcat.txt"

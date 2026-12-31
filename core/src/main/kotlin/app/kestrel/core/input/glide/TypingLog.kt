@@ -66,10 +66,14 @@ class TypingLog(
     private var closed = false
     /** False until the saved list was read back in (see [preload]): nothing is written before then, so an early save can never replace the old list with a short one. */
     private var loaded = true
+    /** R67: the words were forgotten while the saved list was still on its way ([preload]): what it brings is thrown away (it used to come back, and was saved again). */
+    private var dropOld = false
     /** A deleted glide waits here for the word that replaces it (a retry or the word typed letter by letter). */
     private var pendingDeleted: Entry? = null
 
     val isClosed: Boolean get() = synchronized(this) { closed }
+    /** The saved list is in (or there was none to wait for): the numbers are complete. */
+    val isLoaded: Boolean get() = synchronized(this) { loaded }
     val size: Int get() = synchronized(this) { entries.size }
 
     /** Marks the list as "being read back in": [flush] writes nothing until [preload] has run. Call before the first record when a saved list exists. */
@@ -79,7 +83,8 @@ class TypingLog(
     fun preload(old: List<Entry>) {
         synchronized(this) {
             if (closed) return
-            val keep = old.takeLast(max)
+            val keep = if (dropOld) emptyList() else old.takeLast(max)
+            dropOld = false
             val merged = ArrayList<Entry>(keep.size + entries.size)
             merged.addAll(keep); merged.addAll(entries)
             entries.clear(); entries.addAll(merged.takeLast(max))
@@ -185,7 +190,7 @@ class TypingLog(
     fun close() { synchronized(this) { closed = true; entries.clear(); pendingDeleted = null; unsaved = 0 } }
 
     /** Forget the words but keep running (Settings > Forget what it learned). */
-    fun clear() { synchronized(this) { entries.clear(); pendingDeleted = null; if (!closed) unsaved = 1 } }
+    fun clear() { synchronized(this) { entries.clear(); pendingDeleted = null; if (!loaded) dropOld = true; if (!closed) unsaved = 1 } }
 
     /** A copy of the entries, oldest first. */
     fun snapshot(): List<Entry> = synchronized(this) { ArrayList(entries) }

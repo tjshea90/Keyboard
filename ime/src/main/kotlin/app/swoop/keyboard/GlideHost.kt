@@ -51,13 +51,35 @@ class GlideHost(
     private var prepareRetries = 0
 
     /** What the keyboard knows about this person, in words, read from the saved memory (numbers only; any thread). */
-    fun learnedSummary(): String {
-        val m = try { readWithBackup(personalFile)?.let { app.kestrel.core.input.glide.PersonalModel.parse(it) } } catch (e: Exception) { null }      // R54: the backup too, as the engine reads it
-        if (m == null || m.isEmpty) return "Nothing yet. It starts learning with the first words you type."
-        val n = java.text.NumberFormat.getIntegerInstance(java.util.Locale.US)
-        val c = m.confusionCount
-        return "${n.format(m.wordCount)} of your words and ${n.format(m.pairCount)} word pairs" + (if (c > 0) ", and ${n.format(c)} corrections you made" else "") + "."
+    fun learnedSummary(): String = synchronized(summaryLock) {          // R67: its own lock, never this object's: the UI thread takes that one at every show (typingLog), and a long parse must not hold it up
+        val bak = File(personalFile.parentFile, personalFile.name + ".bak")
+        // R67: the same files give the same text (the Settings screen asks twice as it opens: no second parse). The key is taken BEFORE reading, so a write during the read shows next time
+        val now = System.currentTimeMillis(); val changed = personalFile.lastModified(); val bakChanged = bak.lastModified()
+        val key = listOf(changed, personalFile.length(), bakChanged, bak.length())
+        if (key == summaryKey) return@synchronized summaryText
+        summaryReads++
+        var failed = false
+        val m = try {
+            val text = readWithBackup(personalFile)          // R54: the backup too, as the engine reads it
+            if (text == null && (personalFile.length() > 0 || bak.length() > 0)) failed = true
+            text?.let { app.kestrel.core.input.glide.PersonalModel.parse(it) }
+        } catch (e: Exception) { failed = true; null }
+        val said = if (m == null || m.isEmpty) "Nothing yet. It starts learning with the first words you type." else {
+            val n = java.text.NumberFormat.getIntegerInstance(java.util.Locale.US)
+            val c = m.confusionCount
+            "${n.format(m.wordCount)} of your words and ${n.format(m.pairCount)} word pairs" + (if (c > 0) ", and ${n.format(c)} corrections you made" else "") + "."
+        }
+        // R67: Android 10 gives file times in whole seconds: a file written just now could be written again with the same time and length, so its text is not kept
+        val keep = !failed && now - changed >= 2000 && now - bakChanged >= 2000
+        summaryKey = if (keep) key else null; summaryText = if (keep) said else ""
+        said
     }
+
+    private val summaryLock = Any()
+    private var summaryKey: List<Long>? = null
+    private var summaryText = ""
+    /** Tests: how many times [learnedSummary] has read the file. */
+    internal var summaryReads = 0; private set
 
     /**
      * R32c: the e-mail addresses this person typed (kept on this device only, never exported or logged), loaded on first use. The keyboard reads and changes it on the UI thread; every method of the book is synchronized.

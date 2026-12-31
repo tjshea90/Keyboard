@@ -48,7 +48,9 @@ class TypingLearner(
     private fun isWordChar(text: String): Boolean {
         if (text.isEmpty() || text.codePointCount(0, text.length) != 1) return false
         val c = text.codePointAt(0)
-        return Character.isLetter(c) || ((text == "'" || Character.isDigit(c)) && controller.composing != null)
+        if (Character.isLetter(c)) return true
+        // R67: a box that asks for no suggestions never shows a word as composing text, so there an apostrophe or digit is part of the word when one was typed right before it (it used to end the word: "don't" taught "don")
+        return (text == "'" || Character.isDigit(c)) && (controller.composing != null || (!controller.field.composingAllowed && controller.typedWord() != null))
     }
 
     /** Call BEFORE a key reaches the controller. [fix] is the word an automatic correction is about to put in the place of the one typed (null = none). */

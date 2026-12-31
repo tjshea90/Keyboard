@@ -57,9 +57,15 @@ class TypingCheckActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (log() == null) { finish(); return }
-        Engine.host(this).engine.ensureListLoaded { Engine.host(this).engine.dictionarySnapshot { _, b -> Io.ui { blocked = b.toSet(); render() } } }
+        val l = log() ?: run { finish(); return }
+        // R67: with no keyboard running yet the saved list is still being read: the screen is drawn when it is in (it said "0 words" and used up its one jump to the newest words). The disk thread does one thing after another, so this comes after that read.
+        if (l.isLoaded) draw() else Io.exec { Io.ui { if (!isDestroyed) draw() } }
+    }
+
+    /** The list now, and once more with the removed words crossed out (their own small file: the word list and the language model are not needed for that). */
+    private fun draw() {
         render()
+        Engine.host(this).engine.dictionarySnapshot { _, b -> Io.ui { if (!isDestroyed) { blocked = b.toSet(); render() } } }
     }
 
     private fun render() {
@@ -227,7 +233,7 @@ class TypingCheckActivity : Activity() {
     }
 
     private fun remove(word: String) {
-        val w = UserDictionary.norm(word)
+        val w = UserDictionary.blockKey(word)                  // (R67: with its apostrophe: "don't" is taken out, not "dont")
         if (w == null) { Toast.makeText(this, R.string.dict_letters_only, Toast.LENGTH_SHORT).show(); return }
         if (w in blocked) { Toast.makeText(this, getString(R.string.tc_already_removed, w), Toast.LENGTH_SHORT).show(); return }
         Engine.host(this).engine.blockWord(w) {

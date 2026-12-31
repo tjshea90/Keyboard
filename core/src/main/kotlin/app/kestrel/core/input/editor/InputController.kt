@@ -1098,6 +1098,16 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         refresh()
     }
 
+    /**
+     * R67: an edit was left half way by an error the keyboard contained. The batch it may have left open in the app is closed (an app never redraws a box inside one, so everything typed after it would stay invisible) and
+     * everything believed about the text is read again.
+     */
+    fun recover() {
+        while (batchDepth > 0) { batchDepth--; ed.endBatch() }
+        early.clear()
+        resync()
+    }
+
     /** Called before every edit: closes a composing region the keyboard lost track of, so an edit can never replace somebody's composing word by accident. */
     private fun settle() {
         drainEarly()

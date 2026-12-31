@@ -113,11 +113,13 @@ class DictionaryActivity : Activity() {
                     val exact = UserDictionary.norm(q)
                     if (exact == null) card.row(note(getString(R.string.dict_letters_only)))
                     else {
-                        val isBlocked = exact in blocked; val isAdded = exact in added
+                        val gone = UserDictionary.blockKey(q)?.takeIf { it in blocked } ?: exact                       // (R67: a removed word is kept with its apostrophe)
+                        val listed = if (exact in words) exact else words.firstOrNull { UserDictionary.norm(it) == exact } ?: exact       // ("dont" is "don't" in the list: that is the word to take out)
+                        val isBlocked = gone in blocked; val isAdded = exact in added
                         when {
-                            isBlocked -> card.row(wordRow(exact, getString(R.string.dict_put_back)) { engine().unblockWord(exact) { Io.ui { refreshLists() } } })
+                            isBlocked -> card.row(wordRow(gone, getString(R.string.dict_put_back)) { engine().unblockWord(gone) { Io.ui { refreshLists() } } })
                             isAdded -> card.row(wordRow(exact, getString(R.string.dict_remove_added)) { engine().removeDictionaryWord(exact) { Io.ui { refreshLists() } } })
-                            known -> card.row(wordRow(exact, getString(R.string.dict_remove)) { block(exact) })
+                            known -> card.row(wordRow(exact, getString(R.string.dict_remove)) { block(listed) })
                             else -> card.row(wordRow(exact, getString(R.string.dict_add)) { add(exact) })
                         }
                         for (w in words) if (w != exact && w !in blocked) card.row(wordRow(w, getString(R.string.dict_remove)) { block(w) })
