@@ -23,3 +23,7 @@ Four copies, one press in Optimized: Android's clipboard is empty, `clipboard.tx
 - Why a receiver and not a provider or a service: it costs nothing at the start of the keyboard (a provider is made at every process start), it works when the keyboard's process is not running, and it runs on the UI thread, where the copies live.
 - What a stranger could do at worst: nothing without being installed as `com.tj.optimized`. On a device without Optimized an app of that name could empty the list; it never gets a text.
 - `ClipboardHost.capture` forgets the newest copy when Android's clipboard is empty: the strip never offers what is gone there. The history stays then: a password manager that empties the clipboard after half a minute must not wipe it.
+
+## Tested (2026-12-31)
+- Unit: `CopiesReceiverTest` (who is heard, what goes, a true answer), and new cases in `ClipboardHostTest`, `KeysServiceTest`, `KeyboardPresenterTest`, `ClipboardPanelTest`. Run 53019873394: 517 of 519; the two red ones were the test's own (a test clock that stands still, and a keyboard left running by the first). Second run: 53021361472.
+- Lab run 30 of tjshea90/Optimizer (branches `lab-results-30-swoop`, `lab-results-30-swoopodd`), both new versions on the Android 10 Go emulator: list, pinned, hidden (sensitive), newest copy, file: all gone after one press, also after a new start, with the process just ended, force-stopped, another keyboard in use, history off. The next copies are kept and offered as always. Another app sending the same order gets no answer. No crash.
