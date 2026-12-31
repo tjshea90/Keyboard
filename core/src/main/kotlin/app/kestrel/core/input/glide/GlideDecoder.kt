@@ -1114,6 +1114,8 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         } else if (atStart && lm != null && prevText.isNullOrEmpty() && lm.known(id)) {
             // R66: no word before because a sentence begins: what the language model says sentences begin with ("I'm", "do", "it's") has a say. A small one: with more of it real swipes of other words got worse (research/R66-sentence-start.md)
             pu = (1.0 - START_MIX) * pu + START_MIX * Math.exp(lm.lnProb(-1, lm.start, id).toDouble())
+            // R69: and so have the words this person begins with; nothing learned: nothing changes
+            if (pm != null) { val w = text ?: lex.text(id); val s = pm.startShare(w); if (s > 0f) pu = (1.0 - MY_START_MIX) * pu + MY_START_MIX * s }
         } else if (prevId >= 0) {
             val b = lex.bigramLogProb(prevId, id); known = true
             if (!b.isNaN()) pb = Math.exp(b.toDouble())
@@ -1191,6 +1193,8 @@ class GlideDecoder(private val keys: GlideKeys, private val p: GlideParams = Gli
         const val MAX_LETTERS = 24
         /** R66: how much of the first word of a sentence is judged by what sentences begin with (the rest by the word's plain frequency). */
         const val START_MIX = 0.25
+        /** R69: how much of it is then judged by what this person begins sentences with. */
+        const val MY_START_MIX = 0.15
         /** At most this many remembered words are added to the careful pass on top of the survivors of the quick pass. */
         const val MAX_INJECT = 48
         /** R65: the pieces the path is cut into for the in-order look, and the steps of the first look's length price (eighths of a key width, up to 48 key widths of straight line). */

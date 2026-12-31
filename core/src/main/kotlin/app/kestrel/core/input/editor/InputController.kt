@@ -1271,7 +1271,7 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
         }
 
         /** Marks that open a quotation or a bracket: a word right after one is still a word for the language's context. */
-        private const val CONTEXT_GOES_ON = ""
+        private const val CONTEXT_GOES_ON = ",;"
         private const val OPENING_MARKS = "\"\u201C\u2018([{"
         private val PRONOUN_ENDINGS = setOf("m", "ll", "ve", "d")
         /** The marks that may stand right before a pronoun i ("(i think", "\"i said"). */

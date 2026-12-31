@@ -167,6 +167,11 @@ class PersonalModel(private val capWords: Int = 6000, private val capPairs: Int 
         val trust = startTotal / (startTotal + START_HALF)
         return starts.entries.sortedByDescending { it.value }.take(limit).map { it.key to trust * it.value / startTotal }
     }
+    /** R69: the share of this person's sentence starts that are [word] (0..1), trusted as in [startWords]; 0 while there are none. */
+    @Synchronized fun startShare(word: String): Float {
+        if (startTotal <= 0f || starts.isEmpty()) return 0f
+        return (starts[ctx(word) ?: return 0f] ?: return 0f) / (startTotal + START_HALF)
+    }
     val startCount: Int @Synchronized get() = starts.size
 
     private fun trimStarts() {

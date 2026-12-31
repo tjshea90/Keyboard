@@ -688,7 +688,8 @@ class GlideTyping(
                     habitCopy?.let { d.biasX = it.bx; d.biasY = it.by; d.field.copyFrom(it.field) }
                     val t0 = System.nanoTime()
                     val lexicons = ArrayList<GlideLexicon>(2); lexicons.add(m); userLex?.let { lexicons.add(it) }
-                    val r = try { cleaned(d.decode(px, py, count, lexicons, prev, 3 + EXTRA_FOR_BLOCKED, prev2, sentenceStart = sentenceStart), 3) } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() }
+                    // (R69: a rare first guess gives way to a common one here as in the final answer: the strip showed one word and the text got another)
+                    val r = try { CommonGuard.apply(cleaned(d.decode(px, py, count, lexicons, prev, 5 + EXTRA_FOR_BLOCKED, prev2, sentenceStart = sentenceStart), 5)).take(3) } catch (e: Exception) { emptyList() } catch (e: OutOfMemoryError) { emptyList() }
                     if (asked != lifts.get()) return@execute                                     // stopped by the lift: nothing to show, nothing to count
                     val ms = (System.nanoTime() - t0) / 1_000_000
                     stats.onPreview(ms)

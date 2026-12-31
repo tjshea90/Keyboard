@@ -45,6 +45,9 @@ class R69Lab {
             }
         }
         println("R60 R69 commas: ${its.size} swipes, ${old.count { it.first == null }} right behind the comma; the rest one word later")
+        val e0 = engine(base)                                                                  // the strip's three next words before a letter is typed
+        fun next(p: String?, p2: String?, w: String): Boolean { var hit = false; e0.suggest("", p, p2, 3) { hit = it.words.any { x -> x.equals(w, ignoreCase = true) } }; return hit }
+        println("R60 the word meant is among the strip's three next words: %.2f -> %.2f of 100".format(100.0 * its.indices.count { next(old[it].first, old[it].second, its[it].word) } / its.size, 100.0 * its.count { next(it.prev, it.prev2, it.word) } / its.size))
         for ((hi, h) in hands.withIndex()) {
             val keys = R65HandLab.keysOf(base, h)
             fun run(new: Boolean) = over(keys, its) { e, i, it -> val (xs, ys) = R65HandLab.lay(it.xs, it.ys, base, h, Random(7919L * hi + i)); var r: GlideResult? = null

@@ -38,7 +38,7 @@ object Suggester {
     /** A typed word this improbable (ln) is not trusted as "known" on its own: a one-slip fix that is far more likely may replace it (still needs the usual margin; Backspace puts it back). Words the person typed twice or more are theirs. */
     const val DEEP_TAIL = -16f
 
-    private class Cand(val text: String, val lower: String, var score: Float, val fix: Boolean, val bonus: Float)
+    private class Cand(val text: String, val lower: String, var score: Float, var fix: Boolean, var bonus: Float)
 
     /** [fixesOnly]: only the typo fixes of the word, not the longer words that start with it (what [Alternatives] asks for a word that is already complete). */
     fun suggest(main: BinaryLexicon, personal: PersonalModel?, keys: GlideKeys?, typed: String, prev: String?, prev2: String?, limit: Int = 3, fixesOnly: Boolean = false): Suggestions {
@@ -54,7 +54,7 @@ object Suggester {
             val l = text.lowercase()
             val old = found[l]
             if (old == null) found[l] = Cand(text, l, score, fix, bonus)
-            else if (score > old.score) { old.score = score }
+            else if (score > old.score) { old.score = score; old.fix = old.fix || fix; old.bonus = maxOf(old.bonus, bonus) }      // (R69: the marks go with the better score: a learned fix lost them to an earlier offer of the same word)
         }
 
         // 1. completions: the most common words that start with the letters typed (a short list is enough: the person's own words are added below)
