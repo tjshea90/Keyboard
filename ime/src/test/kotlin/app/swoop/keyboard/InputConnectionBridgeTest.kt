@@ -127,6 +127,8 @@ class InputConnectionBridgeTest {
         assertEquals(FieldKind.TEXT, kind(InputType.TYPE_CLASS_TEXT).kind)
         assertTrue(kind(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS).noSuggestions)
         assertTrue(kind(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_FILTER).noSuggestions)
+        assertTrue(kind(InputType.TYPE_NULL).noSuggestions); assertFalse(kind(InputType.TYPE_NULL).composingAllowed)   // R69: a box with no input type gets its letters at once
+        assertFalse(kind(InputType.TYPE_CLASS_TEXT).noSuggestions); assertTrue(kind(InputType.TYPE_CLASS_TEXT).composingAllowed)
     }
 
     @Test fun learningAndActionFlagsAreCarriedOver() {

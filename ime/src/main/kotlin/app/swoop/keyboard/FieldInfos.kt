@@ -28,7 +28,7 @@ object FieldInfos {
                     else FieldKind.TEXT
             }
             InputType.TYPE_CLASS_DATETIME -> FieldKind.NUMBER           // dates and times are digits and a few marks: no words to guess, no learning, the number pad (R23d)
-            else -> FieldKind.TEXT
+            else -> { if (cls == 0) noSuggestions = true; FieldKind.TEXT }   // R69: no input type (terminals, some games): plain keys, so no word is held back as composing
         }
         // R23d: a field for numbers only gets a number pad, a PIN or number password too (it stays a password for everything else: nothing learned, the copy shown as dots)
         val pad = when (cls) { InputType.TYPE_CLASS_NUMBER -> Pad.NUMBER; InputType.TYPE_CLASS_PHONE -> Pad.PHONE; InputType.TYPE_CLASS_DATETIME -> Pad.DATETIME; else -> Pad.NONE }
