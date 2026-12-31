@@ -27,8 +27,8 @@ class R69ControllerTest {
         val ed = FakeEditor("")
         var bomb = false; var open = 0
         val c = InputController(object : EditorBridge by ed {
-            override fun beginBatch() { open++; ed.beginBatch() }
-            override fun endBatch() { open--; ed.endBatch() }
+            override fun beginBatch(): Boolean { open++; return ed.beginBatch() }
+            override fun endBatch(): Boolean { open--; return ed.endBatch() }
             override fun deleteSurrounding(before: Int, after: Int): Boolean { if (bomb) throw IllegalStateException("the app"); return ed.deleteSurrounding(before, after) }
         })
         c.startInput(FieldInfo(initialSelStart = 0, initialSelEnd = 0))
@@ -88,11 +88,11 @@ class R69ControllerTest {
     // F27
     @Test fun theUnfinishedWordOfASentMessageIsHandedOverOnce() {
         val r = Rig(""); r.typeAll("see you soon")
-        r.ed.replaceByApp("", 0); r.sync()
+        r.ed.appSetText(""); r.sync()
         val l = r.c.takeLostWord(); assertNotNull(l); assertEquals("soon", l!!.word); assertEquals("you", l.prev); assertEquals("see", l.prev2); assertNull("once", r.c.takeLostWord())
-        val f = Rig(""); f.typeAll("see you soon "); f.ed.replaceByApp("", 0); f.sync(); assertNull("a finished word was learned already", f.c.takeLostWord())
-        val m = Rig(""); m.typeAll("see you soon"); m.ed.replaceByApp("something else", 3); m.sync(); assertNull("the box is not empty", m.c.takeLostWord())
-        val p = Rig(""); p.act { paste("pasted") }; p.ed.replaceByApp("", 0); p.sync(); assertNull("a pasted word", p.c.takeLostWord())
+        val f = Rig(""); f.typeAll("see you soon "); f.ed.appSetText(""); f.sync(); assertNull("a finished word was learned already", f.c.takeLostWord())
+        val m = Rig(""); m.typeAll("see you soon"); m.ed.appSetText("something else"); m.sync(); assertNull("the box is not empty", m.c.takeLostWord())
+        val p = Rig(""); p.act { paste("pasted") }; p.ed.appSetText(""); p.sync(); assertNull("a pasted word", p.c.takeLostWord())
         assertFalse(r.c.before.isNotEmpty())
     }
 }

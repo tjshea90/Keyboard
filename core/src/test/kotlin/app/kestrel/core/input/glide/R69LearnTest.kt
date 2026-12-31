@@ -60,7 +60,7 @@ class R69LearnTest {
 
     // F27
     @Test fun theLastWordOfASentMessageIsLearned() {
-        fun sent(e: Env, text: String): PersonalModel { e.type(text); e.rig.ed.replaceByApp("", 0); e.rig.sync(); e.rig.c.takeLostWord()?.let { e.learner.boxEmptied(it) }; e.learner.settle(); return e.model() }
+        fun sent(e: Env, text: String): PersonalModel { e.type(text); e.rig.ed.appSetText(""); e.rig.sync(); e.rig.c.takeLostWord()?.let { e.learner.boxEmptied(it) }; e.learner.settle(); return e.model() }
         val m = sent(Env(), "see you soon"); assertEquals(1f, m.weightOf("soon"), 0.01f); assertTrue(m.pairProb("you", "soon") > 0f)
         assertEquals("a word nobody knows", 0f, sent(Env(), "see you sooon").weightOf("sooon"), 0f)
         assertEquals("a search box", 0f, sent(Env(kind = FieldKind.SEARCH), "see you soon").weightOf("soon"), 0f)
@@ -76,7 +76,7 @@ class R69LearnTest {
         val site = learned("see example.com/page"); assertEquals(1f, site.weightOf("see"), 0.01f); for (w in listOf("example", "com", "page")) assertEquals(w, 0f, site.weightOf(w), 0f)
         val url = learned("https://example.com", FieldKind.OMNIBOX); for (w in listOf("https", "example", "com")) assertEquals(w, 0f, url.weightOf(w), 0f)
         val search = learned("weather there", FieldKind.OMNIBOX); assertEquals("a typed search is learned", 1f, search.weightOf("weather"), 0.01f); assertEquals(1f, search.weightOf("there"), 0.01f)
-        assertTrue("but an address box holds no sentences", search.startWords(null).isEmpty())
+        assertTrue("but an address box holds no sentences", search.startWords(5).isEmpty())
         val key = Env(FieldKind.OMNIBOX); key.type("example"); key.key(Key.Ch(".com")); assertEquals("the .com key", 0f, key.model().weightOf("example"), 0f)
         val end = learned("hello. there"); assertEquals("a full stop ends an ordinary word", 1f, end.weightOf("hello"), 0.01f); assertEquals(1f, end.weightOf("there"), 0.01f)
     }
@@ -141,7 +141,7 @@ class R69LearnTest {
     @Test fun aShapeNetworkThatThrowsLeavesTheDecodersWords() {
         val g = GlideTyping({ list }, Executor { it.run() }, loadShape = { ByteArray(3) }, loadShapeDecoder = { ByteArray(3) })
         g.shapeModel = true; g.prepare(keys, null, null)
-        val p = GestureSim(keys, java.util.Random(4)).path("hello", SimNoise.STEADY)!!
+        val p = GestureSim(keys, java.util.Random(4)).path("hello", SimNoise.CALM)!!
         var r: GlideResult? = null; g.decode(p.xs, p.ys, p.xs.size, null, null, FloatArray(p.xs.size) { it * 15f }) { r = it }
         assertEquals("hello", r!!.candidates.first().text)
     }
