@@ -3,8 +3,9 @@
 #
 # Building an APK proves it compiles. It does NOT prove it is installable over the installed copy: that depends entirely on the signing
 # certificate, and a wrong one gives a perfectly valid APK that Android refuses as an update (the owner would have to uninstall first and
-# lose what the keyboard learned unless they exported it). For a KEYBOARD the certificate is also the only thing that stops a malicious APK
-# from silently replacing it, so the certificate is checked on the ARTIFACT, not just on the keystore that went in.
+# lose what the keyboard learned unless they exported it). So the certificate is checked on the ARTIFACT, not just on the keystore that went
+# in. The pin makes sure every release can update the installed keyboard. The key is public, so it does NOT prove who built an APK: install
+# Swoop only from this repo's Releases.
 # The pin is signing/CERT_SHA256 (the certificate of the PUBLIC dev key in signing/dev/).
 #
 #   bash tools/verify-apk.sh [path/to.apk]            full check (release APK, certificate pinned)
