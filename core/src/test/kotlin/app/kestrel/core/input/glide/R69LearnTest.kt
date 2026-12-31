@@ -95,7 +95,7 @@ class R69LearnTest {
     }
 
     @Test fun ownWordsSurviveAnExportWhole() {
-        val own = UserWords(1400); fun name(i: Int) = "zor" + ('a' + i % 26) + "x" + ('a' + i / 26 % 26) + "q" + ('a' + i / 676)
+        val own = UserWords(1400); fun name(i: Int) = "zo" + ('a' + i % 26) + "kem" + ('a' + i / 26 % 26) + "iq" + ('a' + i / 676)
         for (i in 0 until 1400) own.add(name(i), 1 + i % 20)
         assertEquals(1400, own.size)
         val file = LearnedExport.write(PersonalModel().also { it.add(null, "hello", 2f, null) }, null, own)

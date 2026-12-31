@@ -24,16 +24,16 @@ class R69ControllerTest {
 
     // F2
     @Test fun erasingAGlidedWordClosesItsBatchEvenWhenTheAppThrows() {
-        val ed = FakeEditor("")
+        val ed = FakeEditor("so ")
         var bomb = false; var open = 0
         val c = InputController(object : EditorBridge by ed {
             override fun beginBatch(): Boolean { open++; return ed.beginBatch() }
             override fun endBatch(): Boolean { open--; return ed.endBatch() }
             override fun deleteSurrounding(before: Int, after: Int): Boolean { if (bomb) throw IllegalStateException("the app"); return ed.deleteSurrounding(before, after) }
         })
-        c.startInput(FieldInfo(initialSelStart = 0, initialSelEnd = 0))
-        c.commitGlide("hello"); assertEquals("hello ", ed.text)
-        c.backspace(); assertEquals("", ed.text); assertEquals(0, open)
+        c.startInput(FieldInfo(initialSelStart = 3, initialSelEnd = 3))
+        c.commitGlide("hello"); assertEquals("so hello ", ed.text)
+        c.backspace(); assertEquals("so ", ed.text); assertEquals(0, open)
         c.commitGlide("hello"); bomb = true
         try { c.backspace(); throw AssertionError("the app's error should come through") } catch (e: IllegalStateException) { }
         assertEquals("a batch is open now", 1, open)
