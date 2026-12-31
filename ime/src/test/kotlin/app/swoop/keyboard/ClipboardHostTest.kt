@@ -158,7 +158,7 @@ class ClipboardHostTest {
 
     @Test fun aDeletedCardStaysDeletedAndTheNewestCopyGrowsOld() {
         // R66: the keyboard looks at the clipboard every time it opens, and each time the same copy was added again
-        val h = host(); copy("a street"); assertTrue(h.capture()); h.store.remove("a street"); h.save()
+        val h = host(); copy("a street"); assertTrue(h.capture()); h.store.remove("a street"); h.save(); idleDisk()          // (R69: the stamp is written behind the list, so the disk is waited for before the process "ends")
         assertFalse("the keyboard opens again: the same copy is no news", h.capture()); assertTrue(h.store.isEmpty)
         val again = reopened(); assertFalse("nor after the keyboard's process ended", again.capture()); assertTrue(again.store.isEmpty)
         assertEquals("the strip still offers it while it is fresh", "a street", again.latest!!.text)
