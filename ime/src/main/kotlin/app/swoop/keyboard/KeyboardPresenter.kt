@@ -707,10 +707,14 @@ class KeyboardPresenter(
     /** R55: how many glides have ended: a live guess carries the number it was asked under and is dropped when a glide ended since (it belonged to that one, not to the glide now on the glass). */
     private var glidesEnded = 0
 
+    /** R69: the word being tapped when the last glide began, when the strip held an automatic fix for it. */
+    private var fixHeld: String? = null
+
     override fun onGlideMove(xs: FloatArray, ys: FloatArray, count: Int) {
         if (!glideOn) return
         dismissClip()
         userMoved = false; editWord = null
+        latest?.let { fixHeld = if (it.autoCorrect != null) it.typed else null }              // (R69: asked when the glide's word goes in: a tapped word the strip had a fix for is probably a slip)
         suggestSeq++; latest = null                                                        // a glide began: no tap suggestion may land on the strip now
         val (p2, p1) = session.context()
         val no = glidesEnded
@@ -741,7 +745,7 @@ class KeyboardPresenter(
             if (step.cancelled) return@Runnable                                                                       // the field changed or the answer took too long: nothing is put in now
             step.action = {
                 if (controller.composing != null) noFixFor = null                                                   // (R62 review: the glide ends the word being tapped, so a fix taken back on it no longer blocks later words)
-                val tapped = if (practice || res.candidates.isEmpty()) null else learner.beforeGlide(fixWaiting = latest?.let { it.autoCorrect != null && it.typed == controller.composing } == true)       // R69: the word tapped before this glide
+                val tapped = if (practice || res.candidates.isEmpty()) null else learner.beforeGlide(fixWaiting = fixHeld != null && fixHeld == controller.composing)       // R69: the word tapped before this glide
                 session.onDecoded(res, p1, p2); view?.setShift(controller.shift)
                 if (controller.lastGlide != null) { tapped?.let { learner.glideEnded(it) }; translateTyped() }
                 if (controller.lastGlide != null) view?.armEraseReach()                                             // R58: the next tap low on L or K may be a thumb that reached for erase
