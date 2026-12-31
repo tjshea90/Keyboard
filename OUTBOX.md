@@ -2121,3 +2121,61 @@
 ## 2026-12-31T00:55:28Z
 > Every fix now has its commit. GitHub is building, and I'll carry on when the run ends.
 <!-- sha:975f1a543a06 -->
+
+## 2026-12-31T01:09:55Z
+> The new Swoop version, 0.7.0-alpha43, is released, and **the keyboard was switching by itself because of a bug in Swoop**. Holding the space bar for about half a second jumped straight to the next keyboard and stayed there, so a resting thumb was enough to land you in LinkMeter's.
+>
+> Holding the space bar now opens Android's keyboard list, and nothing changes until you pick one. I can't prove this caused every case you saw. The code also had places where one error could close the whole keyboard; those are now contained.
+>
+> Install it from here:
+>
+> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha43
+>
+> ## What was built
+>
+> | Item | Result | In plain words |
+> |---|---|---|
+> | W1 | BUILT (d9191c86, 13fbc5a4, bf1b3c06, cd98a958) | Your wish about the keyboard crashing or not showing up. |
+> | W2 | BUILT (d9191c86) | Your wish about it switching to LinkMeter's keyboard. |
+> | F1 | BUILT (d9191c86) | Holding the space bar opens the keyboard list instead of switching. |
+> | F2 | BUILT (d9191c86, 13fbc5a4) | An error in one key press or screen event costs only that event, and later keys still work. |
+> | F3 | BUILT (bf1b3c06) | If opening in a text box fails, nothing from the previous box stays switched on. |
+> | F4 | BUILT (cd98a958) | Copied text isn't fetched again at every opening, and copied files are never opened. |
+> | F5 | BUILT (d9191c86) | Serious errors in background work, such as running out of memory, no longer close the keyboard. |
+> | F6 | BUILT (361f9c34) | A resize or move that gets cut off no longer swallows your next touch. |
+> | F7 | BUILT (13fbc5a4) | Typing history you clear stays cleared. |
+> | F8 | BUILT (bf5450a8) | Reset also deletes the typing check list. |
+> | F9 | BUILT (13fbc5a4) | Removing a word like "don't" now really removes it. |
+> | F10 | BUILT (13fbc5a4) | In Spanish, an adjective before the noun now matches it ("una nueva computadora"). |
+> | F11 | BUILT (13fbc5a4) | Words with an apostrophe are handled properly in boxes without suggestions. |
+> | F12 | BUILT (2837545e) | The training screen finishes saving before it closes. |
+> | F13 | BUILT (25e8417e) | The clipboard title bar no longer reacts to the wrong touch. |
+> | F14 | BUILT (13fbc5a4) | The typing check screen shows the right numbers. |
+> | F15 | BUILT (13fbc5a4) | Settings no longer reads your learned words twice when it opens. |
+> | F16 | BUILT (d9191c86) | Diagnostics records when the globe key or keyboard list was used, and which keyboard was chosen when Swoop ended. |
+> | F17 | BUILT (30acc2d7) | A leftover counter that did nothing is gone. |
+> | F18 | BUILT (49102be7, 5ae3bc32) | Outdated notes about the signing key are corrected. |
+>
+> Nothing was skipped or left as a first slice, and no screens were redesigned or reworded.
+>
+> **Translation:** I changed two things there, the adjective fix and the error handling. It still contacts the same two services, and the app needs no new permissions.
+>
+> ## The second check
+> - **Wrong:** none.
+> - **Risky:** none.
+> - **Actually real:** none.
+> - **Overall:
+> [... 832 characters omitted ...]
+> g the code, and found nothing that should slow it down.
+>
+> ## Branches and release
+> - **Start:** `claude/speed-profile` at 2fb2cf14.
+> - **End:** `claude/speed-profile` at 377cd82a. The app itself was built from 838fc247; only release notes were added after that.
+> - **Release:** `swoop-v0.7.0-alpha43`. The GitHub release run (52874383827) finished successfully.
+> - **Default branch:** `ccr-c57dc9d3-149psl` does not hold this release, and I didn't move it.
+>
+> ## What you can do
+> - If you don't use LinkMeter's keyboard, switch it off in Android's keyboard list.
+> - Leave Swoop out of any cleaner or battery-saver app. When Android 10 force-stops a keyboard, it picks another one by itself, and Swoop can't prevent that.
+> - If it happens again, go to Settings → Help → Diagnostics → Copy **before** pressing clear, and send me the text. It should help show whether Swoop crashed, was shut down or was switched.
+<!-- sha:de5e037e17a1 -->
