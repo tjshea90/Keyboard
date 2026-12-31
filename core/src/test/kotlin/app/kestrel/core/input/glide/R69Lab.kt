@@ -73,6 +73,29 @@ class R69Lab {
         }
     }
 
+    /**
+     * F23: the first word of a sentence for a person whose sentence starts are known, the same strokes in every version of the app: (1) somebody who wrote one half of [EvalCorpus], tried on the starts of the other half (made-up
+     * strokes); (2) the same person starting sentences like quite other people (the real swipes of first words): what the learned starts cost when they do not fit.
+     */
+    @Test fun starts() {
+        on(); val pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors()); val firsts = lab.items().filter { it.prev == null }
+        for ((hi, h) in hands.withIndex()) {
+            val keys = R65HandLab.keysOf(base, h)
+            val rs = (0 until 8).map { u -> pool.submit(Callable {
+                val e = engine(keys); val all = EvalCorpus.sentences.shuffled(Random(500L + u)); val known = all.take(all.size / 2)
+                for (se in known) for ((i, w) in se.withIndex()) { e.learn(se.getOrNull(i - 1), w, 1f, se.getOrNull(i - 2)); if (i == 0) e.learnStart(w) }
+                var n = 0; var ok = 0; var m = 0; var ok2 = 0
+                val sim = GestureSim(base, Random(31L * u + 5)); val rnd = Random(900L + u)
+                for (se in all.drop(all.size / 2)) { val w = se[0]; if (GlideLetters.keyOf(w).toSet().size < 2) continue
+                    for (k in 0 until 3) { val p = sim.path(w, SimNoise.aim(6f)) ?: continue; val (xs, ys) = R65HandLab.lay(p.xs, p.ys, base, h, rnd); val ts = FloatArray(xs.size); for (j in 1 until ts.size) ts[j] = ts[j - 1] + (Math.hypot((xs[j] - xs[j - 1]).toDouble(), (ys[j] - ys[j - 1]).toDouble()).toFloat() / 0.5f).coerceAtLeast(4f)
+                        e.decode(xs, ys, xs.size, null, null, ts, sentenceStart = true) { r -> n++; if (r.candidates.firstOrNull()?.let { String(GlideLetters.keyOf(it.text)) == String(GlideLetters.keyOf(w)) } == true) ok++ } } }
+                for ((i, it) in firsts.withIndex()) { if (i % 8 != u) continue; val (xs, ys) = R65HandLab.lay(it.xs, it.ys, base, h, Random(7919L * hi + i)); e.decode(xs, ys, xs.size, null, null, it.ts, sentenceStart = true) { r -> m++; if (hit(r.candidates.firstOrNull(), it)) ok2++ } }
+                intArrayOf(n, ok, m, ok2) }) }.map { it.get() }
+            println("R60 ${h.name} | his own way to begin: %.2f of %d   begins like others (real swipes): %.2f of %d".format(100.0 * rs.sumOf { it[1] } / rs.sumOf { it[0] }, rs.sumOf { it[0] }, 100.0 * rs.sumOf { it[3] } / rs.sumOf { it[2] }, rs.sumOf { it[2] }))
+        }
+        pool.shutdown()
+    }
+
     /** F25: where the right word gets lost: how often it is among the first 5, 12, 40, 80, 120, 200 and 400 of the search, and what a wider pool for the network is worth (arm A) or another gate (arm D). */
     @Test fun lost() {
         on(); val its = lab.items(); val lex = GlideEval.loadLexicon()
