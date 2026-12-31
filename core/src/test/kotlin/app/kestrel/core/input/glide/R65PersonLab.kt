@@ -28,8 +28,8 @@ class R65PersonLab {
 
     class Task(val word: String, val before: List<String>, val follows: Boolean, val draw: (Random) -> Triple<FloatArray, FloatArray, FloatArray>)
 
-    class Score { var n = 0; var ok = 0; var top3 = 0; var never = 0; var late = 0; var now = 0; var ms = 0L
-        fun add(o: Score) { n += o.n; ok += o.ok; top3 += o.top3; never += o.never; late += o.late; now += o.now } }
+    class Score { var n = 0; var ok = 0; var top3 = 0; var never = 0; var late = 0; var now = 0; var ms = 0L; var starts = 0; var startsOk = 0
+        fun add(o: Score) { n += o.n; ok += o.ok; top3 += o.top3; never += o.never; late += o.late; now += o.now; starts += o.starts; startsOk += o.startsOk } }
 
     private fun ln(w: String): Float { val id = lex.idOf(w.lowercase()); return if (id < 0) -25f else lex.logProb(id) }
     private fun same(f: String, meant: String): Boolean { val a = f.lowercase(); return a == meant || (String(GlideLetters.keyOf(a)) == String(GlideLetters.keyOf(meant)) && ln(a) >= ln(meant) - 1f) }
@@ -53,21 +53,24 @@ class R65PersonLab {
         }
         fun key(k: Key) { clock += 180; s.beforeKey(k); learner.beforeKey(k); when (k) { Key.Backspace -> rig.c.backspace(); is Key.Ch -> rig.c.type(k.text); else -> {} }; rig.sync(); s.afterKey(k); learner.afterKey() }
         fun type(t: String) { for (c in t) key(Key.Ch(c.toString())) }
+        /** Whether the last glide began a sentence. */
+        var atStart = false
         fun lastWord() = rig.text.trimEnd().substringAfterLast(' ').substringAfterLast('\n').lowercase()
 
         fun glide(t: Task): String? {
             clock += 900
             val (xs, ys, ts) = t.draw(rnd); val (p2, p1) = s.context()
             s.glideLifted(); var res: GlideResult? = null
-            engine.decode(xs, ys, xs.size, p1, p2, ts) { res = it }
+            engine.decode(xs, ys, xs.size, p1, p2, ts, sentenceStart = STARTS && s.atSentenceStart(p1)) { res = it }
+            if (STARTS && s.atSentenceStart(p1)) atStart = true
             s.onDecoded(res!!, p1, p2); rig.sync()
             return if (res!!.candidates.isEmpty()) null else lastWord()
         }
 
         /** Glides [t]'s word until it stands or the person gives up; false: a wrong word stands and nobody saw it. */
         fun write(t: Task, sc: Score?, careful: Boolean = false): Boolean {
-            var f = glide(t)
-            if (sc != null) { sc.n++; if (f != null && same(f, t.word)) sc.ok++; if (strip.take(3).any { same(it, t.word) } || (f != null && same(f, t.word))) sc.top3++ }
+            atStart = false; var f = glide(t)
+            if (sc != null) { sc.n++; if (f != null && same(f, t.word)) sc.ok++; if (atStart) { sc.starts++; if (f != null && same(f, t.word)) sc.startsOk++ }; if (strip.take(3).any { same(it, t.word) } || (f != null && same(f, t.word))) sc.top3++ }
             var tries = 0
             while (f == null || !same(f, t.word)) {
                 if (!careful && tries == 0 && f != null) {
@@ -132,7 +135,7 @@ class R65PersonLab {
         val jobs = arms(first, pick).map { a -> a to streams.mapIndexed { i, st -> pool.submit(Callable { val p = Person(keys, a, 100L + i); val sc = p.run(st, st.size / 2); sc to p.engine.stats.line() }) } }
         for ((a, fs) in jobs) {
             val sum = Score(); var line = ""; for (f in fs) { val (sc, l) = f.get(); sum.add(sc); line = l }
-            println("R60 $title | %-46s first %.2f%%  in three %.2f%%  (n %d; seen at once %d, later %d, never %d)  %s".format(a.name, 100.0 * sum.ok / sum.n, 100.0 * sum.top3 / sum.n, sum.n, sum.now, sum.late, sum.never, Regex("learned weights[^;]*").find(line)?.value ?: ""))
+            println("R60 $title | %-46s first %.2f%%  in three %.2f%%  (n %d; seen at once %d, later %d, never %d)%s  %s".format(a.name, 100.0 * sum.ok / sum.n, 100.0 * sum.top3 / sum.n, sum.n, sum.now, sum.late, sum.never, if (sum.starts > 0) "  sentence starts %.2f%% of %d".format(100.0 * sum.startsOk / sum.starts, sum.starts) else "", Regex("learned weights[^;]*").find(line)?.value ?: ""))
         }
         pool.shutdown()
     }

@@ -1,0 +1,93 @@
+package app.kestrel.core.input.glide
+
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.io.File
+import java.util.Random
+import java.util.concurrent.Callable
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+
+/**
+ * R69 (owner 2026-12-31: "Investigate if the keyboard glide typing word prediction can be improved"): the number checks of the audit's prediction items, on the real FUTO swipes of [R65HandLab]. REAL_SWIPES=1 R60=1; the
+ * swipes are fetched into build/ and never committed. The whole engine as it ships (language model, shape network, guard), nothing learned.
+ */
+class R69Lab {
+    private val base = GlideEval.keysFor()
+    private val lab = R65HandLab()
+    private val lexBytes by lazy { File("../ime/src/main/assets/glide/en.klx").readBytes() }
+    private val enc by lazy { File("../ime/src/main/assets/glide/futo_encoder.bin").readBytes() }
+    private val decW by lazy { File("../ime/src/main/assets/glide/futo_decoder.bin").readBytes() }
+    private fun on() = assumeTrue("set REAL_SWIPES=1 R60=1", System.getenv("REAL_SWIPES") == "1" && System.getenv("R60") == "1")
+    private fun engine(keys: GlideKeys) = GlideTyping({ lexBytes }, Executor { it.run() }, previewExecutor = Executor { it.run() }, loadShape = { enc }, loadShapeDecoder = { decW }, loadContext = { File("../ime/src/main/assets/glide/en.klm").inputStream().buffered(1 shl 16) }, contextMinFree = 0L, gangOf = { null }).also { it.shapeModel = true; it.prepare(keys, null, null); check(it.ready) }
+    private val hands = listOf(R65HandLab.HANDS[0], R65HandLab.HANDS[2])
+    private fun hit(c: GlideCandidate?, it: RealSwipeEval.Item) = c != null && String(GlideLetters.keyOf(c.text)) == it.key
+
+    /** Runs [f] over [its] on this machine's cores, each with an engine of its own. */
+    private fun <R> over(keys: GlideKeys, its: List<RealSwipeEval.Item>, f: (GlideTyping, Int, RealSwipeEval.Item) -> R): List<R> {
+        val pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors()); val es = ThreadLocal.withInitial { engine(keys) }
+        try { return its.indices.map { i -> pool.submit(Callable { f(es.get(), i, its[i]) }) }.map { it.get() } } finally { pool.shutdown() }
+    }
+
+    /** F22: the swipes whose word before, or the one before that, ends in a comma or semicolon: as the keyboard read them until R69 (that word and what is before it: not there) and as it reads them now. */
+    @Test fun commas() {
+        on(); val ev = RealSwipeEval(); val lex = GlideEval.loadLexicon(); val its = ArrayList<RealSwipeEval.Item>(); val old = ArrayList<Pair<String?, String?>>()
+        for ((slice, url, off) in listOf(Triple("dev", RealSwipe.DEV_URL, 0L), Triple("dev2", RealSwipe.DEV_URL, 100L), Triple("test", RealSwipe.DEV_URL.replace("dev.jsonl", "test.jsonl"), 0L), Triple("dev3", RealSwipe.DEV_URL, 200L), Triple("dev4", RealSwipe.DEV_URL, 300L))) {
+            val f = File("build/r46-$slice.jsonl"); if (!f.exists()) println("R60 fetched " + RealSwipe.fetch(url, 12_000_000L, f, off * 1_000_000L) + " bytes for slice $slice")
+            val sw = RealSwipe.read(f); val fit = ev.calibrate(sw)
+            for (s in sw) {
+                val t = s.sentence.split(' '); val i = s.wordIdx; if (i < 1 || i > t.size) continue
+                val c1 = t[i - 1].endsWith(",") || t[i - 1].endsWith(";"); val c2 = i >= 2 && (t[i - 2].endsWith(",") || t[i - 2].endsWith(";"))
+                if (!c1 && !c2) continue
+                val it = ev.items(listOf(s), fit).firstOrNull() ?: continue
+                if (it.prev == null || it.ts.size < 4) continue
+                its.add(it); old.add(if (c1) null to null else it.prev to null)
+            }
+        }
+        println("R60 R69 commas: ${its.size} swipes, ${old.count { it.first == null }} right behind the comma; the rest one word later")
+        for ((hi, h) in hands.withIndex()) {
+            val keys = R65HandLab.keysOf(base, h)
+            fun run(new: Boolean) = over(keys, its) { e, i, it -> val (xs, ys) = R65HandLab.lay(it.xs, it.ys, base, h, Random(7919L * hi + i)); var r: GlideResult? = null
+                e.decode(xs, ys, xs.size, if (new) it.prev else old[i].first, if (new) it.prev2 else old[i].second, it.ts) { r = it }; val c = r!!.candidates; (if (hit(c.firstOrNull(), it)) 1 else 0) to (if (c.take(3).any { x -> hit(x, it) }) 1 else 0) }
+            val a = run(false); val b = run(true)
+            fun line(l: String, ix: List<Int>) = println("R60 ${h.name} | %-28s n %d  first %.2f -> %.2f  in three %.2f -> %.2f  (better %d, worse %d)".format(l, ix.size, 100.0 * ix.sumOf { a[it].first } / ix.size, 100.0 * ix.sumOf { b[it].first } / ix.size, 100.0 * ix.sumOf { a[it].second } / ix.size, 100.0 * ix.sumOf { b[it].second } / ix.size, ix.count { b[it].first > a[it].first }, ix.count { b[it].first < a[it].first }))
+            line("all", its.indices.toList()); line("right behind the comma", its.indices.filter { old[it].first == null }); line("one word later", its.indices.filter { old[it].first != null })
+        }
+    }
+
+    /** F24: how often the last live guess (the path up to 97 %, and the whole of it) is the word that is then written; the final words themselves are summed up in a digest that must not change. */
+    @Test fun guess() {
+        on(); val its = lab.items().filterIndexed { i, _ -> i % 2 == 0 }
+        for ((hi, h) in hands.withIndex()) {
+            val keys = R65HandLab.keysOf(base, h)
+            val rs = over(keys, its) { e, i, it -> val (xs, ys) = R65HandLab.lay(it.xs, it.ys, base, h, Random(7919L * hi + i))
+                fun live(n: Int): GlideResult? { var r: GlideResult? = null; e.preview(xs, ys, n, it.prev, it.prev2) { r = it }; return r }
+                val p97 = live(Math.max(3, xs.size * 97 / 100)); val p100 = live(xs.size); var r: GlideResult? = null; e.decode(xs, ys, xs.size, it.prev, it.prev2, it.ts) { r = it }
+                val f = r!!.candidates.firstOrNull()?.text
+                arrayOf(p97?.candidates?.firstOrNull()?.text == f, p100?.candidates?.firstOrNull()?.text == f, hit(p100?.candidates?.firstOrNull(), it), hit(r!!.candidates.firstOrNull(), it), r!!.candidates.joinToString { it.text }.hashCode()) }
+            fun pc(k: Int) = 100.0 * rs.count { it[k] == true } / rs.size
+            println("R60 ${h.name} | n ${rs.size}  live guess at 97 %% = the final word %.2f  whole path %.2f | live guess right %.2f  final right %.2f | digest %d".format(pc(0), pc(1), pc(2), pc(3), rs.fold(17) { a, x -> 31 * a + (x[4] as Int) }))
+        }
+    }
+
+    /** F25: where the right word gets lost: how often it is among the first 5, 12, 40, 80, 120, 200 and 400 of the search, and what a wider pool for the network is worth (arm A) or another gate (arm D). */
+    @Test fun lost() {
+        on(); val its = lab.items(); val lex = GlideEval.loadLexicon()
+        val pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors())
+        for ((hi, h) in R65HandLab.HANDS.withIndex()) {
+            val keys = R65HandLab.keysOf(base, h); val left = keys.cx.min() - keys.keyW / 2f; val topY = keys.cy.min() - keys.keyH / 2f; val ww = keys.cx.max() + keys.keyW / 2f - left; val hh = keys.cy.max() + keys.keyH / 2f - topY
+            val kk = FloatArray(52); for (k in 0 until 26) { kk[2 * k] = (keys.cx[k] - left) / ww; kk[2 * k + 1] = (keys.cy[k] - topY) / hh }
+            val stacks = ThreadLocal.withInitial { FutoStack.load(enc, decW) }; val decs = ThreadLocal.withInitial { GlideDecoder(keys, GlideParams.forPitchDp(keys.pitchDp)) }
+            val rows = its.indices.map { i -> pool.submit(Callable { val it = its[i]; val (xs, ys) = R65HandLab.lay(it.xs, it.ys, base, h, Random(7919L * hi + i)); val n = xs.size
+                val em = FutoNet.trajectoryOf(FloatArray(n) { (xs[it] - left) / ww }, FloatArray(n) { (ys[it] - topY) / hh }, it.ts, n)?.let { tr -> stacks.get().emissions(tr, kk, 26).copyOf() }
+                val cs = decs.get().decode(xs, ys, n, listOf<GlideLexicon>(lex), it.prev, 400, it.prev2)
+                val w = cs.map { c -> c.text.lowercase().filter { l -> l in 'a'..'z' }.map { l -> l - 'a' }.toIntArray() }
+                R65HandLab.Row(FloatArray(cs.size) { cs[it].score }, FloatArray(cs.size) { cs[it].prior }, decs.get().lastLm, IntArray(cs.size) { w[it].size }, FloatArray(cs.size) { k -> if (em == null || w[k].isEmpty()) -300f else Ctc.logP(em, 26, w[k], 32) }, BooleanArray(cs.size) { k -> hit(cs[k], it) }, lex.logProb(it.lexId) > -8.5f, lex.logProb(it.lexId), FloatArray(cs.size) { k -> val id = lex.idOf(cs[k].text.lowercase()); if (id < 0) -25f else lex.logProb(id) })
+            }) }.map { it.get() }
+            println("R60 ${h.name} | n ${rows.size}, meant word among the first " + intArrayOf(5, 12, 40, 80, 120, 200, 400).joinToString("  ") { k -> "%d: %.2f".format(k, 100.0 * rows.count { r -> (0 until minOf(k, r.hit.size)).any { r.hit[it] } } / rows.size) })
+            for (k in intArrayOf(40, 80, 120)) println("R60 ${h.name} |   pool %3d gate 3.5  %s".format(k, lab.evalPool(rows, k, 2f, 3.5f)))
+            for (g in floatArrayOf(2.5f, 3f, 4f, 4.5f, 5f)) println("R60 ${h.name} |   pool  40 gate %.1f  %s".format(g, lab.evalPool(rows, 40, 2f, g)))
+        }
+        pool.shutdown()
+    }
+}

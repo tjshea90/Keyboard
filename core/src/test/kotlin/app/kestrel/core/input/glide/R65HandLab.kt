@@ -136,7 +136,7 @@ class R65HandLab {
     }
 
     /** As [eval], over the first [pool] words only; adds how often a common word came out as a much rarer one (the owner's "ave for and"). */
-    private fun evalPool(rs: List<Row>, pool: Int, w: Float, gate: Float): String {
+    internal fun evalPool(rs: List<Row>, pool: Int, w: Float, gate: Float): String {
         var n = 0; var a1 = 0; var a3 = 0; var en = 0; var e1 = 0; var roc = 0; var asked = 0
         for (r in rs) {
             n++; if (r.everyday) en++
