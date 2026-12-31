@@ -72,7 +72,8 @@ class KeyboardFlowTest {
     @Test fun theImportSaysItIsDoneOnlyWhenTheWordsAreOnTheDisk() {          // R69: the hand-over screen used to close first
         Engine.resetForTest(); clean()
         val text = LearnedExport.write(PersonalModel().also { it.add(null, "world", 4f, null) }, null, UserWords(800))
-        fun run(t: String): String { var n = 0; var then = ""; KeyboardFlow(app).importNow(t) { n++; then = saved() }
+        val flow = KeyboardFlow(Robolectric.buildActivity(android.app.Activity::class.java).setup().get(), Engine.glide(app), object : KeyboardFlow.Host { override fun say(message: String) {}; override fun ask(title: String, message: String, yes: String, no: String, result: (Boolean) -> Unit) { result(true) } })
+        fun run(t: String): String { var n = 0; var then = ""; flow.importNow(t) { n++; then = saved() }
             val end = System.currentTimeMillis() + 10_000; while (n == 0 && System.currentTimeMillis() < end) { Thread.sleep(10); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
             Thread.sleep(50); org.robolectric.shadows.ShadowLooper.idleMainLooper(); assertEquals("once", 1, n); return then }
         assertTrue(run(text).contains("world"))

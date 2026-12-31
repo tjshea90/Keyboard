@@ -219,7 +219,6 @@ class ClipboardHostTest {
     }
 
     // ---- R69: the stamp of the newest copy is written behind the list it belongs to; what has aged out leaves the file
-    private fun marks() = app.getSharedPreferences("clip_marks_probe", 0)
     @Test fun aCopyWhoseSaveFailedIsTakenAgainAfterARestart() {
         val h = host(); saved.delete(); val wall = File(app.filesDir, "clipboard.txt.tmp"); wall.delete(); wall.mkdirs(); File(wall, "x").writeText("x")          // nothing can be written there
         copy("not saved"); assertTrue(h.capture()); idleDisk(); assertFalse(saved.exists())
@@ -233,7 +232,7 @@ class ClipboardHostTest {
     @Test fun aCopyPastItsHourLeavesTheFileWhenTheKeyboardHides() {
         val h = host(); copy("one hour only"); h.capture(); until("saved") { saved.isFile && saved.readText().contains("one hour only") }; idleDisk()
         val at = saved.lastModified(); h.tidy(); idleDisk(); assertEquals("nothing to do: nothing written", at, saved.lastModified())
-        offset = 30L * 24 * 60 * 60 * 1000; h.latestFresh(CLIP_CHIP_TTL_MS); h.ensureLoaded(); h.store.expire(System.currentTimeMillis() + offset); h.tidy()
+        offset = 30L * 24 * 60 * 60 * 1000; h.store.items(); h.tidy()
         until("gone from the file") { !saved.exists() || !saved.readText().contains("one hour only") }
     }
 }
