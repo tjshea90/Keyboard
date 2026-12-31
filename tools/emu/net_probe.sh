@@ -53,7 +53,8 @@ background_probe(){   # $1 = label. Counts finished probes instead of trusting a
   tail -n +$((L+1)) "$OUT/probe-$1.full" > "$OUT/probe-$1.log"
   echo "---- scenario $1 (probe lines of this run: $(grep -c 'SwoopProbe' "$OUT/probe-$1.log"))"; grep -E 'connect IPv4|answer|done:|FAIL' "$OUT/probe-$1.log" | grep -v 'connect IPv6' | cut -c1-200 | head -8
   local E; E="$(grep -oE 'E(PERM|ACCES|CONNREFUSED|CONNRESET|NETUNREACH|HOSTUNREACH)' "$OUT/probe-$1.log" | grep -v NETUNREACH | sort | uniq -c | tr '\n' ' ')"
-  if grep -qE ': answer .*became' "$OUT/probe-$1.log"; then   # R69: not the verdict: with an Android limit on, it warns about the limit even when the answer arrived echo "SCENARIO $1: works" | tee -a "$OUT/scenarios.txt"; else echo "SCENARIO $1: BLOCKED, errno seen: ${E:-none (UnknownHost / timeout)}" | tee -a "$OUT/scenarios.txt"; fi
+  # R69: "works" is an answer line, not the verdict: with an Android limit on, the verdict warns about the limit even when the answer arrived
+  if grep -qE ': answer .*became' "$OUT/probe-$1.log"; then echo "SCENARIO $1: works" | tee -a "$OUT/scenarios.txt"; else echo "SCENARIO $1: BLOCKED, errno seen: ${E:-none (UnknownHost / timeout)}" | tee -a "$OUT/scenarios.txt"; fi
 }
 reset_all(){
   adb shell dumpsys battery reset >/dev/null 2>&1 || true
