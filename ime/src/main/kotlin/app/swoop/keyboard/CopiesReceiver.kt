@@ -17,7 +17,7 @@ class CopiesReceiver : BroadcastReceiver() {
         val action = intent.action
         if (action != ERASE && action != LOOK) return
         @Suppress("DEPRECATION")
-        val from = try { intent.getParcelableExtra<PendingIntent>(FROM)?.creatorPackage } catch (_: RuntimeException) { null }       // (whatever a stranger packed in there)
+        val from = try { intent.getParcelableExtra<PendingIntent>(FROM)?.creatorPackage } catch (_: Throwable) { null }       // (whatever a stranger packed in there, a list too long for the memory included)
         if (from != OPTIMIZED) return
         val result = goAsync()
         val answer = { any: Boolean -> result.resultCode = if (any) SOME else NONE; result.finish() }

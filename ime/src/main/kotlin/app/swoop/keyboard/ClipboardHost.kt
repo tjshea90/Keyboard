@@ -93,7 +93,7 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
     fun eraseAll(done: (Boolean) -> Unit) {
         forgetNewest(); pending.clear(); loaded = true; store.clearAll()
         Io.exec {
-            val gone = try { listOf(File(file.parentFile, file.name + ".tmp"), file).map { it.delete() || !it.exists() }.all { it } } catch (_: Exception) { false }
+            val gone = try { listOf(File(file.parentFile, file.name + ".tmp"), file).map { it.delete() || !it.exists() }.all { it } } catch (_: Throwable) { false }
             Io.ui { done(gone) }
         }
     }
@@ -103,7 +103,7 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
         if (latest != null || pending.isNotEmpty() || (loaded && !store.isEmpty)) { answer(true); return }
         if (loaded) { answer(false); return }
         Io.exec {
-            val any = try { ClipboardStore(now).run { load(if (file.isFile) file.readText() else null); !isEmpty } } catch (_: Exception) { true }
+            val any = try { ClipboardStore(now).run { load(if (file.isFile) file.readText() else null); !isEmpty } } catch (_: Throwable) { true }              // (an answer always comes: Android ends an app whose receiver never does)
             Io.ui { answer(any) }
         }
     }
@@ -131,7 +131,7 @@ class ClipboardHost(private val context: Context, private val now: () -> Long = 
             val item = clip.getItemAt(0)
             if (item.text == null && item.uri?.scheme?.lowercase() in FILE_SCHEMES) { forgetNewest(); return false }
             val text = (item.text ?: item.coerceToText(context))?.toString() ?: return false
-            if (text.isBlank()) return false
+            if (text.isBlank()) { forgetNewest(); return false }                               // (some apps empty the clipboard that way)
             val stamp = stampOf(clip.description)                                              // (the clip's own: it may have changed since the look above)
             latestStamp = stamp
             latest = ClipItem(text, copyTime(stamp), false); latestSensitive = sensitive

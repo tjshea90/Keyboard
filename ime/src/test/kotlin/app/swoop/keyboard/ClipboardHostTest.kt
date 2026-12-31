@@ -176,6 +176,9 @@ class ClipboardHostTest {
     }
 
     @Test fun blankCopiesAreIgnored() { val h = host(); copy("   "); h.capture(); assertNull(h.latestFresh(CLIP_CHIP_TTL_MS)) }
+    @Test fun anAppThatEmptiesTheClipboardWithAnEmptyTextTakesTheLastCopyOffTheStripAndNothingElse() {
+        for (empty in listOf("", " ")) { val h = host(); copy("p4ss then gone"); h.capture(); assertNotNull(h.latestFresh(CLIP_CHIP_TTL_MS)); copy(empty); assertFalse(h.capture()); assertNull(h.latestFresh(CLIP_CHIP_TTL_MS)); assertEquals("the list stays", 1, h.store.size) }
+    }
 
     // ---- R67: the keyboard opens without fetching a copy it already has, and never opens a copied file
     /** Replaces the text behind the same time stamp: whoever still sees the old text did not fetch the clip again. */
