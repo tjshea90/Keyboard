@@ -260,4 +260,19 @@ class WordAroundTest {
         r.ed.userInsert("XX"); // the app changed the text without the keyboard hearing yet
         assertFalse(r.c.replaceWordAround("there")); r.sync(); assertTrue(r.text.contains("XX"))
     }
+
+    @Test fun afterAnErrorInTheMiddleOfAnEditTheBatchIsClosedAndTypingGoesOn() {          // R67
+        var open = 0; var fail = false
+        val real = FakeEditor("hello ", 6, true)
+        val c = InputController(object : EditorBridge by real {
+            override fun beginBatch(): Boolean { open++; return real.beginBatch() }
+            override fun endBatch(): Boolean { open--; return real.endBatch() }
+            override fun deleteSurrounding(before: Int, after: Int): Boolean { if (fail) throw OutOfMemoryError("x"); return real.deleteSurrounding(before, after) }
+        })
+        c.startInput(FieldInfo(initialSelStart = 6, initialSelEnd = 6))
+        fail = true; var threw = false
+        try { c.doubleSpace(); c.deleteWord() } catch (e: OutOfMemoryError) { threw = true }
+        assertTrue(threw); fail = false; c.recover(); assertEquals("no batch is left open", 0, open)
+        c.type("a"); c.type("b"); assertTrue(real.text, real.text.trimEnd().endsWith("ab")); assertEquals(0, open)
+    }
 }

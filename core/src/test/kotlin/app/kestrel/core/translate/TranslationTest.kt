@@ -248,4 +248,20 @@ class TranslationTest {
         assertEquals("papa", Translation.like("patata", "papa"))
         assertNotEquals("PAPA", Translation.like("P", "papa"))
     }
+
+    @Test fun anAdjectiveBeforeTheNounTurnsWithIt() {          // R67: "una nueva nevera" became "una nueva refrigerador"
+        assertEquals("un nuevo refrigerador", mx("una nueva nevera"))
+        assertEquals("del viejo refrigerador", mx("de la vieja nevera"))
+        assertEquals("al viejo refrigerador", mx("a la vieja nevera"))
+        assertEquals("mi nuevo refrigerador", mx("mi nueva nevera"))
+        assertEquals("un buen refrigerador", mx("una buena nevera"))
+        assertEquals("Un mal pastel", mx("Una mala tarta"))
+        assertEquals("los nuevos lentes negros", mx("las nuevas gafas negras"))
+        assertEquals("los buenos pasteles", mx("las buenas tartas"))
+        assertEquals("la nueva computadora est\u00e1 rota", mx("el nuevo ordenador est\u00e1 roto"))
+        assertEquals("una buena computadora", mx("un buen ordenador"))
+        assertEquals("de la vieja computadora", mx("del viejo ordenador"))
+        assertEquals("su mala computadora", mx("su mal ordenador"))
+        assertEquals("no determiner: as before", "nueva refrigerador", mx("nueva nevera"))
+    }
 }

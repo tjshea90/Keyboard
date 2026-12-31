@@ -136,4 +136,17 @@ class TypingCheckScreenTest {
         assertEquals(0, l.size); assertTrue(Settings(app).typingCheck); assertFalse(l.isClosed)
         assertNotNull(find(a.window.decorView, "Nothing here yet"))
     }
+
+    @Test fun theFirstNumbersShownAreTheSavedOnesAndNothingBigIsLoadedForThem() {          // R67
+        fresh(); prefs().edit().putBoolean(Prefs.TYPING_CHECK, true).commit()
+        file.writeText(TypingLog().also { it.record("don't", How.TAP, Kind.TAP_KNOWN); it.record("the", How.TAP, Kind.TAP_KNOWN) }.serialize())
+        File(app.filesDir, "user_dictionary.txt").writeText("SWOOP-DICTIONARY 1\n-don't\n")
+        val host = Engine.host(app)
+        val gate = java.util.concurrent.CountDownLatch(1); Io.exec { gate.await() }                      // the disk is slow: the screen is up before the saved list is in
+        val a = Robolectric.buildActivity(TypingCheckActivity::class.java).setup().get(); ShadowLooper.idleMainLooper()
+        assertNull("no wrong number meanwhile", find(a.window.decorView, "0 words")); gate.countDown()
+        waitFor("the saved words") { find(a.window.decorView, "2 words saved") != null }
+        waitFor("the removed word is crossed out") { find(a.window.decorView, "don't")!!.paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG != 0 }
+        assertFalse("the word list was not loaded", host.engine.ready); assertNull(app.kestrel.core.input.glide.GlideTyping::class.java.getDeclaredField("main").apply { isAccessible = true }.get(host.engine))
+    }
 }

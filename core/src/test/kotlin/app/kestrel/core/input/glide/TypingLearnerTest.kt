@@ -16,9 +16,9 @@ class TypingLearnerTest {
     private val keys = GlideEval.keysFor(564f, 160f)
     private var clock = 1_000L
 
-    private inner class Env(kind: FieldKind = FieldKind.TEXT, noLearn: Boolean = false, text: String = "", caps: Int = 0) {
+    private inner class Env(kind: FieldKind = FieldKind.TEXT, noLearn: Boolean = false, text: String = "", caps: Int = 0, noSuggestions: Boolean = false) {
         val saved = ArrayList<String>()
-        val rig = Rig(text, kind = kind, noLearn = noLearn, caps = caps)
+        val rig = Rig(text, kind = kind, noLearn = noLearn, caps = caps, noSuggestions = noSuggestions)
         val engine = GlideTyping({
             LexiconFile.build(listOf("hello" to 500_000L, "hellp" to 10L, "help" to 400_000L, "world" to 800_000L, "the" to 9_000_000L, "there" to 700_000L, "teh" to 1L, "zzfiller" to 500_000_000_000L).map { LexiconFile.Entry(it.first, it.second) }, emptyList())
         }, Executor { it.run() }, savePersonal = { saved.add(it) })
@@ -174,5 +174,13 @@ class TypingLearnerTest {
         val e = Env(); e.type("world hello "); e.rig.ed.userMove(0); e.rig.sync(); e.type("hello "); e.rig.ed.userMove(18); e.rig.sync(); repeat(2) { e.key(Key.Backspace) }
         assertEquals("both were typed and only the erased one could go: ${e.model().weightOf("hello")}", 2f, e.model().weightOf("hello"), 1.01f)
         assertTrue(e.model().weightOf("hello") >= 1f)
+    }
+
+    @Test fun inABoxWithoutSuggestionsAWordWithAnApostropheOrADigitIsNoBrokenPiece() {          // R67: "don't" taught "don"
+        val e = Env(noSuggestions = true); e.type("don't "); var m = e.model()
+        assertEquals(1f, m.weightOf("don't"), 0.01f); assertEquals(0f, m.weightOf("don"), 0f)
+        val q = Env(noSuggestions = true); q.type("'hello world "); m = q.model(); assertEquals(1f, m.weightOf("hello"), 0.01f); assertEquals(1f, m.weightOf("world"), 0.01f)
+        val d = Env(noSuggestions = true); d.type("help2 "); assertEquals("a code is no word", 0f, d.model().weightOf("help"), 0f)
+        val n = Env(); n.type("don't "); assertEquals("an ordinary box as before", 1f, n.model().weightOf("don't"), 0.01f)
     }
 }
