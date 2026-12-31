@@ -59,20 +59,21 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
     // touch
     private var downX = 0f; private var downY = 0f; private var lastY = 0f
     private var scrolling = false; private var pressedCard = -1; private var pressedPin = false; private var pressedHeader = 0
+    private var pressedText: String? = null      // R69: the text of the pressed card: its place may hold another copy by the time the finger lifts
     private var longFired = false
-    private val longPress = Runnable { val i = pressedCard; if (i in cards.indices && !scrolling) { longFired = true; menuFor = cards[i].item.text; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); invalidate() } }
+    private val longPress = Runnable { val i = pressedCard; if (i in cards.indices && !scrolling && cards[i].item.text == pressedText) { longFired = true; menuFor = cards[i].item.text; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); invalidate() } }
 
     init { isClickable = true; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; visibility = GONE }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) { setMeasuredDimension(keys.measuredWidth, keys.measuredHeight) }
 
     fun open() { scroll = 0f; menuFor = null; laidW = -1; visibility = VISIBLE; invalidate() }
-    fun close() { visibility = GONE; menuFor = null; handler.removeCallbacks(longPress) }
+    fun close() { visibility = GONE; menuFor = null; pressedText = null; handler.removeCallbacks(longPress) }
     val isOpen: Boolean get() = visibility == VISIBLE
     /** The list changed behind the panel's back (something was copied while it is open). */
     fun refresh() { laidW = -1; invalidate() }
     /** R68: the copies were erased: no card stays, not even until the next frame. */
-    fun forget() { cards = emptyList(); menuFor = null; pressedCard = -1; refresh() }
+    fun forget() { cards = emptyList(); menuFor = null; pressedCard = -1; pressedText = null; refresh() }
 
     // ---- geometry
     private fun headerH() = dp(44f)
@@ -115,13 +116,13 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
         c.drawColor(keys.backgroundColor)
         layoutCards()
         val r = dp(8f)
-        // the cards (clipped below the header)
+        // the cards (clipped below the header). R69: their layouts share [tp], so its size is put back before each (an open menu leaves it at 15)
         c.save(); c.clipRect(0f, headerH(), width.toFloat(), height.toFloat()); c.translate(0f, -scroll)
         for (card in cards) {
             val pinned = card.item.pinned
             fill.color = keys.colKey; c.drawRoundRect(card.rect, r, r, fill)
             if (pinned) { line.strokeWidth = dp(1.4f); line.color = keys.colAccent; c.drawRoundRect(card.rect, r, r, line) }
-            c.save(); c.translate(card.rect.left + dp(12f), card.rect.top + dp(8f)); tp.color = keys.colText; card.layout.draw(c); c.restore()
+            c.save(); c.translate(card.rect.left + dp(12f), card.rect.top + dp(8f)); tp.color = keys.colText; tp.textSize = dp(14f); tp.typeface = Typeface.DEFAULT; card.layout.draw(c); c.restore()
             drawPin(c, pinBox(card, pinRect), pinned)
             if (menuFor == card.item.text) drawMenu(c, card)
         }
@@ -206,8 +207,10 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
                 downX = e.x; downY = e.y; lastY = e.y; scrolling = false; longFired = false; pressedPin = false
                 pressedHeader = if (e.y < headerH()) (if (backBox().contains(e.x, e.y)) 1 else if (historyOn && store?.isEmpty == false && clearBox().contains(e.x, e.y)) 2 else 3) else 0
                 pressedCard = if (pressedHeader == 0) cardAt(e.x, e.y) else -1
+                pressedText = null
                 if (pressedCard >= 0) {
                     val card = cards[pressedCard]
+                    pressedText = card.item.text
                     if (menuFor == null) {
                         pressedPin = pinBox(card).contains(e.x, e.y + scroll)
                         if (!pressedPin) handler.postDelayed(longPress, LONG_MS)
@@ -224,9 +227,9 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
                 handler.removeCallbacks(longPress)
                 if (scrolling || longFired) { /* a scroll, or the long press opened the menu */ }
                 else release(e.x, e.y)
-                scrolling = false; pressedCard = -1; pressedHeader = 0
+                scrolling = false; pressedCard = -1; pressedText = null; pressedHeader = 0
             }
-            MotionEvent.ACTION_CANCEL -> { handler.removeCallbacks(longPress); scrolling = false; pressedCard = -1; pressedHeader = 0 }
+            MotionEvent.ACTION_CANCEL -> { handler.removeCallbacks(longPress); scrolling = false; pressedCard = -1; pressedText = null; pressedHeader = 0 }
         }
         return true
     }
@@ -248,7 +251,7 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
             return
         }
         val i = cardAt(x, y)
-        if (i < 0 || i != pressedCard) return
+        if (i < 0 || i != pressedCard || cards[i].item.text != pressedText) return
         val card = cards[i]
         if (pressedPin) { st?.pin(card.item.text, !card.item.pinned); refresh(); host?.clipChanged() }
         else host?.clipPaste(card.item.text)

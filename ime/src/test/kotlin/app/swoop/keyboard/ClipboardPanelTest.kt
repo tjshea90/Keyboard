@@ -49,6 +49,13 @@ class ClipboardPanelTest {
         hold(p, at); touch(p, MotionEvent.ACTION_DOWN, at.first, at.second); s.clearAll(); p.forget(); touch(p, MotionEvent.ACTION_UP, at.first, at.second)
         assertEquals(0, p.cardCountForTest()); assertEquals(emptyList<String>(), c.pasted); tap(p, at); assertEquals(emptyList<String>(), c.pasted)
     }
+    @Test fun aCopyMadeWhileAFingerIsDownNeverChangesWhatIsPasted() {          // R69: the pressed card was remembered by its place
+        val (p, s, c) = panel("first", "second"); val at = p.cardCenterForTest(0)!!
+        val b = android.graphics.Bitmap.createBitmap(p.width, p.height, android.graphics.Bitmap.Config.ARGB_8888)
+        touch(p, MotionEvent.ACTION_DOWN, at.first, at.second); s.add("third"); p.refresh(); p.draw(android.graphics.Canvas(b)); touch(p, MotionEvent.ACTION_UP, at.first, at.second)
+        assertEquals(emptyList<String>(), c.pasted)
+        tap(p, at); assertEquals(listOf("third"), c.pasted)
+    }
     @Test fun theBackButtonLeaves() { val (p, _, c) = panel("x"); tap(p, p.backCenterForTest()); assertEquals(1, c.closed) }
     @Test fun thePinKeepsAnItemAndSortsItFirstAndSurvivesClearAll() {
         val (p, s, c) = panel("a", "b", "c")
