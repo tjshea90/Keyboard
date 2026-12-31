@@ -12,6 +12,7 @@ import android.os.Bundle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -27,6 +28,8 @@ class CopiesReceiverTest {
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private val saved get() = java.io.File(app.filesDir, "clipboard.txt")
     private val cm get() = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+
+    @Before fun noKeyboardOfAnEarlierTest() { KeysService.running = null }
 
     private fun until(what: String, ok: () -> Boolean) {
         val end = System.currentTimeMillis() + 5_000
@@ -79,6 +82,7 @@ class CopiesReceiverTest {
         cm.clearPrimaryClip()
         assertEquals(CopiesReceiver.NONE, send(CopiesReceiver.ERASE))
         assertTrue(root.clipboard.store!!.isEmpty); assertFalse(saved.exists()); assertEquals(CopiesReceiver.NONE, send(CopiesReceiver.LOOK))
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))                    // (the test clock stands still by itself, and a copy with the same time stamp is the same copy)
         cm.setPrimaryClip(ClipData.newPlainText("t", "a new copy")); shadowOf(android.os.Looper.getMainLooper()).idle()
         assertEquals("the keyboard goes on as before", listOf("a new copy"), root.clipboard.store!!.items.map { it.text })
         c.destroy()

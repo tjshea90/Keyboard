@@ -209,7 +209,7 @@ class KeysService : InputMethodService() {
 
     /** R68: for [CopiesReceiver]. The keyboard that runs holds the copies in memory; without one there is only the file. UI thread, like everything here. */
     companion object {
-        private var running: KeysService? = null
+        internal var running: KeysService? = null
         fun eraseCopies(c: android.content.Context, done: (Boolean) -> Unit) { running?.eraseCopies(done) ?: ClipboardHost(c.applicationContext).eraseAll(done) }
         fun holdsCopies(c: android.content.Context, answer: (Boolean) -> Unit) = (running?.clips ?: ClipboardHost(c.applicationContext)).holdsAny(answer)
     }
