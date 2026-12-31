@@ -48,10 +48,12 @@ docs/ research/ TASKS.md CHECKPOINT.md BUILDLOG.md INBOX.md OUTBOX.md .checkpoin
 See `CHECKPOINT.md` (latest card) and `TASKS.md` (done boxes with proof). `BUILDLOG.md` lists the published releases (newest: Swoop 0.5.x, the photo layout; its layout facts and the choices made are in `docs/LAYOUT.md`, the Kestrel browser link in `docs/KESTREL-LINK.md`). The emulator smoke test (`.github/workflows/emu-smoke.yml`, api 29 and 36) is the proof of what really runs on Android: read its screenshots (artifact `emu-smoke-<api>`, fetch with `python3 -I /home/user/Browser/tools/emu/fetch_artifact.py <url> <empty folder>`).
 
 <!-- R68 -->
-### R68 IN PROGRESS (owner request 2026-12-31): the Optimized app empties this keyboard's copies too. Branch `claude/swoop-copies-erase`, from `claude/speed-profile` b77ae161 (alpha43)
-- **Read first:** `research/R68-erase-copies.md` (findings, design, tests), TASKS.md R68 (boxes). The other half is repo `tjshea90/Optimizer`, branch `claude/clipboard-swoop`, `docs/CLIPBOARD.md` and `HANDOFF.md` there.
-- **Where it stands and the exact next step:** `CHECKPOINT.md`.
-- **Resume:** check out this branch, read the three files above, go on with the first open box. The release goes out from `claude/speed-profile` as always (fast-forward it to this branch first).
+### R68 DONE, released (run 53027748498, 2026-12-31): swoop-v0.7.0-alpha44 (code 55), built on `claude/swoop-copies-erase`, released from `claude/speed-profile`
+- **The owner's words:** "make it delete and clear swoop clipboard also ... Delete all the clipboard, even the last item so nothing can paste" (TASKS.md R68). One press in his app Optimized (1.2 or newer) now erases every copy here, the pinned ones too. The keyboard's own "Clear all" keeps pinned ones, as before.
+- **How:** `CopiesReceiver` (exported, no filter, hears only Optimized) -> `KeysService.eraseCopies` -> `ClipboardHost.eraseAll`, `ClipboardPanel.forget`, `KeyboardPresenter.copiesErased`; it answers by the broadcast's result code. Also: a copy that is gone from Android's clipboard is no longer offered on the strip (`ClipboardHost.capture` -> `forgetNewest`); the list stays then.
+- **Design, tests, numbers against alpha43 (nothing slower or heavier), review:** `research/R68-erase-copies.md`. The other half: repo `tjshea90/Optimizer`, `docs/CLIPBOARD.md`.
+- **Not tested on a device (the owner's tablet):** all of it.
+- **The next release builds on `claude/speed-profile`.** The default branch does not hold it (the owner's call).
 <!-- /R68 -->
 <!-- R67 -->
 ### R67 (AI Hub work order 2026-12-31): swoop-v0.7.0-alpha43 (code 54), built on `claude/aihub-keyboard-audit-piip0d`, released from `claude/speed-profile`

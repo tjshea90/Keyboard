@@ -484,5 +484,5 @@ Owner (via Claude Duet), his words: "The keyboard app swoop is significantly les
 - [x] R68-1 made to happen on an Android 10 emulator with Optimized 1.1 and alpha43: Android's clipboard is empty, everything of ours is still there (strip, panel, file) - lab run 29 of tjshea90/Optimizer, research/R68-erase-copies.md
 - [x] R68-2 the Optimized app can ask this keyboard to erase every copy (memory, file, pinned ones, the box on the strip) and gets a true answer; nobody else can; an ordinary copy or a password manager emptying Android's clipboard never wipes the history
 - [x] R68-3 the strip no longer offers a copy that is gone from Android's clipboard (lab run 30 of tjshea90/Optimizer; unit tests)
-- [ ] R68-4 fresh review, every finding checked in the code before any fix
-- [ ] R68-5 release check against alpha43 (start, typing, memory, battery), release, record
+- [x] R68-4 fresh review, every finding checked in the code before any fix (tjshea90/Optimizer docs/REVIEW_1.2.md; nothing serious; three small repairs here)
+- [x] R68-5 release check against alpha43 (start, typing, memory, battery), release, record: swoop-v0.7.0-alpha44, run 53027748498; numbers in research/R68-erase-copies.md

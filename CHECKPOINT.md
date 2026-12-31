@@ -1,21 +1,24 @@
-# CHECKPOINT 2448 — read me first, then TASKS.md
+# CHECKPOINT 2450 — read me first, then TASKS.md
 
-**Written:** 2026-12-31T19:45:26Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
-**Branch:** `claude/swoop-copies-erase` · **builds on:** `6c8ba018` (this checkpoint is the commit after it)
+**Written:** 2026-12-31T20:02:18Z · **tests:** all 1 fast checks green (gradle suite: see ship.sh)
+**Branch:** `claude/swoop-copies-erase` · **builds on:** `7bbba315` (this checkpoint is the commit after it)
 
 ## Just done
-R68 release check against alpha43 written: nothing slower or heavier
+R68 DONE: swoop-v0.7.0-alpha44 released and recorded, the published APK checked (certificate, version, SHA-256)
 
 ## Do this next
-R68-5: fast-forward claude/speed-profile to this commit, dispatch android.yml full_build=true there, then tools/record-release.sh swoop-v0.7.0-alpha44
+nothing open here. Optimized 1.2 (tjshea90/Optimizer) is released right after it
 
 *(resuming? CLAUDE.md's "FIRST ACTION OF EVERY SESSION" says how; the briefing is tools/resume.sh. Do that first, or autosave may stay off all session.)*
 
 ## Uncommitted right now
+     M HANDOFF.md
+     M TASKS.md
      M research/R68-erase-copies.md
 
 ## Last ten checkpoints
 ```
+  ec5a241c ckpt 2448: R68 release check against alpha43 written: nothing slower or heavier
   6c8ba018 ckpt 2447: R68-4 done: unit suites, lint and both emulator smoke runs green on 888b0927
   888b0927 ckpt 2446: R68-4: fresh review done (tjshea90/Optimizer branch claude/clipboard-review,
   c82b93fc ckpt 2445: R68-2 and R68-3 proven in the lab (run 30); notes
@@ -25,5 +28,4 @@ R68-5: fast-forward claude/speed-profile to this commit, dispatch android.yml fu
   09930d9e ckpt 2441: R68 started: branch claude/swoop-copies-erase from claude/speed-profile b77a
   377cd82a ckpt 1978: swoop-v0.7.0-alpha43 (code 54) released from claude/speed-profile, run 52874
   838fc247 ckpt 1977: gated swoop-v0.7.0-alpha43 (ime code 54) and pushed it: handoff self-test, u
-  4e716ce6 ckpt 1976: R67 checked: both emulator runs green, boxes ticked, release check written i
 ```

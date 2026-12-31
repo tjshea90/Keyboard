@@ -45,3 +45,7 @@ Memory goes up in one run and down in the other; both together: 0.5 MB more, whi
 Typing, gliding, the panel and the strip: the code of `core` and `input` is untouched, the smoke test (typing, glide, symbols, floating, night mode, keyboard list) is green on Android 10 and 16.
 Nothing new runs by itself: no service, timer, wake lock or listener; the receiver is woken only by an order from Optimized.
 Not tested: the owner's tablet; his phone (he uses Swoop on the tablet only).
+
+## Released
+swoop-v0.7.0-alpha44 (code 55), run 53027748498, 2026-12-31. The published APK was downloaded and checked: SHA-256 as listed on the release, versionCode 55, certificate = `signing/CERT_SHA256`.
+Optimized 1.2 puts a blank clip (`application/x-nothing`, an empty text) on Android's clipboard instead of "no clip", because Brave and old web pages would go on pasting what they remember. Here that is a blank copy: the strip forgets the newest one, the list does not take it.
