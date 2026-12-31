@@ -217,4 +217,23 @@ class ClipboardHostTest {
         stamp++; cm.setPrimaryClip(ClipData("link", arrayOf("text/plain"), ClipData.Item("the words", null, android.net.Uri.parse("content://some.app/x"))))
         assertTrue("text that comes with a file is still text", h.capture()); assertEquals("the words", h.latest!!.text); assertEquals(0, opened.get())
     }
+
+    // ---- R69: the stamp of the newest copy is written behind the list it belongs to; what has aged out leaves the file
+    private fun marks() = app.getSharedPreferences("clip_marks_probe", 0)
+    @Test fun aCopyWhoseSaveFailedIsTakenAgainAfterARestart() {
+        val h = host(); saved.delete(); val wall = File(app.filesDir, "clipboard.txt.tmp"); wall.delete(); wall.mkdirs(); File(wall, "x").writeText("x")          // nothing can be written there
+        copy("not saved"); assertTrue(h.capture()); idleDisk(); assertFalse(saved.exists())
+        wall.deleteRecursively()
+        val again = reopened(); assertTrue("the copy is still new to it", again.capture()); assertEquals("not saved", again.store.items().first().text)
+        until("saved now") { saved.isFile && saved.readText().contains("not saved") }; idleDisk()
+        assertFalse("and known after the next start", reopened().capture())
+    }
+    private fun idleDisk() { val done = java.util.concurrent.CountDownLatch(1); Io.exec { done.countDown() }; done.await(5, java.util.concurrent.TimeUnit.SECONDS) }
+
+    @Test fun aCopyPastItsHourLeavesTheFileWhenTheKeyboardHides() {
+        val h = host(); copy("one hour only"); h.capture(); until("saved") { saved.isFile && saved.readText().contains("one hour only") }; idleDisk()
+        val at = saved.lastModified(); h.tidy(); idleDisk(); assertEquals("nothing to do: nothing written", at, saved.lastModified())
+        offset = 30L * 24 * 60 * 60 * 1000; h.latestFresh(CLIP_CHIP_TTL_MS); h.ensureLoaded(); h.store.expire(System.currentTimeMillis() + offset); h.tidy()
+        until("gone from the file") { !saved.exists() || !saved.readText().contains("one hour only") }
+    }
 }

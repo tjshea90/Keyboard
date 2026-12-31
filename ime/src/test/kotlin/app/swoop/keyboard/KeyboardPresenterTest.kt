@@ -1409,4 +1409,45 @@ class KeyboardPresenterTest {
         load.invoke(p); disk(); assertEquals(false, emojiState(p, "emojiLoading")); assertNull(emojiState(p, "emojiMap"))
         fail = false; load.invoke(p); disk(); assertNotNull(emojiState(p, "emojiMap")); Engine.resetForTest()
     }
+
+    // ---- R69 (the audit of 2026-12-31)
+    private fun pass(ms: Long) = org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(ms))
+
+    @Test fun twoTapsOnShiftFarApartAreNoDoubleTapAlsoWhenTheyWaitedBehindAGlide() {
+        val g = Gate(); val r = Rig(engineExec = g)
+        g.hold = true; r.glide("hello"); r.presenter.onKey(Key.Shift); pass(1_500); r.presenter.onKey(Key.Shift); g.release()
+        r.tapLetter("w"); r.tapLetter("o"); assertEquals("shift on and off again, not locked", "hello wo", r.text)
+        val g2 = Gate(); val q = Rig(engineExec = g2)
+        g2.hold = true; q.glide("hello"); q.presenter.onKey(Key.Shift); pass(100); q.presenter.onKey(Key.Shift); pass(1_500); g2.release()
+        q.tapLetter("w"); q.tapLetter("o"); assertEquals("a real double tap locks, however late it is handled", "hello WO", q.text)
+    }
+
+    @Test fun aTappedWordBeforeAGlideIsLearnedByTheRealKeyboard() {
+        val r = Rig(); for (c in "zorblax") r.tapLetter(c.toString()); r.glide("hello")
+        assertEquals("zorblax hello ", r.text)
+        assertTrue(r.memory().lines().any { it.startsWith("w zorblax 1") })
+        val off = Rig(extra = { it.putBoolean(Prefs.LEARN, false) }); for (c in "zorblax") off.tapLetter(c.toString()); off.glide("hello"); assertFalse(off.memory().contains("zorblax"))
+    }
+
+    @Test fun theLastWordOfAMessageSentWithTheAppsButtonIsLearnedButNeverInAPrivateOne() {
+        fun send(r: Rig): String { for (w in listOf("hello", "world")) { if (r.text.isNotEmpty()) r.tap("space"); for (c in w) r.tapLetter(c.toString()) }; r.et.setText(""); r.report(); return r.memory() }
+        val m = send(Rig()); assertTrue(m, m.lines().any { it.startsWith("w world 1") }); assertTrue(m.lines().any { it.startsWith("w hello 1") })
+        assertFalse(send(Rig(imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)).contains("world"))
+        assertFalse(send(Rig(inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)).contains("world"))
+    }
+
+    @Test fun typingKeepsTranslatingOnAndAfterTheQuietTimeItGoesOffWithAWord() {
+        val r = Rig(); val msgs = ArrayList<String>(); r.presenter.onTranslateMessage = { msgs.add(it) }; r.presenter.startInput(boxInfo())
+        val quiet = app.kestrel.core.translate.TranslateFlow.IDLE_OFF_MS
+        tool(r); assertTrue(r.view.translateOn); msgs.clear()
+        repeat(3) { pass(quiet - 10_000); r.tapLetter("a"); assertTrue("he is typing", r.view.translateOn) }
+        pass(quiet + 1_000); r.tapLetter("a")
+        assertFalse(r.view.translateOn); assertEquals(app.getString(R.string.translate_off), msgs.last())
+        val n = msgs.size; r.tapLetter("a"); assertEquals("said once", n, msgs.size)
+    }
+
+    @Test fun theNewestGlideIsLearnedWhenTheKeyboardIsHidden() {
+        val r = Rig(); r.glide("hello"); r.presenter.saveLearned()
+        val f = File(app.filesDir, "glide_personal.txt"); assertTrue(f.isFile && f.readText().lines().any { it.startsWith("w hello ") })
+    }
 }

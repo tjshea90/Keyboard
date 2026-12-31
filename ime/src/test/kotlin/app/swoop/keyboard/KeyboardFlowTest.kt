@@ -68,4 +68,14 @@ class KeyboardFlowTest {
     }
 
     @Test fun theExportFileNameCarriesTheDate() { assertEquals("Swoop keyboard learning 1970-01-01.txt", KeyboardFlow.fileName(0L)) }
+
+    @Test fun theImportSaysItIsDoneOnlyWhenTheWordsAreOnTheDisk() {          // R69: the hand-over screen used to close first
+        Engine.resetForTest(); clean()
+        val text = LearnedExport.write(PersonalModel().also { it.add(null, "world", 4f, null) }, null, UserWords(800))
+        fun run(t: String): String { var n = 0; var then = ""; KeyboardFlow(app).importNow(t) { n++; then = saved() }
+            val end = System.currentTimeMillis() + 10_000; while (n == 0 && System.currentTimeMillis() < end) { Thread.sleep(10); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
+            Thread.sleep(50); org.robolectric.shadows.ShadowLooper.idleMainLooper(); assertEquals("once", 1, n); return then }
+        assertTrue(run(text).contains("world"))
+        run("this is not an export")
+    }
 }
