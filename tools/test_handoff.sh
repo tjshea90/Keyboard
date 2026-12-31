@@ -13,27 +13,44 @@ check(){ if eval "$2" >/dev/null 2>&1; then ok; else bad "$1"; fi; }
 unset CLAUDE_PROJECT_DIR SWOOP_ALLOW_MAIN
 
 # ---------------------------------------------------------------- workflow minute rules (the owner's rule on all repos: minutes are scarce)
+# R69: the whole push: block is read (branches after tags used to pass), and so are the short forms `on: push` / `on: [push]`.
+tags_only_push(){ python3 -I - "$1" <<'PY'
+import sys, re
+lines = [l for l in open(sys.argv[1]).read().splitlines() if l.strip() and not l.lstrip().startswith('#')]
+indent = lambda l: len(l) - len(l.lstrip())
+value = lambda v: re.sub(r'(^|\s)#.*$', '', v).strip()
+in_on = False
+for i, l in enumerate(lines):
+    if indent(l) == 0 and not l.startswith('-'):
+        m = re.match(r"""["']?on["']?\s*:(.*)$""", l)
+        in_on = bool(m)
+        if m and re.search(r'\bpush\b', value(m.group(1))): sys.exit(1)
+        continue
+    if not in_on: continue
+    if indent(l) <= 2 and re.match(r"""\s*-\s*["']?push\b""", l): sys.exit(1)
+    m = re.match(r"""  ["']?push["']?\s*:(.*)$""", l)
+    if not m: continue
+    if value(m.group(1)): sys.exit(1)
+    body = []
+    for n in lines[i+1:]:
+        if indent(n) <= 2: break
+        body.append(n)
+    keys = [n.strip().split(':')[0] for n in body if indent(n) == indent(body[0]) and not n.lstrip().startswith('-')]
+    if 'tags' not in keys or any(k not in ('tags', 'tags-ignore') for k in keys): sys.exit(1)
+sys.exit(0)
+PY
+}
 for W in "$D"/.github/workflows/*.yml; do
   [ -f "$W" ] || continue
   # No `push:` trigger that is not tags-only (autosave pushes after every tool call).
-  if python3 -I - "$W" <<'PY'
-import sys, re
-t = open(sys.argv[1]).read()
-m = re.search(r'^on:\n((?:[ \t]+.*\n|\n)+)', t, re.M)
-block = m.group(1) if m else ''
-bad = False
-lines = block.splitlines()
-for i, l in enumerate(lines):
-    if re.match(r'^  push:\s*$', l):
-        nxt = lines[i+1] if i+1 < len(lines) else ''
-        if 'branches' in nxt or 'paths' in nxt or not nxt.strip().startswith('tags'):
-            bad = True
-    if re.match(r'^  push:\s*\{', l):
-        bad = True
-sys.exit(1 if bad else 0)
-PY
-  then ok; else bad "$(basename "$W") has a non-tag push trigger (would burn Actions minutes)"; fi
+  if tags_only_push "$W"; then ok; else bad "$(basename "$W") has a non-tag push trigger (would burn Actions minutes)"; fi
 done
+mkdir -p "$T/samples"
+printf "on:\n  push:\n    tags: ['v*']\n\n    # c\n    branches: [main]\n" > "$T/samples/late.yml"
+printf 'on: [push, workflow_dispatch]\n' > "$T/samples/short.yml"
+printf 'on: push\n' > "$T/samples/word.yml"
+printf "on:\n  push:\n    tags:\n    - 'v*'\n  workflow_dispatch:\n" > "$T/samples/good.yml"
+check "the push-trigger check refuses branches after tags and the short forms, and accepts tags only" 'tags_only_push "$T/samples/good.yml" && ! tags_only_push "$T/samples/late.yml" && ! tags_only_push "$T/samples/short.yml" && ! tags_only_push "$T/samples/word.yml"'
 
 # A workflow file that does not parse silently LOSES its triggers (GitHub then says "Workflow does not have 'workflow_dispatch' trigger"): a colon inside a step name does it.
 if python3 -I -c "import yaml" >/dev/null 2>&1; then
@@ -72,7 +89,15 @@ for ev in s["hooks"].values():
             n += 1
 assert n >= 6, n
 PY'
-check "a PostToolUse hook with matcher * (every tool, MCP included) is registered in settings and template" 'python3 -c "import json,sys; [sys.exit(0 if any(e.get(\"matcher\")==\"*\" and \"posttool.sh\" in json.dumps(e) for e in json.load(open(p))[\"hooks\"][\"PostToolUse\"]) else 1) for p in sys.argv[1:]]" "$D/.claude/settings.json" "$D/tools/session-root-hooks.json"'
+star_hook(){ python3 -I -c 'import json,sys
+sys.exit(0 if all(any(e.get("matcher")=="*" and "posttool.sh" in json.dumps(e) for e in json.load(open(p))["hooks"]["PostToolUse"]) for p in sys.argv[1:]) else 1)' "$@"; }
+check "a PostToolUse hook with matcher * (every tool, MCP included) is registered in settings and template" 'star_hook "$D/.claude/settings.json" "$D/tools/session-root-hooks.json"'
+printf '{"hooks":{"PostToolUse":[]}}' > "$T/samples/nohook.json"
+check "that hook check reads the second file too" '! star_hook "$D/.claude/settings.json" "$T/samples/nohook.json"'
+# the APK permission list must include the uses-permission-sdk-23 form (run with verify-apk.sh's own sed program)
+PSED="$(grep -o 's/^uses-permission[^"]*/p' "$D/tools/verify-apk.sh")"
+printf "uses-permission: name='a.B'\nuses-permission-sdk-23: name='a.C'\n" > "$T/samples/perm.txt"
+check "verify-apk lists both forms of a permission" '[ -n "$PSED" ] && [ "$(sed -n "$PSED" "$T/samples/perm.txt" | tr "\n" " ")" = "a.B a.C " ]'
 check "the hook template is valid JSON with the Swoop marker on every command" 'python3 -I -c "
 import json,sys
 t=json.load(open(sys.argv[1]))

@@ -60,7 +60,7 @@ if [ -n "$BT" ] && [ -x "$BT/aapt2" ]; then
   if [ "$CERT" -eq 1 ]; then echo "$BADGE" | grep -q "application-debuggable" && bad "APK is debuggable" || ok "not debuggable"; fi
 
   # PERMISSIONS: exactly the fixture. A keyboard sees every key pressed, so a new permission is a decision for the owner, never an accident.
-  GOTP="$("$BT/aapt2" dump permissions "$APK" 2>/dev/null | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" | sort -u)"
+  GOTP="$("$BT/aapt2" dump permissions "$APK" 2>/dev/null | sed -n "s/^uses-permission\(-sdk-[0-9]*\)\{0,1\}: name='\([^']*\)'.*/\2/p" | sort -u)"
   WANTP="$(grep -vE '^\s*(#|$)' tools/expected-permissions.txt 2>/dev/null | sort -u)"
   if [ "$GOTP" = "$WANTP" ]; then ok "permissions are exactly the expected set ($(printf '%s' "$WANTP" | grep -c . | tr -d ' ') listed)"
   else bad "PERMISSIONS differ from tools/expected-permissions.txt. in APK: [$(printf '%s' "$GOTP" | tr '\n' ' ')] expected: [$(printf '%s' "$WANTP" | tr '\n' ' ')]"; fi
