@@ -2183,3 +2183,7 @@
 ## 2026-12-31T23:48:41Z
 > The release build, both emulator checks and the daily simulation are running on GitHub. I'll record the release and write the full report once they finish.
 <!-- sha:d500905991f1 -->
+
+## 2026-12-31T23:58:03Z
+> Both emulator checks passed, on Android 10 and on Android 16. The release build is still running its tests, with no failures so far, so I'm waiting for it to finish before recording anything.
+<!-- sha:e5dc071ab6e4 -->
