@@ -105,7 +105,8 @@ class TrainingActivity : Activity(), Practice.Sink {
         val t = training
         if (t == null || t.answered < 10 || saved) { finish(); return }
         AlertDialog.Builder(this).setTitle("Leave without saving?").setMessage("${t.answered} glides were recorded and not saved to a file yet.")
-            .setPositiveButton("Save and leave") { _, _ -> save(); finish() }.setNegativeButton("Leave", { _, _ -> finish() }).setNeutralButton("Stay", null).show()
+            // R67: close only once the file has landed: if it could not be written the glides are still here
+            .setPositiveButton("Save and leave") { _, _ -> save { finish() } }.setNegativeButton("Leave", { _, _ -> finish() }).setNeutralButton("Stay", null).show()
     }
 
     private fun restart() { training = null; input.setText(""); render() }
