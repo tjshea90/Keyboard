@@ -1270,8 +1270,9 @@ class InputController(editor: EditorBridge, val stats: InputStats = InputStats()
             return prev.isWhitespace() || prev in "([{\u2014\u2013"
         }
 
-        /** Marks that open a quotation or a bracket: a word right after one is still a word for the language's context. */
+        /** R69: marks behind a word that do not end the context of the next one ("before, that"). */
         private const val CONTEXT_GOES_ON = ",;"
+        /** Marks that open a quotation or a bracket: a word right after one is still a word for the language's context. */
         private const val OPENING_MARKS = "\"\u201C\u2018([{"
         private val PRONOUN_ENDINGS = setOf("m", "ll", "ve", "d")
         /** The marks that may stand right before a pronoun i ("(i think", "\"i said"). */
