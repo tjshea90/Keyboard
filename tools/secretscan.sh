@@ -23,7 +23,8 @@ D="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$D" || exit 0
 # Names: keystores, .env files, *.pem and friends must never be committed (the one exception is the PUBLIC dev key in signing/dev/, owner decision 2026-11-17).
 # Size: GitHub rejects a push that contains a file over 100 MB, and that would wedge EVERY later autosave push, so anything over
 # 90 MB is unstaged too. Both are reported on stderr; the rest of the commit goes ahead.
-while IFS= read -r F; do
+# R69: read NUL-separated and unquoted, so a name with an accent is checked as it is; a deletion is never undone here (taking a tracked .env OUT of the repo is what we want).
+while IFS= read -r -d '' F; do
   [ -z "$F" ] && continue
   BADWHY=""
   if printf '%s\n' "$F" | grep -E '(^|/)(keystore\.properties|\.env(\..*)?|id_rsa[^/]*|local\.properties)$|\.(pem|p12|key|jks|keystore)$' | grep -qv '^signing/dev/'; then BADWHY="key material"; fi
@@ -36,14 +37,14 @@ while IFS= read -r F; do
     git reset -q HEAD -- "$F" 2>/dev/null || git rm -q --cached -- "$F" 2>/dev/null
     echo "  secretscan: left $F out of the commit ($BADWHY)" >&2
   fi
-done < <(git diff --cached --name-only 2>/dev/null)
+done < <(git -c core.quotepath=false diff --cached --name-only --diff-filter=d -z 2>/dev/null)
 
 # A pasted/exported LEARNING FILE (format v1 starts a line with the magic header) is the owner's private typing history: block it.
 # Allowed: the documented example in docs/KEYBOARD-EXPORT.md and fixtures under any */src/test/* folder.
 EXPORT_DIFF="$(git diff --cached -U0 -- . ':(exclude)docs/KEYBOARD-EXPORT.md' ':(exclude)*/src/test/*' 2>/dev/null || true)"
 [ -z "$EXPORT_DIFF" ] && EXPORT_DIFF="$(git diff HEAD -U0 -- . ':(exclude)docs/KEYBOARD-EXPORT.md' ':(exclude)*/src/test/*' 2>/dev/null || true)"
 # (grep -q in a pipeline under pipefail misreports a large diff: printf dies of SIGPIPE when grep exits early - so capture the first hit instead)
-EXPORT_HIT="$(printf '%s\n' "$EXPORT_DIFF" | grep -m1 -E '^\+(KESTREL-KEYBOARD-LEARNING|SWOOP-TYPING-CHECK) [0-9]' || true)"
+EXPORT_HIT="$(printf '%s\n' "$EXPORT_DIFF" | grep -m1 -E $'^\\+(\xef\xbb\xbf)?(KESTREL-KEYBOARD-LEARNING|SWOOP-TYPING-CHECK) [0-9]' || true)"     # (R69: some editors put an invisible mark, the BOM, first)
 if [ -n "$EXPORT_HIT" ]; then
   echo "SECRET SCAN TRIPPED - a keyboard LEARNING EXPORT (the owner's typing history) is in the tree - nothing was committed."
   echo "Remove it (exports are attached to a chat, never committed), then checkpoint again."
@@ -51,7 +52,7 @@ if [ -n "$EXPORT_HIT" ]; then
 fi
 
 # R34a2: a GLIDE PRACTICE FILE (the owner's finger paths on his own tablet) is private too: it starts a line with its magic header. Only the prompted words are in it, but real swipes are never committed.
-PRACTICE_HIT="$(printf '%s\n' "$EXPORT_DIFF" | grep -m1 -E '^\+SWOOP-GLIDE-PRACTICE [0-9]' || true)"
+PRACTICE_HIT="$(printf '%s\n' "$EXPORT_DIFF" | grep -m1 -E $'^\\+(\xef\xbb\xbf)?SWOOP-GLIDE-PRACTICE [0-9]' || true)"
 if [ -n "$PRACTICE_HIT" ]; then
   echo "SECRET SCAN TRIPPED - a Swoop GLIDE PRACTICE FILE (the owner's real swipes) is in the tree - nothing was committed."
   echo "Remove it (such files are attached to a chat, never committed), then checkpoint again."
@@ -78,21 +79,23 @@ ADDED="$(printf '%s\n' "$DIFF" | grep '^+' | grep -v '^+++' || true)"
 # independent guards:
 #   1. length — a real key carries dozens of chars after the prefix, fixtures
 #      are usually short, so the patterns below already lean on that
-#   2. these markers, for fixtures in any other shape
-ADDED="$(printf '%s\n' "$ADDED" | grep -viE 'DO-?NOT-?(EXPORT|COMMIT|USE)|EXAMPLE|PLACEHOLDER|REDACTED|DUMMY|FAKE|YOUR_?KEY|XXXXX' || true)"
-[ -z "$ADDED" ] && exit 0
-
-HITS="$(printf '%s\n' "$ADDED" | grep -nE \
+#   2. these markers INSIDE the key-shaped text itself, for fixtures in any other shape (R69: a comment beside a real key used to excuse the whole
+#      line). A private key block has no such excuse.
+HITS="$(printf '%s\n' "$ADDED" | grep -oE \
   -e 'sk-ant-[A-Za-z0-9_-]{40,}' \
   -e 'sk-[A-Za-z0-9_-]{32,}' \
   -e 'ghp_[A-Za-z0-9]{30,}' \
   -e 'gho_[A-Za-z0-9]{30,}' \
+  -e 'ghs_[A-Za-z0-9]{30,}' \
+  -e 'ghu_[A-Za-z0-9]{30,}' \
+  -e 'glpat-[A-Za-z0-9_-]{20,}' \
+  -e '[sr]k_live_[A-Za-z0-9]{24,}' \
   -e 'github_pat_[A-Za-z0-9_]{30,}' \
   -e 'AIza[0-9A-Za-z_-]{30,}' \
   -e 'AKIA[0-9A-Z]{16}' \
   -e 'xox[baprs]-[A-Za-z0-9-]{10,}' \
   -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' \
-  || true)"
+  | grep -viE '^[^-].*(DO-?NOT-?(EXPORT|COMMIT|USE)|EXAMPLE|PLACEHOLDER|REDACTED|DUMMY|FAKE|YOUR_?KEY|XXXXX)' || true)"
 
 [ -z "$HITS" ] && exit 0
 

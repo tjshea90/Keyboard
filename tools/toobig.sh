@@ -39,6 +39,12 @@ if [ "$UNPUSHED" = "0" ]; then
 else
   STATE="WARNING: $UNPUSHED commit(s) are not pushed yet — run: git push origin HEAD"
 fi
+# R69: a save the scan refused leaves files that no commit holds: "0 unpushed" alone did not say so.
+UNSAVED="$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+if [ "$UNSAVED" != "0" ]; then
+  [ "$UNPUSHED" = "0" ] && STATE=""
+  STATE="WARNING: $UNSAVED file(s) are NOT saved in any commit — run: bash tools/autosave.sh --text and read what it says. $STATE"
+fi
 
 # Compaction is normal: the session CONTINUES and the briefing is re-injected by the SessionStart hook, so this hook never tells
 # the owner to start a new session. It only guarantees that everything is committed and pushed first.

@@ -27,7 +27,7 @@ BRIEF="$(
   echo
 
   if [ -e .git ]; then
-    find .git -name '*.lock' -mmin +2 -delete 2>/dev/null || true
+    pgrep -x git >/dev/null 2>&1 || find .git -name '*.lock' -mmin +2 -delete 2>/dev/null || true          # (R69: never the lock of a git that is still working)
     timeout 25 git fetch -q --tags origin >/dev/null 2>&1 || echo "  NOTE  could not reach GitHub - working from the local checkout only."
 
     DIRTY="$(git status --porcelain 2>/dev/null)"
@@ -80,12 +80,12 @@ BRIEF="$(
 
     # A release GitHub built that nobody recorded would let the next build reuse a versionCode already on the tablet
     # (Android then refuses the install). GitHub creates the tags (a push of one from here is refused), `git fetch --tags` brings them.
-    for T in $(git tag -l 'swoop-v*' 2>/dev/null | head -20); do
+    for T in $(git tag -l 'swoop-v*' --sort=-v:refname 2>/dev/null | head -20); do
       grep -q "^| ${T} |" BUILDLOG.md 2>/dev/null || echo "  !!    $T WAS RELEASED BUT NEVER RECORDED - run:  bash tools/record-release.sh $T \"what it changed\""
     done
 
     # Cut off mid-change? Commits after the newest deliberate checkpoint = an unfinished step.
-    LASTCKPT="$(git log -1 --format=%H --extended-regexp --grep='^(ckpt [0-9]+:|ship )' 2>/dev/null || true)"
+    LASTCKPT="$(git log -1 --format=%H --extended-regexp --grep='^(ckpt [0-9]+:|ship |record )' 2>/dev/null || true)"
     if [ -n "$LASTCKPT" ]; then
       SINCE="$(git rev-list --count "$LASTCKPT"..HEAD 2>/dev/null || echo 0)"
       if [ "$SINCE" -gt 0 ]; then

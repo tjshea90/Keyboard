@@ -31,19 +31,27 @@ if grep -q "^| ${TAG} |" BUILDLOG.md 2>/dev/null; then
   echo "  ..    $TAG is already in BUILDLOG.md - nothing to record"; exit 0
 fi
 
+# R69: a release is recorded only when the commit is made: anything that fails puts BUILDLOG.md back as it was and says so.
+BEFORE="$(mktemp)" && cp BUILDLOG.md "$BEFORE" || { echo "  FAIL  could not copy BUILDLOG.md"; exit 1; }
+undo(){ cat "$BEFORE" > BUILDLOG.md; rm -f "$BEFORE"; git reset -q -- BUILDLOG.md >/dev/null 2>&1; }
+
 printf '| %s | code %s | %s | %s\n' "$TAG" "$VCODE" "$(date -u +%Y-%m-%dT%H:%MZ)" "$NOTE" >> BUILDLOG.md
 
 git add BUILDLOG.md >/dev/null 2>&1
 if ! bash tools/secretscan.sh; then
-  git reset -q >/dev/null 2>&1
+  undo
   echo "  FAIL  a credential is in the tree - nothing recorded."; exit 1
 fi
-git commit -q -m "record $TAG (code $VCODE): $NOTE
+if ! ERR="$(git commit -q -m "record $TAG (code $VCODE): $NOTE
 
 Built and signed by GitHub Actions; this line is the durable record that the
 release exists. The APK is under Releases.
 
-Co-Authored-By: Claude <noreply@anthropic.com>" >/dev/null 2>&1
+Co-Authored-By: Claude <noreply@anthropic.com>" 2>&1)"; then
+  undo
+  echo "  FAIL  the commit failed - nothing recorded: $ERR"; exit 1
+fi
+rm -f "$BEFORE"
 
 if bash tools/push.sh; then
   echo "  OK    recorded $TAG (code $VCODE) in BUILDLOG.md and pushed"
