@@ -46,6 +46,8 @@ Bar for an arm: +0.30 points overall. None reached it, so nothing of F25 ships:
 - a wrong automatic fix taken back whole: +0.43 (people 1 to 16), -0.31 (17 to 40), +0.17 (41 to 64): chance, dropped.
 - Differences up to about 0.3 to 0.4 between two arms of this lab are noise: one changed word changes all that is learned after it. Word-by-word checks with the same strokes (R69Lab) do not have that problem.
 
+- With 0 % typed and `R69_STARTS=0` the extended lab gives the numbers of the lab as it was (89.92 / 91.99). Both versions differ now and then by a few words between two identical runs; not looked into (test side only).
+
 ## Decisions beyond the report's text
 - F4: a word picked over "iPhone" at the start of a sentence still gets its capital (a flag remembers that the glide asked for one).
 - F29: a wrong glide never takes an own word off the list, only taking back a TYPED word lowers it; a new own word starts with the weight it has earned.
