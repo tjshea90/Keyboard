@@ -239,7 +239,7 @@ class ClipboardPanel(context: Context, private val keys: KeysView) : View(contex
         if (open != null) {                                   // the Pin / Delete menu of one card is open
             val card = cards.firstOrNull { it.item.text == open }
             menuFor = null
-            if (card != null && card.rect.contains(x, y + scroll)) {
+            if (pressedHeader == 0 && card != null && card.rect.contains(x, y + scroll)) {
                 if (x < card.rect.centerX()) st?.pin(open, !card.item.pinned) else st?.remove(open)
                 refresh(); host?.clipChanged()
             } else invalidate()
