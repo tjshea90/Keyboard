@@ -54,3 +54,4 @@
 | swoop-v0.7.0-alpha42 | code 53 | 2026-12-29T19:21Z | Hold Shift for capitals, shorter keyboard, steadier start and resizing, crash record, fewer lost keys, better first words
 | swoop-v0.7.0-alpha43 | code 54 | 2026-12-31T01:09Z | Holding the space bar opens the keyboard list instead of switching keyboards; errors no longer take the keyboard down; Diagnostics records switches; smaller fixes
 | swoop-v0.7.0-alpha44 | code 55 | 2026-12-31T20:00Z | One press in Optimized now also erases every copy this keyboard keeps, the pinned ones too; a copy that is gone from Android's clipboard is no longer offered above the keys
+| swoop-v0.7.0-alpha45 | code 56 | 2027-01-01T00:01Z | Better glide and learning from typed words, and 30 repairs
