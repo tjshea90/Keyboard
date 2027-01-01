@@ -2187,3 +2187,7 @@
 ## 2026-12-31T23:58:03Z
 > Both emulator checks passed, on Android 10 and on Android 16. The release build is still running its tests, with no failures so far, so I'm waiting for it to finish before recording anything.
 <!-- sha:e5dc071ab6e4 -->
+
+## 2027-01-01T00:02:08Z
+> The release is out and recorded, and the release branch is up to date. Only the daily-use simulation is still running. The full report follows when it ends.
+<!-- sha:f58c25545d51 -->
