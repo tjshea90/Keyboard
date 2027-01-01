@@ -2191,3 +2191,70 @@
 ## 2027-01-01T00:02:08Z
 > The release is out and recorded, and the release branch is up to date. Only the daily-use simulation is still running. The full report follows when it ends.
 <!-- sha:f58c25545d51 -->
+
+## 2027-01-01T00:10:32Z
+> The new version of Swoop, **0.7.0-alpha45**, is released. Of the 35 items on the fix list, 32 are built. The other three were built and measured, but they didn't make the keyboard better, so they aren't in the app.
+>
+> https://github.com/tjshea90/Keyboard/releases/tag/swoop-v0.7.0-alpha45
+>
+> **Nothing was tried on your tablet or phone.**
+>
+> ## Your two wishes
+> **Can glide word prediction be improved? Yes, a little.**
+> - A comma wiped the word before it, and a new line mixed in words from the line above. Both are fixed.
+> - The glide search now knows which words you start sentences with. In a simulation with your thumb's scatter, the right first word went from 84.3% to 85.2%.
+> - Searching more widely didn't help enough, so I left that out.
+>
+> **Can learning from typed words be improved? Yes, mainly by learning words that used to be lost:**
+> - a typed word followed by a glide
+> - the last word of a message sent with the app's own Send button
+> - searches typed in the browser's address box, but not pieces of web addresses
+> - your newest glide before the keyboard hides
+>
+> Your own words now also count for more the more you use them. I couldn't measure how much these learning changes help in daily use.
+>
+> ## Every item
+> | Item | Result |
+> |---|---|
+> | W1 glide prediction | BUILT: F5, F22, F23. F24 and F25 were measured and left out |
+> | W2 learning from typing | BUILT: F5, F13, F22, F26–F30. F31 was measured and left out |
+> | F1 a fix you take back stays taken back | BUILT 0740e618 |
+> | F2 safer erasing of a glided word | BUILT 0740e618 |
+> | F3 automatic fix reads the settled word | BUILT 0740e618 |
+> | F4 "iPhone" no longer becomes "IPhone" | BUILT 0740e618 |
+> | F5 new line ends the context | BUILT 0740e618 |
+> | F6 failed save of learned words is retried | BUILT e0d081fa |
+> | F7 import is done only once saved | BUILT e0d081fa |
+> | F8 "Forget what I learned" keeps your dictionary | BUILT e0d081fa |
+> | F9 copied text: none lost, none kept too long | BUILT e0d081fa |
+> | F10 clipboard pastes the card you pressed | BUILT 0a164451 |
+> | F11 double space and double Shift use the touch time | BUILT e0d081fa |
+> | F12 translation stays on while you type | BUILT e0d081fa |
+> | F13 newest glide saved when the keyboard hides | BUILT e0d081fa |
+> | F14 pinch on the bar is not undone | BUILT 233d3ed8 |
+> | F15 margins beside a squeezed keyboard take touches | BUILT 41432069 |
+> | F16 second finger on the strip | BUILT 66c05665 |
+> | F17 plain-key boxes get letters at once | BUILT 19e3af47 |
+> | F18 guards for odd input | BUILT 355a28ec, e0d081fa |
+> | F19 connection test closes its socket | BUILT f7ea4a37 (no test of its own) |
+> | F20 learned words written once a minute, not every 10 seconds | BUILT e0d081fa |
+> | F21 faster saving of training files | BUILT 355a28ec |
+> | F22 comma keeps the word before it | BUILT fe5aa4f2 |
+> | F23 your sentence starters | BUILT fe5aa4f2 |
+> | F24 live guess follows the final rule | SKIPPED: the live guess matched the final word less often (83.2% → 81.4%) |
+> | F25 four search changes | SKIPPED: 
+> [... 1301 characters omitted ...]
+> ok:** no screen changed its look or layout. When translation times out after 10 quiet minutes, the keyboard now says so, using an existing message.
+>
+> **Try first on the tablet:** the margins beside a squeezed keyboard, the pinch on the bar, and a typed word followed by a glide.
+>
+> ## Branches
+> - **Started from:** `claude/speed-profile` at 79099a3d.
+> - **Finished on:** `claude/speed-profile` at 812b40d8. The release tag is on 47de5464; only notes and records came after it.
+> - **Default branch:** `ccr-c57dc9d3-149psl` does **not** hold this release. It is still at 0.3.0-alpha1, and I left it alone.
+>
+> ## The second check
+> - **WRONG, RISKY, ACTUALLY REAL:** it named no items under any of these.
+> - **F16 and F31:** it confirmed both, and I followed its advice on how to run the F31 test.
+> - **"DISPUTED 1":** its heading says this, but the text was cut off before naming the item, so I couldn't act on it.
+<!-- sha:0666e0ac95dc -->
